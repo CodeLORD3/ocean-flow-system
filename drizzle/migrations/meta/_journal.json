@@ -519,6 +519,13 @@
       "when": 1796028409273,
       "tag": "0073_chilling_six_hour_limit",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1796034217964,
+      "tag": "0074_create_label_tool_tables",
+      "breakpoints": true
     }
   ]
 }

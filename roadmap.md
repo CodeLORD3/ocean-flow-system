@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Etiketter: exakt HTML-kopia (97 883 byte), fem nya tabeller, isolerad värdsida och fyra sidregistreringar; sju tester samt inloggad laddning, sparande och återställning verifierade. Fysisk Brother-utskrift ej provad.
+
 - [x] HACCP H1 tillägg: sex timmars nedkylning, gränsprov och dokumenterade utfall
 
 - [x] HACCP H1: tillägg och behörigheter, nio avsnitt, signering och historik

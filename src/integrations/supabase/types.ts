@@ -7,11 +7,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.1"
-  }
   public: {
     Tables: {
       about_us_settings: {
@@ -9292,6 +9287,126 @@ export type Database = {
           ran_at?: string
           result?: Json | null
           run_date?: string
+        }
+        Relationships: []
+      }
+      label_article_edits: {
+        Row: {
+          article_id: string
+          data: Json
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          article_id: string
+          data?: Json
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          article_id?: string
+          data?: Json
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      label_articles: {
+        Row: {
+          data: Json
+          family_id: string
+          id: string
+          name: string
+          product_group: string
+          updated_at: string
+        }
+        Insert: {
+          data?: Json
+          family_id: string
+          id: string
+          name: string
+          product_group: string
+          updated_at?: string
+        }
+        Update: {
+          data?: Json
+          family_id?: string
+          id?: string
+          name?: string
+          product_group?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      label_family_edits: {
+        Row: {
+          data: Json
+          family_id: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          data?: Json
+          family_id: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          data?: Json
+          family_id?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      label_print_log: {
+        Row: {
+          article_id: string
+          copies: number
+          details: Json
+          id: string
+          printed_at: string
+          printed_by: string | null
+          weight_g: number | null
+        }
+        Insert: {
+          article_id: string
+          copies?: number
+          details?: Json
+          id?: string
+          printed_at?: string
+          printed_by?: string | null
+          weight_g?: number | null
+        }
+        Update: {
+          article_id?: string
+          copies?: number
+          details?: Json
+          id?: string
+          printed_at?: string
+          printed_by?: string | null
+          weight_g?: number | null
+        }
+        Relationships: []
+      }
+      label_settings: {
+        Row: {
+          key: string
+          updated_at: string
+          updated_by: string | null
+          value: Json
+        }
+        Insert: {
+          key: string
+          updated_at?: string
+          updated_by?: string | null
+          value: Json
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          updated_by?: string | null
+          value?: Json
         }
         Relationships: []
       }
@@ -26998,3 +27113,4 @@ export const Constants = {
     },
   },
 } as const
+
