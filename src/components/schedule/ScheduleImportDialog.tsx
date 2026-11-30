@@ -337,7 +337,7 @@ export function ScheduleImportDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="ind max-w-6xl">
+      <DialogContent className="ind max-w-6xl dialog-mobile-full">
         <DialogHeader>
           <DialogTitle className="ind-h2">Importera schema</DialogTitle>
         </DialogHeader>

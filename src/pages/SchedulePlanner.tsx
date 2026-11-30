@@ -53,6 +53,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { useFrequentStaff } from "@/hooks/useFrequentStaff";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { Label } from "@/components/ui/label";
 import { useStores } from "@/hooks/useStores";
 import { useEmployees, useAllEmployments } from "@/hooks/useEmployees";
@@ -147,6 +148,7 @@ export default function SchedulePlanner() {
   const [addOpen, setAddOpen] = useState(false);
 
   const week = useMemo(() => weekDates(anchor), [anchor]);
+  const isMobile = useIsMobile();
   const prevWeek = useMemo(() => {
     const d = mondayOf(anchor);
     d.setDate(d.getDate() - 7);
@@ -645,7 +647,7 @@ export default function SchedulePlanner() {
       <div className="flex flex-1 flex-col rounded-2xl border border-border/70 bg-card shadow-[0_16px_40px_-24px_hsl(var(--primary)/0.35)]">
 
         <header
-          className="flex flex-wrap items-center justify-between border-b border-border"
+          className="flex flex-wrap items-center justify-between border-b border-border max-md:sticky max-md:top-0 max-md:z-30 max-md:rounded-t-2xl max-md:bg-card"
           style={{ gap: "clamp(0.5rem, 1vw, 0.85rem)", padding: "clamp(0.6rem, 1.3vw, 1rem) clamp(0.75rem, 1.6vw, 1.25rem)" }}
         >
           <div className="flex min-w-0 flex-col">
@@ -719,9 +721,9 @@ export default function SchedulePlanner() {
               </div>
             </div>
           )}
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2 max-md:w-full">
           <Select value={storeId} onValueChange={setStoreId}>
-            <SelectTrigger className="ind-input h-9 w-[min(15rem,42vw)]">
+            <SelectTrigger className="ind-input h-9 w-[min(15rem,42vw)] max-md:h-11 max-md:min-w-0 max-md:flex-1 max-md:text-sm">
               <SelectValue placeholder="Välj enhet" />
             </SelectTrigger>
             <SelectContent>
@@ -734,7 +736,7 @@ export default function SchedulePlanner() {
           </Select>
           <div className="flex overflow-hidden rounded-md border border-border">
           <IndustryButton
-            variant="ghost" className="h-9 rounded-none border-0 px-2.5"
+            variant="ghost" className="h-9 rounded-none border-0 px-2.5 max-md:h-11 max-md:w-11"
             onClick={() => {
               const d = mondayOf(anchor);
               d.setDate(d.getDate() - 7);
@@ -745,7 +747,7 @@ export default function SchedulePlanner() {
             <ChevronLeft className="h-4 w-4" />
           </IndustryButton>
           <IndustryButton
-            variant="ghost" className="h-9 rounded-none border-0 border-l border-border px-2.5"
+            variant="ghost" className="h-9 rounded-none border-0 border-l border-border px-2.5 max-md:h-11 max-md:w-11"
             onClick={() => {
               const d = mondayOf(anchor);
               d.setDate(d.getDate() + 7);
@@ -756,6 +758,11 @@ export default function SchedulePlanner() {
             <ChevronRight className="h-4 w-4" />
           </IndustryButton>
           </div>
+          {isMobile && (
+            <IndustryButton variant="ghost" className="h-11 shrink-0 border border-border px-3 text-sm" onClick={() => setAnchor(today())}>
+              Idag
+            </IndustryButton>
+          )}
         </div>
         </header>
 
@@ -951,6 +958,85 @@ export default function SchedulePlanner() {
           <div className="grid flex-1 items-start lg:grid-cols-[minmax(0,1fr)_clamp(200px,19vw,300px)]">
             <div className="min-w-0 overflow-x-auto">
 
+              {isMobile ? (
+                <ol className="divide-y divide-border" aria-label="Veckans dagar">
+                  {week.map((d, i) => {
+                    const dayRows = gridRows.filter(
+                      (row) =>
+                        shiftsAt(row.key, d).length > 0 ||
+                        (row.key !== OPEN_ROW && (absencesAt(row.key, d).length > 0 || unavailableAt(row.key, d).length > 0)),
+                    );
+                    const isToday = d === today();
+                    return (
+                      <li key={d} className="px-3 py-3">
+                        <div className="mb-2 flex items-center justify-between gap-2">
+                          <h2 className={`text-base font-semibold ${isToday ? "text-primary" : "text-foreground"}`}>
+                            {new Date(`${d}T12:00:00`).toLocaleDateString("sv-SE", { weekday: "long", day: "numeric", month: "long" }).replace(/^./, (c) => c.toUpperCase())}
+                          </h2>
+                          <span className="font-mono text-sm tabular-nums text-muted-foreground">
+                            {coverage[i].staffed}/{coverage[i].total} pass
+                          </span>
+                        </div>
+                        {dayRows.length === 0 ? (
+                          <p className="ind-muted text-sm">Inga pass</p>
+                        ) : (
+                          <ul className="space-y-2">
+                            {dayRows.map((row) => (
+                              <li key={row.key} className="space-y-1.5">
+                                {row.key !== OPEN_ROW &&
+                                  unavailableAt(row.key, d).map((u) => (
+                                    <ScheduleMark key={u.id} mark={unavailableMarkData(u as never, nameOf)} disabled={!isHrAdmin} onClick={() => setUnavailDialog({ employeeId: row.key, date: d, row: u })} />
+                                  ))}
+                                {row.key !== OPEN_ROW &&
+                                  absencesAt(row.key, d).map((a) => (
+                                    <ScheduleMark key={a.id} mark={absenceMarkData(a, absenceTypeById.get(a.absence_type_id), nameOf)} disabled={!isHrAdmin || a.status !== "approved"} onClick={() => setAbsenceDialog({ employeeId: row.key, date: d, request: a })} />
+                                  ))}
+                                {shiftsAt(row.key, d).map((s) => {
+                                  const type = s.shift_type_id ? typeById.get(s.shift_type_id) : null;
+                                  const checks = checksFor(s);
+                                  const severity = worstSeverity(checks);
+                                  return (
+                                    <button
+                                      type="button"
+                                      key={s.id}
+                                      onClick={() => setEditing(s)}
+                                      className="ind-card flex min-h-[56px] w-full flex-col gap-1 p-3 text-left"
+                                      style={{ boxShadow: `inset 4px 0 0 var(--color-${type?.color_token ?? "neutral-400"})`, opacity: s.status === "draft" ? 0.8 : 1 }}
+                                    >
+                                      <span className="flex w-full flex-wrap items-baseline justify-between gap-x-3">
+                                        <span className="ind-strong break-words text-[15px]">{row.key === OPEN_ROW ? "Öppet pass" : row.name}</span>
+                                        <span className="ind-mono text-[15px] font-semibold">{s.start_time.slice(0, 5)}–{s.end_time.slice(0, 5)}</span>
+                                      </span>
+                                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+                                        <span>{type?.name ?? "Pass"}</span>
+                                        <span>· rast {s.break_minutes ?? 0} min</span>
+                                        {s.status === "draft" && <StatusLabel tone="progress">Utkast</StatusLabel>}
+                                        {severity && (
+                                          <span className={`ind-status--${severity === "block" ? "alert" : "progress"} inline-flex items-center gap-1`}>
+                                            <AlertTriangle className="h-3.5 w-3.5" />
+                                            {checks.length}
+                                          </span>
+                                        )}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        <IndustryButton
+                          variant="ghost"
+                          className="mt-2 h-11 w-full justify-center border border-dashed border-border text-sm"
+                          onClick={() => setEditing(newShiftAt(OPEN_ROW, d))}
+                        >
+                          <Plus className="h-4 w-4" /> Lägg till pass
+                        </IndustryButton>
+                      </li>
+                    );
+                  })}
+                </ol>
+              ) : (
               <table className="w-full min-w-[640px] table-fixed border-collapse">
                 <thead className="sticky top-0 z-10 bg-card">
                   <tr className="border-b border-border">
@@ -1283,6 +1369,7 @@ export default function SchedulePlanner() {
                   </>)}
                 </tfoot>
               </table>
+              )}
               <div className="space-y-2 px-3 py-3">
                 <span className="ind-muted text-xs">Lägg till person i veckan</span>
                 {frequentPeople.length > 0 ? (
@@ -1562,7 +1649,7 @@ export default function SchedulePlanner() {
 
       {/* Passdialog */}
       <Dialog open={Boolean(editing)} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent className="ind max-w-lg">
+        <DialogContent className="ind max-w-lg dialog-mobile-full">
           <DialogHeader>
             <DialogTitle className="ind-h2">{editing?.id ? "Redigera pass" : "Nytt pass"}</DialogTitle>
           </DialogHeader>
@@ -1736,7 +1823,7 @@ export default function SchedulePlanner() {
 
       {/* Förslagsmotor */}
       <Dialog open={Boolean(suggestFor)} onOpenChange={(o) => !o && setSuggestFor(null)}>
-        <DialogContent className="ind max-w-2xl">
+        <DialogContent className="ind max-w-2xl dialog-mobile-full">
           <DialogHeader>
             <DialogTitle className="ind-h2">Förslag på person</DialogTitle>
           </DialogHeader>
@@ -1790,7 +1877,7 @@ export default function SchedulePlanner() {
 
       {/* Historik */}
       <Dialog open={Boolean(historyFor)} onOpenChange={(o) => !o && setHistoryFor(null)}>
-        <DialogContent className="ind max-w-2xl">
+        <DialogContent className="ind max-w-2xl dialog-mobile-full">
           <DialogHeader>
             <DialogTitle className="ind-h2">Ändringshistorik</DialogTitle>
           </DialogHeader>

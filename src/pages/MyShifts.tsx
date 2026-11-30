@@ -7,6 +7,7 @@
  * ärendet till chefen.
  */
 import { useEffect, useMemo, useState } from "react";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowLeftRight, CalendarDays, ChevronLeft, ChevronRight, HandHelping, Plus, Stethoscope, Undo2 } from "lucide-react";
@@ -130,6 +131,7 @@ export default function MyShifts() {
   const [availDraft, setAvailDraft] = useState({ date: dateKey(new Date()), from_time: "08:00", to_time: "17:00", type: "onskar" });
 
   const week = useMemo(() => weekDates(anchor), [anchor]);
+  const isMobile = useIsMobile();
   const { data: myIds = [] } = useMyEmployeeIds();
   const myId = myIds[0] ?? null;
 
@@ -346,7 +348,7 @@ export default function MyShifts() {
       label="Mitt schema"
       title={`Vecka ${isoWeek(anchor)}`}
       meta={`${week[0]} – ${week[6]}`}
-      actions={
+      actions={isMobile ? undefined : (
         <div className="flex overflow-hidden rounded-md border border-border">
           <IndustryButton
             variant="ghost"
@@ -373,7 +375,7 @@ export default function MyShifts() {
             <ChevronRight className="h-4 w-4" />
           </IndustryButton>
         </div>
-      }
+      )}
       metrics={
         <>
           <StaffMetric label="Mina pass" value={published.length} />
@@ -388,6 +390,38 @@ export default function MyShifts() {
       }
     >
       <div className="space-y-5 p-4">
+      {isMobile && (
+        <div className="sticky top-0 z-20 -mx-4 -mt-4 flex items-center gap-2 border-b border-border bg-card px-4 py-2">
+          <IndustryButton
+            variant="ghost"
+            className="h-11 w-11 shrink-0 border border-border p-0"
+            aria-label="Föregående vecka"
+            onClick={() => {
+              const d = mondayOf(anchor);
+              d.setDate(d.getDate() - 7);
+              setAnchor(dateKey(d));
+            }}
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </IndustryButton>
+          <span className="min-w-0 flex-1 text-center text-[15px] font-semibold">Vecka {isoWeek(anchor)}</span>
+          <IndustryButton variant="ghost" className="h-11 shrink-0 border border-border px-3 text-sm" onClick={() => setAnchor(dateKey(new Date()))}>
+            Idag
+          </IndustryButton>
+          <IndustryButton
+            variant="ghost"
+            className="h-11 w-11 shrink-0 border border-border p-0"
+            aria-label="Nästa vecka"
+            onClick={() => {
+              const d = mondayOf(anchor);
+              d.setDate(d.getDate() + 7);
+              setAnchor(dateKey(d));
+            }}
+          >
+            <ChevronRight className="h-5 w-5" />
+          </IndustryButton>
+        </div>
+      )}
       <ShiftColleaguesPanel />
 
 
@@ -402,7 +436,21 @@ export default function MyShifts() {
 
       <section className="space-y-2">
         <SectionLabel>Mina publicerade pass</SectionLabel>
-        {published.length ? (
+        {isMobile ? (
+          <ol className="space-y-3" aria-label="Veckans dagar">
+            {week.map((d) => {
+              const dayShifts = published.filter((s) => s.date === d);
+              return (
+                <li key={d} className="space-y-2">
+                  <h3 className="text-[15px] font-semibold">
+                    {new Date(`${d}T12:00:00`).toLocaleDateString("sv-SE", { weekday: "long", day: "numeric", month: "long" }).replace(/^./, (c) => c.toUpperCase())}
+                  </h3>
+                  {dayShifts.length ? dayShifts.map((s) => shiftRow(s, true)) : <p className="ind-muted text-sm">Inga pass</p>}
+                </li>
+              );
+            })}
+          </ol>
+        ) : published.length ? (
           published.map((s) => shiftRow(s, true))
         ) : (
           <IndustryRow edge="neutral">
@@ -573,7 +621,7 @@ export default function MyShifts() {
 
       {/* Byt pass */}
       <Dialog open={Boolean(swapFor)} onOpenChange={(o) => !o && setSwapFor(null)}>
-        <DialogContent className="ind max-w-md">
+        <DialogContent className="ind max-w-md dialog-mobile-full">
           <DialogHeader>
             <DialogTitle className="ind-h2">Byt pass</DialogTitle>
           </DialogHeader>
@@ -630,7 +678,7 @@ export default function MyShifts() {
 
        {/* Frånvaro */}
        <Dialog open={absenceOpen} onOpenChange={(open) => { setAbsenceOpen(open); if (!open) setOtherAbsenceOpen(false); }}>
-         <DialogContent className="ind max-w-md">
+         <DialogContent className="ind max-w-md dialog-mobile-full">
            <DialogHeader>
              <DialogTitle className="ind-h2">Ny frånvaroanmälan</DialogTitle>
            </DialogHeader>
@@ -750,7 +798,7 @@ export default function MyShifts() {
 
        {/* Tillgänglighet */}
        <Dialog open={availOpen} onOpenChange={setAvailOpen}>
-        <DialogContent className="ind max-w-md">
+        <DialogContent className="ind max-w-md dialog-mobile-full">
           <DialogHeader>
             <DialogTitle className="ind-h2">Ny tillgänglighet</DialogTitle>
           </DialogHeader>

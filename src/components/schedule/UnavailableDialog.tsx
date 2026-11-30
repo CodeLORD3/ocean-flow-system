@@ -132,7 +132,7 @@ export function UnavailableDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="ind max-w-md">
+      <DialogContent className="ind max-w-md dialog-mobile-full">
         <DialogHeader>
           <DialogTitle className="ind-h2">{row ? "Ändra ej tillgänglig" : "Ej tillgänglig"}</DialogTitle>
         </DialogHeader>

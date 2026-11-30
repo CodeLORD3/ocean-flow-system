@@ -26,7 +26,7 @@ export function DayCloseReminderDialog({
 
   return (
     <Dialog open={open && saknas.length > 0} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md dialog-mobile-full">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-destructive">
             <ClipboardList className="h-5 w-5" />

@@ -65,7 +65,7 @@ export function StaffSalaryDialog({ open, onOpenChange, staff }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md dialog-mobile-full">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base">
             <Wallet className="h-4 w-4 text-primary" />

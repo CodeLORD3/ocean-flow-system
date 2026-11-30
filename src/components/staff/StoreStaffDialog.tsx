@@ -63,7 +63,7 @@ export function StoreStaffDialog({ open, onOpenChange, storeId, storeName }: Pro
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+      <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto dialog-mobile-full">
         <DialogHeader>
           <DialogTitle className="font-heading flex items-center gap-2">
             <Users className="h-4 w-4 text-primary" /> Personal i {storeName}

@@ -140,7 +140,7 @@ export function StaffDetailDialog({ open, onOpenChange, staff }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto dialog-mobile-full">
         <DialogHeader>
           <DialogTitle className="font-heading flex items-center gap-2">
             <Activity className="h-4 w-4 text-primary" /> {fullName}

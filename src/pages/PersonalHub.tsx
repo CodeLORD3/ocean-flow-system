@@ -133,7 +133,7 @@ export default function PersonalHub() {
   );
 
   return (
-    <div className="staff-light flex h-full min-h-0 flex-col overflow-hidden px-3 pb-3 sm:px-5">
+    <div className="staff-light flex h-full min-h-0 flex-col overflow-hidden px-3 pb-3 sm:px-5 max-md:h-auto max-md:overflow-visible">
       <StaffModuleNav />
 
       {/* Rubrikrad — kompakt så hela vyn ryms utan att skrolla */}
@@ -195,7 +195,7 @@ export default function PersonalHub() {
                 </span>
                 <span
                   title={kpi.label}
-                  className="whitespace-nowrap text-[10px] font-medium uppercase tracking-normal text-muted-foreground"
+                  className="whitespace-nowrap text-[10px] font-medium uppercase max-md:whitespace-normal max-md:text-[12px] tracking-normal text-muted-foreground"
                 >
                   {kpi.label}
                 </span>
@@ -210,12 +210,12 @@ export default function PersonalHub() {
 
       {/* Dagens pass fyller resten av skärmen — personerna ligger sida vid sida */}
       <section
-        className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-grid-line bg-card shadow-sm"
+        className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-grid-line bg-card shadow-sm max-md:overflow-visible"
         aria-label="Dagens pass"
       >
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-grid-line px-3.5 py-2.5">
           <div className="flex items-baseline gap-2">
-            <h2 className="text-[13px] font-semibold text-foreground">
+            <h2 className="text-[13px] font-semibold text-foreground max-md:text-[15px]">
               {which === "today" ? "Dagens pass" : "Gårdagens pass"}
             </h2>
             <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-[10.5px] tabular-nums text-muted-foreground">
@@ -224,13 +224,13 @@ export default function PersonalHub() {
           </div>
           <NavLink
             to="/staff-schedule"
-            className="rounded-lg border border-grid-line px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-muted"
+            className="rounded-lg border border-grid-line px-2.5 py-1 text-[11px] font-medium max-md:flex max-md:min-h-11 max-md:items-center max-md:text-sm text-foreground transition-colors hover:bg-muted"
           >
             Gå till schema
           </NavLink>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-auto px-3 py-3">
+        <div className="min-h-0 flex-1 overflow-auto px-3 py-3 max-md:overflow-visible">
           <ShiftColleaguesPanel framed={false} />
           {isLoading ? (
             <SlEmpty>Hämtar dagens pass …</SlEmpty>

@@ -181,7 +181,7 @@ export function MobileScheduleView({
     : [{ name: null as string | null, items: working }];
 
   const weekNav = (
-    <section className="rounded-2xl border border-[var(--sl-line)] bg-[var(--sl-surface)] p-4 shadow-sm">
+    <section className="sticky top-0 z-20 rounded-2xl border border-[var(--sl-line)] bg-[var(--sl-surface)] p-4 shadow-sm">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="sl-label">Schema</p>

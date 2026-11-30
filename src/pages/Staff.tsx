@@ -496,7 +496,7 @@ export default function Staff() {
 
       {/* Add/Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg dialog-mobile-full">
           <DialogHeader>
             <DialogTitle className="font-heading">{editId ? "Redigera personal" : "Lägg till personal"}</DialogTitle>
             <DialogDescription className="text-xs">Fyll i personaluppgifterna nedan.</DialogDescription>
@@ -719,7 +719,7 @@ export default function Staff() {
 
       {/* Tillfälligt lösenord visas en gång — kopiera och ge till personen */}
       <Dialog open={!!loginResult} onOpenChange={(open) => { if (!open) { setLoginResult(null); refetch(); } }}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-sm dialog-mobile-full">
           <DialogHeader>
             <DialogTitle className="text-base">Inloggning skapad</DialogTitle>
             <DialogDescription className="text-xs">

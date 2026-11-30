@@ -174,7 +174,7 @@ export function RegisterAbsenceDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="ind max-w-lg">
+      <DialogContent className="ind max-w-lg dialog-mobile-full">
         <DialogHeader>
           <DialogTitle className="ind-h2">{isEdit ? "Ändra frånvaro" : "Registrera frånvaro"}</DialogTitle>
         </DialogHeader>
