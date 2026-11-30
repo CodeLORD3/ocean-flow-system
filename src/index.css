@@ -334,9 +334,15 @@
   /* Dialoger och sheets tar hela bredden med luft för tummen */
   [role="dialog"],
   [role="alertdialog"] {
-    max-height: calc(100dvh - 2rem);
+    max-height: calc(100vh - 2rem);
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+  @supports (height: 100dvh) {
+    [role="dialog"],
+    [role="alertdialog"] {
+      max-height: calc(100dvh - 2rem);
+    }
   }
 }
 
@@ -347,8 +353,8 @@
       top: 0 !important;
       left: 0 !important;
       transform: none !important;
-      height: 100dvh !important;
-      max-height: 100dvh !important;
+      height: 100vh !important;
+      max-height: 100vh !important;
       width: 100vw !important;
       max-width: none !important;
       overflow-y: auto !important;
@@ -360,6 +366,12 @@
     .dialog-mobile-full input:not([type="checkbox"]):not([type="radio"]),
     .dialog-mobile-full [role="combobox"] {
       min-height: 44px !important;
+    }
+    @supports (height: 100dvh) {
+      .dialog-mobile-full {
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+      }
     }
   }
 }

@@ -389,7 +389,7 @@ export function CustomerOrderWizard({
     <>
     <Dialog open={open} onOpenChange={onOpenChange}>
 
-      <DialogContent className="flex h-[100dvh] max-h-[100dvh] w-full max-w-none flex-col gap-0 overflow-hidden rounded-none p-0 sm:h-auto sm:max-h-[92vh] sm:max-w-3xl sm:rounded-lg">
+      <DialogContent className="flex h-[100vh] supports-[height:100dvh]:h-[100dvh] max-h-[100vh] supports-[height:100dvh]:max-h-[100dvh] w-full max-w-none flex-col gap-0 overflow-hidden rounded-none p-0 sm:h-auto sm:max-h-[92vh] sm:max-w-3xl sm:rounded-lg">
         <DialogHeader className="shrink-0 space-y-1.5 border-b border-border px-4 py-3 sm:px-6">
           <DialogTitle>Ny kundbeställning{storeName ? ` — ${storeName}` : ""}</DialogTitle>
           <DialogDescription>

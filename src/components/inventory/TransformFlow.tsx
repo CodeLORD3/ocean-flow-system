@@ -334,7 +334,7 @@ export default function TransformFlow({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[100dvh] max-h-[100dvh] w-screen max-w-none flex-col gap-0 rounded-none p-0 sm:h-[92vh] sm:max-w-2xl sm:rounded-lg">
+      <DialogContent className="flex h-[100vh] supports-[height:100dvh]:h-[100dvh] max-h-[100vh] supports-[height:100dvh]:max-h-[100dvh] w-screen max-w-none flex-col gap-0 rounded-none p-0 sm:h-[92vh] sm:max-w-2xl sm:rounded-lg">
         <DialogHeader className="border-b px-4 py-3 text-left">
           <DialogTitle className="flex items-center gap-2 text-base">
             <RefreshCw className="h-4 w-4 shrink-0" />
