@@ -26373,6 +26373,24 @@ export type Database = {
         Args: { _portals: string[]; _staff_id: string; _store_ids: string[] }
         Returns: undefined
       }
+      shift_colleagues: {
+        Args: {
+          _from: string
+          _manager?: boolean
+          _next?: boolean
+          _to: string
+        }
+        Returns: {
+          end_time: string
+          is_self: boolean
+          name: string
+          shift_type: string
+          start_time: string
+          store_id: string
+          store_name: string
+          work_date: string
+        }[]
+      }
       shopify_match_key: { Args: { v: string }; Returns: string }
       sick_karens_count_12m: { Args: { _employee_id: string }; Returns: number }
       sign_store_cleaning: { Args: { _store_id: string }; Returns: Json }

@@ -1,5 +1,7 @@
 # Roadmap
 
+- [ ] Vem jobbar jag med: säker kollegeläsning, Mina pass och dagens bemanning i schemaplaneringen, tester.
+
 - [x] Fyll saknade personaluppgifter från Fortnox (skattetyp, tabell, födelsedatum)
 - [x] Räkna om attest för pass ändrade efter senaste beräkning
 - [x] Schemaändring räknar om attest automatiskt (utökad tid kräver attest)
