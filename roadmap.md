@@ -1,7 +1,8 @@
 # Roadmap
 
-- [ ] Förenkla kollegiekortet till dagens egna publicerade pass för alla roller; ta bort nästa pass, utfällningar och nya chefskort.
-- [ ] Visuell kontroll med riktig personalinloggning: blockerad av befintligt behörighetsfel i staff_access för testkontot; inga befintliga pass ändras för testning.
+- [x] Förenkla kollegiekortet till dagens egna publicerade pass för alla roller; nästa pass, utfällningar och nya chefskort borttagna; 6 enhetstester passerade.
+- [x] Granskat StaffSchedule, Mina pass, schemaplanering, Granska lön/löneberäkning och Personalhub; StaffSchedule läser kollegiepass direkt, originalpolicyn återställd exakt och verifierad i databasen; inga pass ändrade.
+- [ ] Visuell kontroll med riktig personalinloggning: inget konto för beställaren, tillfällig testinloggning godkändes inte; serverintegrationstester utan testinloggning är inte körda.
 
 - [x] Fyll saknade personaluppgifter från Fortnox (skattetyp, tabell, födelsedatum)
 - [x] Räkna om attest för pass ändrade efter senaste beräkning
