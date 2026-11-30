@@ -149,6 +149,8 @@ async function handleRequest(request: Record<string, unknown>, parti: LabelLot |
   }
 }
 
+export const LABEL_FRAME_CLASS = "block h-[calc(100vh-10rem)] supports-[height:100dvh]:h-[calc(100dvh-10rem)] min-h-[40rem] w-full min-w-0 border-0 bg-card";
+
 export default function Etiketter() {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const location = useLocation();
@@ -221,5 +223,5 @@ export default function Etiketter() {
   if (lotId && lotQuery.isError) return <>{queueBar}<p role="alert" className="text-destructive">Partiet kunde inte hämtas: {(lotQuery.error as Error).message}</p></>;
   if (lotId && !lotQuery.data) return <>{queueBar}<p role="status" className="text-muted-foreground">Hämtar partiet …</p></>;
   return <>{queueBar}<iframe key={lotId ?? "manuell"} ref={iframeRef} name="etiketter-inbyggd" sandbox="allow-scripts allow-modals"
-    title="Etiketter" srcDoc={html} className="block h-[calc(100dvh-10rem)] w-full min-w-0 border-0 bg-card" /></>;
+    title="Etiketter" srcDoc={html} className={LABEL_FRAME_CLASS} /></>;
 }
