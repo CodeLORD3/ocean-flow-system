@@ -18,7 +18,9 @@ export default function HaccpSectionCard({ section, readonly, busy, review, refr
       <Badge variant={section.auto_status === "avvikelse" ? "destructive" : "outline"}>{statusLabels[section.auto_status]}</Badge>
     </div>
     {section.nyckel === "markning" && <p className="text-sm">{markingText}</p>}
-    {section.nyckel === "nedkylning" && <p className="text-sm">Kokta skaldjur ska kylas till högst 8 °C inom sex timmar (360 minuter).</p>}
+    {section.nyckel === "mottagning" && <p className="text-sm">Färsk fisk högst 2 °C, övriga kylvaror högst 4 °C.</p>}
+    {section.nyckel === "kokning" && <p className="text-sm">Kärntemperatur minst 75 °C.</p>}
+    {section.nyckel === "nedkylning" && <p className="text-sm">Kokta skaldjur ska kylas till högst 4 °C inom fyra timmar (240 minuter).</p>}
     {section.nyckel === "avvikelser" && <p className="text-sm">Öppna avvikelser: <span className="font-mono tabular-nums">{section.auto_rader.length}</span></p>}
     {section.auto_rader.length === 0 && <p className="text-sm text-muted-foreground">{section.auto_status === "saknas" ? "Underlag saknas för dagens kontroll." : "Inga registreringar i dag."}</p>}
     <div className="divide-y divide-border">{section.auto_rader.map((row, i) => <div className="py-3 space-y-1 break-words" key={row.lot_id ?? row.control_point_id ?? row.id ?? i}>

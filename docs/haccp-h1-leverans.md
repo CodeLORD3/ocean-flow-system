@@ -24,10 +24,10 @@ Funktioner är behörighetskontrollerade, använder `search_path=public` och sve
 
 | Avsnitt | Tabeller och kopplingar |
 |---|---|
-| Mottagning | `stock_movements.lot_id` till `lots.id`, `location_id` till `storage_locations.id`, där `storage_locations.store_id` ingår i butik plus täckta enheter. Positiva inrörelser på svensk dag, inte `tillverkning_in`. `lots.product_id` till `products.id`, `lots.supplier_id` till `suppliers.id`; temperatur från `lots.receiving_temp_c`. Över 4 °C ger avvikelse, saknad temperatur eller leverantör ger Saknas. |
+| Mottagning | `stock_movements.lot_id` till `lots.id`, `location_id` till `storage_locations.id`, där `storage_locations.store_id` ingår i butik plus täckta enheter. Positiva inrörelser på svensk dag, inte `tillverkning_in`. `lots.product_id` till `products.id`, `lots.supplier_id` till `suppliers.id`; temperatur från `lots.receiving_temp_c`. Enligt branschriktlinjerna (H1b): för produkter med kategorin `Färsk Fisk` ger över 2 °C avvikelse, för övriga varor över 4 °C. Saknad temperatur eller leverantör ger Saknas. |
 | Temperatur | Aktiva `control_points` med butikens `store_id`, kategori `temperatur`, frekvens `dagligen`. `control_records.control_point_id` kopplas till punkten och filtreras på svensk mät-dag. Tre per punkt krävs; ingen punkt ger Saknas. |
-| Kokning | `lot_transformations.to_lot_id` kopplas till `stock_transformations.target_lot_id`, med samma källparti, butik/täckta enheter, `transform_kind='bearbeta'` och svensk `performed_at`-dag. Resultatpartier visas via `lots` och `products`. `cooking_records.lot_id` måste finnas för varje parti. |
-| Nedkylning | Samma kokta resultatpartier, koppling `chilling_records.lot_id`. Sparade statusar används. Efter Baldvins beslut 2026-11-30 bedömer `evaluate_chilling_record` registreringar mot högst 8 °C inom 360 minuter (sex timmar). Befintliga rader räknas inte om. |
+| Kokning | `lot_transformations.to_lot_id` kopplas till `stock_transformations.target_lot_id`, med samma källparti, butik/täckta enheter, `transform_kind='bearbeta'` och svensk `performed_at`-dag. Resultatpartier visas via `lots` och `products`. `cooking_records.lot_id` måste finnas för varje parti. `evaluate_cooking_record` godkänner kärntemperatur minst 75 °C (H1b). |
+| Nedkylning | Samma kokta resultatpartier, koppling `chilling_records.lot_id`. Sparade statusar används. Enligt branschriktlinjerna (H1b) bedömer `evaluate_chilling_record` registreringar mot högst 4 °C inom 240 minuter (fyra timmar). Befintliga rader räknas inte om. |
 | Rengöring | Butikens aktiva dagliga `control_points` i kategori `rengöring` och dagens `control_records`, minst en `godkand` per punkt. Dessutom dagens ej ångrade `store_cleaning_signatures` via `store_id` och `dag`. |
 | Märkning | Dagens `stock_transformations.target_lot_id` för butiken och täckta enheter, till `lots` och `products`. Manuell knapp sparar bekräftelsen: Första etiketten i varje sats är kontrollerad mot receptet (allergener, datum, sats). |
 | Hållbarhet | Aktiva `lots` med `best_before` före journalens dag. Disponibelt fysiskt saldo läses som summa av befintliga `stock_movements` per parti och plats med `storage_locations.store_id` i butik/täckta enheter. Positiv kg- eller stycksumma ger avvikelse. Inget saldo skrivs. |
@@ -202,3 +202,36 @@ Texten i ChillingPanel är ändrad till sex timmar. HACCP-kortet hade tidigare i
 | 360 minuter | 8,1 °C | `avvikelse` | Ja | Godkänt |
 
 Efter proven bekräftades **0 provpartier, 0 provjournaler och 0 provavvikelser**. Den tillfälliga `db/seed.sql` är borttagen. Ingen lagerrörelse skapades. Migrationen har inga UPDATE-statements, så befintliga journalrader lämnas orörda.
+
+## Tillägg H1b: gränser enligt branschriktlinjerna
+
+Beslut av Baldvin 2026-11-30: gränserna följer de nationella branschriktlinjerna för fiskbranschen (Fiskbranschens Riksförbund, revision C, maj 2026). Detta ersätter beslutet om 8 °C inom sex timmar ovan.
+
+Migration `0074_haccp_h1b_branschriktlinjer.sql` innehåller endast `CREATE OR REPLACE FUNCTION` för `evaluate_cooking_record`, `evaluate_chilling_record` och `haccp_day_get`. Den är idempotent. Inga ändringar av tabeller, policies eller triggers och inga UPDATE-statements, så befintliga rader räknas inte om. Ändringen följer med till appen när utkastet accepteras.
+
+| Kontroll | Ny gräns | Avvikelsetext |
+|---|---|---|
+| Kokning | Kärntemperatur minst 75 °C | "Kokning under 75 grader", "Minst 75 grader krävs." |
+| Nedkylning | Högst 4 °C inom högst 240 minuter | "gransen ar 4 grader" respektive "gransen ar 240 minuter" |
+| Mottagning | `Färsk Fisk` högst 2 °C, övriga högst 4 °C | Avsnittet får status Avvikelse |
+
+Texter: ChillingPanel och kortet Nedkylning säger "Kokta skaldjur ska kylas till högst 4 °C inom fyra timmar (240 minuter)." Kortet Kokning visar "Kärntemperatur minst 75 °C." Kortet Mottagning visar "Färsk fisk högst 2 °C, övriga kylvaror högst 4 °C."
+
+### Körda gränsprov i utkastets databas
+
+`python3 src/test/haccp_h1b_boundary_test.py` (fixtur `src/test/haccpH1bBoundaryFixtures.sql`) och `python3 src/test/chilling_database_test.py` (uppdaterad fixtur). Varje fall körs i en egen transaktion som avslutas med ROLLBACK. `haccp_day_get` får bara anropas av inloggad personal, så mottagningsfallen kör exakt den mottagningsfråga som läses ur den driftsatta funktionens definition.
+
+| Fall | Faktiskt utfall | Resultat |
+|---|---|---|
+| Kokning 75,0 °C | `godkand`, ingen avvikelse | Godkänt |
+| Kokning 74,9 °C | `avvikelse`, "Kokning under 75 grader" | Godkänt |
+| Nedkylning 240 min, 4,0 °C | `godkand`, ingen avvikelselänk | Godkänt |
+| Nedkylning 241 min, 4,0 °C | `avvikelse`, "Nedkylningen tog 241 minuter, gransen ar 240 minuter." | Godkänt |
+| Nedkylning 240 min, 4,1 °C | `avvikelse`, "Nedkylningen slutade pa 4.1 grader, gransen ar 4 grader." | Godkänt |
+| Mottagning Färsk Fisk 2,0 °C | ingen avvikelse | Godkänt |
+| Mottagning Färsk Fisk 2,1 °C | avvikelse | Godkänt |
+| Mottagning Skaldjur 4,0 °C | ingen avvikelse | Godkänt |
+| Mottagning Skaldjur 4,1 °C | avvikelse | Godkänt |
+
+Efter proven: **0** provpartier, provprodukter, kokjournaler, nedkylningsjournaler, avvikelser, lagerrörelser, provbutiker och provkonton kvar. Ingen tillfällig `db/seed.sql` finns kvar.
+
