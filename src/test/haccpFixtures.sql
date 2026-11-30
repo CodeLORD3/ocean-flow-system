@@ -1,0 +1,16 @@
+INSERT INTO public.tenants(id,name) VALUES('10000000-0000-4000-8000-000000000006','HACCP provorganisation') ON CONFLICT DO NOTHING;
+INSERT INTO public.legal_entities(legal_entity_id,legal_name,org_nr,country,currency,locale,tenant_id) VALUES('HACCP-H1-TEST','HACCP provbolag','H1-TEST','SE','SEK','sv-SE','10000000-0000-4000-8000-000000000006') ON CONFLICT DO NOTHING;
+INSERT INTO public.stores(id,name,city,legal_entity_id,country,currency,locale,slug,haccp_signoff_required) VALUES('10000000-0000-4000-8000-000000000001','HACCP provbutik','Provstad','HACCP-H1-TEST','SE','SEK','sv-SE','haccp-h1-test',true) ON CONFLICT DO NOTHING;
+INSERT INTO auth.users(id,instance_id,aud,role,email,encrypted_password,email_confirmed_at,created_at,updated_at,raw_app_meta_data,raw_user_meta_data,confirmation_token,recovery_token,email_change,email_change_token_new)
+VALUES
+('10000000-0000-4000-8000-000000000002','00000000-0000-0000-0000-000000000000','authenticated','authenticated','haccp-history@example.com',extensions.crypt('H1-isolated-test-2026',extensions.gen_salt('bf')),now(),now(),now(),'{"provider":"email","providers":["email"]}','{"first_name":"Historik","last_name":"Provperson"}','','','',''),
+('10000000-0000-4000-8000-000000000003','00000000-0000-0000-0000-000000000000','authenticated','authenticated','haccp-staff@example.com',extensions.crypt('H1-isolated-test-2026',extensions.gen_salt('bf')),now(),now(),now(),'{"provider":"email","providers":["email"]}','{"first_name":"Personal","last_name":"Provperson"}','','','','') ON CONFLICT DO NOTHING;
+INSERT INTO auth.identities(id,user_id,provider,provider_id,identity_data,created_at,updated_at) VALUES
+('10000000-0000-4000-8000-000000000012','10000000-0000-4000-8000-000000000002','email','10000000-0000-4000-8000-000000000002','{"sub":"10000000-0000-4000-8000-000000000002","email":"haccp-history@example.com"}',now(),now()),
+('10000000-0000-4000-8000-000000000013','10000000-0000-4000-8000-000000000003','email','10000000-0000-4000-8000-000000000003','{"sub":"10000000-0000-4000-8000-000000000003","email":"haccp-staff@example.com"}',now(),now()) ON CONFLICT DO NOTHING;
+INSERT INTO public.staff(id,first_name,last_name,user_id,email,store_id,legal_entity_id,must_change_password) VALUES
+('10000000-0000-4000-8000-000000000004','Historik','Provperson','10000000-0000-4000-8000-000000000002','haccp-history@example.com','10000000-0000-4000-8000-000000000001','HACCP-H1-TEST',false),
+('10000000-0000-4000-8000-000000000005','Personal','Provperson','10000000-0000-4000-8000-000000000003','haccp-staff@example.com','10000000-0000-4000-8000-000000000001','HACCP-H1-TEST',false) ON CONFLICT DO NOTHING;
+INSERT INTO public.user_roles(user_id,role) VALUES('10000000-0000-4000-8000-000000000002','platform_admin'),('10000000-0000-4000-8000-000000000002','owner'),('10000000-0000-4000-8000-000000000003','store_staff') ON CONFLICT DO NOTHING;
+INSERT INTO public.user_scopes(user_id,scope_type,scope_value) VALUES('10000000-0000-4000-8000-000000000002','portal','admin'),('10000000-0000-4000-8000-000000000003','portal','shop'),('10000000-0000-4000-8000-000000000003','store','10000000-0000-4000-8000-000000000001') ON CONFLICT DO NOTHING;
+INSERT INTO public.haccp_history_access(user_id,note) VALUES('10000000-0000-4000-8000-000000000002','Tillfälligt H1-prov') ON CONFLICT DO NOTHING;

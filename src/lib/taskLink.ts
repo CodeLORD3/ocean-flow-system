@@ -7,6 +7,7 @@ export const TASK_LINKS: { url: string; label: string }[] = [
   { url: "/dagsrapport", label: "Dagsrapporten" },
   { url: "/checklist", label: "Dagens checklista" },
   { url: "/food-safety", label: "Egenkontroll" },
+  { url: "/haccp", label: "HACCP dagsjournal" },
   { url: "/customer-orders", label: "Kundbeställningar" },
   { url: "/orders", label: "Beställningar" },
   { url: "/inventory", label: "Lager" },

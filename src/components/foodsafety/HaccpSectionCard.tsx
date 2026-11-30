@@ -1,0 +1,47 @@
+import { useState } from "react";
+import { CheckCircle2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { haccpCommentRequired, haccpTime, type HaccpSection } from "@/lib/haccp";
+import { HaccpRegistration } from "./HaccpRegistration";
+
+const statusLabels = { ok: "OK", saknas: "Saknas", avvikelse: "Avvikelse", inget_idag: "Inget i dag" };
+const markingText = "Första etiketten i varje sats är kontrollerad mot receptet (allergener, datum, sats).";
+export default function HaccpSectionCard({ section, readonly, busy, review, refresh }: { section: HaccpSection; readonly: boolean; busy: boolean; review: (comment: string) => void; refresh: () => void }) {
+  const [comment, setComment] = useState(section.comment ?? "");
+  const needsComment = haccpCommentRequired(section);
+  return <section aria-label={section.rubrik} className={`rounded-md border border-border border-l-4 bg-card p-4 space-y-3 min-w-0 ${section.auto_status === "avvikelse" ? "border-l-destructive" : section.auto_status === "saknas" ? "border-l-warning" : section.auto_status === "ok" ? "border-l-success" : "border-l-border"}`}>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="font-heading text-lg">{section.rubrik}</h2>
+      <Badge variant={section.auto_status === "avvikelse" ? "destructive" : "outline"}>{statusLabels[section.auto_status]}</Badge>
+    </div>
+    {section.nyckel === "markning" && <p className="text-sm">{markingText}</p>}
+    {section.nyckel === "nedkylning" && <p className="text-sm">Kokta skaldjur ska kylas till högst 8 °C inom sex timmar (360 minuter).</p>}
+    {section.nyckel === "avvikelser" && <p className="text-sm">Öppna avvikelser: <span className="font-mono tabular-nums">{section.auto_rader.length}</span></p>}
+    {section.auto_rader.length === 0 && <p className="text-sm text-muted-foreground">{section.auto_status === "saknas" ? "Underlag saknas för dagens kontroll." : "Inga registreringar i dag."}</p>}
+    <div className="divide-y divide-border">{section.auto_rader.map((row, i) => <div className="py-3 space-y-1 break-words" key={row.lot_id ?? row.control_point_id ?? row.id ?? i}>
+      <p className="font-medium text-sm">{row.namn ?? row.vara ?? row.rubrik ?? (row.stadning ? `Städning signerad av ${row.stadning}` : "Kontroll")}</p>
+      {row.parti && <p className="font-mono text-sm">Parti {row.parti}</p>}
+      {"leverantor" in row && <p className="text-sm">Leverantör: {row.leverantor || "Saknas"}. Temperatur: <span className="font-mono">{row.temperatur ?? "Saknas"}</span> °C</p>}
+      {row.bast_fore && <p className="text-sm">Bäst före <span className="font-mono">{row.bast_fore}</span></p>}
+      {row.control_point_id && <p className="text-sm"><span className="font-mono">{row.antal} av {row.krav}</span> mätningar</p>}
+      {row.signerad && <p className="text-sm font-mono">{haccpTime(row.signerad)}</p>}
+      {row.beskrivning && <p className="text-sm">{row.beskrivning}</p>}
+      {"atgard" in row && <p className="text-sm">Omedelbar åtgärd: {row.atgard || "Saknas"}</p>}
+      {(row.matningar ?? row.journaler ?? []).map((m: any, index: number) => <p className="text-sm text-muted-foreground" key={index}>
+        <span className="font-mono">{haccpTime(m.tid ?? m.start)} {m.slut ? `till ${haccpTime(m.slut)}` : ""}</span> · {m.varde === "true" ? "Ja" : m.varde === "false" ? "Nej" : m.varde ?? `${m.temperatur} °C`} · {m.status === "godkand" ? "Godkänd" : "Avvikelse"}
+      </p>)}
+      {!readonly && !section.reviewed && (row.control_point_id || (["mottagning", "kokning", "nedkylning"].includes(section.nyckel) && row.lot_id)) && <HaccpRegistration section={section.nyckel} row={row} onSaved={refresh} />}
+    </div>)}</div>
+    {section.reviewed ? <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-success">
+      <p className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 shrink-0" />Genomgånget av {section.reviewed_by_name}, {haccpTime(section.reviewed_at)}</p>
+      {!readonly && <Button variant="ghost" className="min-h-11" disabled={busy} onClick={() => review("")}>Ångra genomgång</Button>}
+      {section.comment && <p className="w-full text-foreground">{section.comment}</p>}
+    </div> : !readonly && <div className="space-y-2">
+      {needsComment && <Label className="block space-y-1">Kommentar, minst 10 tecken<Textarea aria-label={`Kommentar ${section.rubrik}`} value={comment} onChange={e => setComment(e.target.value)} /></Label>}
+      <Button variant="outline" className="min-h-11 w-full sm:w-auto" disabled={busy || (needsComment && comment.trim().length < 10)} onClick={() => review(section.nyckel === "markning" ? markingText : comment)}>Genomgånget</Button>
+    </div>}
+  </section>;
+}

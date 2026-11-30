@@ -48,6 +48,7 @@ const overviewNav = [
   
   
   { title: "Egenkontroll", url: "/food-safety", icon: ClipboardCheck },
+  { title: "HACCP dagsjournal", url: "/haccp", icon: ClipboardCheck },
   { title: "Kundbeställningar", url: "/customer-orders", icon: ClipboardList },
   { title: "Bokningsinställningar", url: "/booking-settings", icon: SlidersHorizontal },
   { title: "Helgdagskalender", url: "/booking-holidays", icon: CalendarOff },

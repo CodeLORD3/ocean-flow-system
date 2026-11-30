@@ -35,6 +35,8 @@ import {
 } from "@/hooks/useDailyReport";
 import { usePosDaySummary, usePosRealtime } from "@/hooks/usePosLive";
 import { PosSalesCard } from "@/components/dailyreport/PosSalesCard";
+import { fetchHaccpStatus, useHaccpStatus } from "@/hooks/useHaccpDay";
+import { HACCP_BLOCK_MESSAGE, haccpBlocked } from "@/lib/haccp";
 
 const REASONS = ["Utgångsdatum", "Kvalitet", "Skadad", "Annat"];
 const DEVIATIONS = [
@@ -81,6 +83,8 @@ function hoursBetween(start: string, end: string) {
 export default function DailyReport() {
   const date = todayIso();
   const { activeStoreId, activeStoreName } = useSite();
+  const { data: haccpStatus } = useHaccpStatus(activeStoreId, date);
+  const haccpIsBlocked = haccpBlocked(haccpStatus);
   const { switchTab } = useTabs();
   const { staff: me } = useStaffAuth();
   const { data: storeStaff = [] } = useStaff(activeStoreId || undefined);
@@ -426,6 +430,10 @@ export default function DailyReport() {
       toast.error("Fyll i alla obligatoriska fält innan du avslutar dagsrapporten");
       return;
     }
+    if (haccpBlocked(await fetchHaccpStatus(activeStoreId, date))) {
+      toast.error(HACCP_BLOCK_MESSAGE);
+      return;
+    }
     try {
       const entries = Object.entries(staffRows).filter(
         ([, r]) => r.active || r.deviation !== "none",
@@ -486,6 +494,10 @@ export default function DailyReport() {
 
   return (
     <div className="pb-24">
+      {haccpIsBlocked && <div role="alert" className="mb-4 space-y-3 rounded-md border border-warning bg-card p-4">
+        <p className="font-medium">{HACCP_BLOCK_MESSAGE}</p>
+        <Button variant="outline" className="min-h-11" onClick={() => switchTab("/haccp")}>Öppna HACCP dagsjournal</Button>
+      </div>}
       <div className="space-y-1 mb-4">
         <p className="text-xs text-muted-foreground">Hem › Rapporter › Dagsrapport</p>
         <h1 className="font-heading text-xl md:text-2xl text-foreground flex items-center gap-2">
@@ -876,7 +888,7 @@ export default function DailyReport() {
         </Button>
         <Button
           onClick={handleSave}
-          disabled={save.isPending}
+          disabled={save.isPending || haccpIsBlocked}
           variant={showErrors && missing.any ? "destructive" : "default"}
         >
           {save.isPending && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}

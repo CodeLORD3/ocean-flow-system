@@ -122,6 +122,7 @@ const orgNav = [
   { title: "Anläggningar", url: "/establishments", icon: Building2 },
   { title: "Bolag", url: "/legal-entities", icon: Landmark },
   { title: "Egenkontroll", url: "/food-safety", icon: ShieldCheck },
+  { title: "HACCP dagsjournal", url: "/haccp", icon: ClipboardCheck },
   { title: "Myndighetsärenden", url: "/myndighetsarenden", icon: ShieldCheck },
 ];
 

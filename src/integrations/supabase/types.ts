@@ -7,11 +7,6 @@ export type Json =
   | Json[]
 
 export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.1"
-  }
   public: {
     Tables: {
       about_us_settings: {
@@ -3657,6 +3652,84 @@ export type Database = {
           {
             foreignKeyName: "control_records_measured_by_fkey"
             columns: ["measured_by"]
+            isOneToOne: false
+            referencedRelation: "staff_access"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cooking_records: {
+        Row: {
+          comment: string | null
+          cook_end: string
+          cook_start: string
+          core_temp_c: number
+          created_at: string
+          deviation_id: string | null
+          id: string
+          lot_id: string
+          recorded_by: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          comment?: string | null
+          cook_end: string
+          cook_start: string
+          core_temp_c: number
+          created_at?: string
+          deviation_id?: string | null
+          id?: string
+          lot_id: string
+          recorded_by?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          comment?: string | null
+          cook_end?: string
+          cook_start?: string
+          core_temp_c?: number
+          created_at?: string
+          deviation_id?: string | null
+          id?: string
+          lot_id?: string
+          recorded_by?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cooking_records_deviation_id_fkey"
+            columns: ["deviation_id"]
+            isOneToOne: false
+            referencedRelation: "deviations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cooking_records_lot_id_fkey"
+            columns: ["lot_id"]
+            isOneToOne: false
+            referencedRelation: "lot_remaining"
+            referencedColumns: ["lot_id"]
+          },
+          {
+            foreignKeyName: "cooking_records_lot_id_fkey"
+            columns: ["lot_id"]
+            isOneToOne: false
+            referencedRelation: "lots"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cooking_records_recorded_by_fkey"
+            columns: ["recorded_by"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cooking_records_recorded_by_fkey"
+            columns: ["recorded_by"]
             isOneToOne: false
             referencedRelation: "staff_access"
             referencedColumns: ["id"]
@@ -7707,6 +7780,108 @@ export type Database = {
           rate_date?: string
           source?: string | null
           updated_at?: string
+        }
+        Relationships: []
+      }
+      haccp_day_reviews: {
+        Row: {
+          created_at: string
+          day: string
+          id: string
+          reopen_log: Json
+          sections: Json
+          signed_at: string | null
+          signed_by_name: string | null
+          signed_by_staff_id: string | null
+          signed_by_user: string | null
+          snapshot: Json | null
+          status: string
+          store_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          day: string
+          id?: string
+          reopen_log?: Json
+          sections?: Json
+          signed_at?: string | null
+          signed_by_name?: string | null
+          signed_by_staff_id?: string | null
+          signed_by_user?: string | null
+          snapshot?: Json | null
+          status?: string
+          store_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          day?: string
+          id?: string
+          reopen_log?: Json
+          sections?: Json
+          signed_at?: string | null
+          signed_by_name?: string | null
+          signed_by_staff_id?: string | null
+          signed_by_user?: string | null
+          snapshot?: Json | null
+          status?: string
+          store_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "haccp_day_reviews_signed_by_staff_id_fkey"
+            columns: ["signed_by_staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "haccp_day_reviews_signed_by_staff_id_fkey"
+            columns: ["signed_by_staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff_access"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "haccp_day_reviews_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "monthly_store_reports"
+            referencedColumns: ["store_id"]
+          },
+          {
+            foreignKeyName: "haccp_day_reviews_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "haccp_day_reviews_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "v_negative_flags_review"
+            referencedColumns: ["store_id"]
+          },
+        ]
+      }
+      haccp_history_access: {
+        Row: {
+          created_at: string
+          note: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          note?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          note?: string | null
+          user_id?: string
         }
         Relationships: []
       }
@@ -20222,6 +20397,9 @@ export type Database = {
           fortnox_cost_center: string | null
           fortnox_customer_number: string | null
           geocoded_at: string | null
+          haccp_covers_store_ids: string[]
+          haccp_signoff_from: string | null
+          haccp_signoff_required: boolean
           hours: string | null
           id: string
           inventory_location_id: string | null
@@ -20263,6 +20441,9 @@ export type Database = {
           fortnox_cost_center?: string | null
           fortnox_customer_number?: string | null
           geocoded_at?: string | null
+          haccp_covers_store_ids?: string[]
+          haccp_signoff_from?: string | null
+          haccp_signoff_required?: boolean
           hours?: string | null
           id?: string
           inventory_location_id?: string | null
@@ -20304,6 +20485,9 @@ export type Database = {
           fortnox_cost_center?: string | null
           fortnox_customer_number?: string | null
           geocoded_at?: string | null
+          haccp_covers_store_ids?: string[]
+          haccp_signoff_from?: string | null
+          haccp_signoff_required?: boolean
           hours?: string | null
           id?: string
           inventory_location_id?: string | null
@@ -25761,6 +25945,49 @@ export type Database = {
         Returns: Json
       }
       guess_work_type: { Args: { _text: string }; Returns: string }
+      haccp_assert_access: {
+        Args: { _day: string; _history?: boolean; _store_id: string }
+        Returns: undefined
+      }
+      haccp_can_see_history: { Args: never; Returns: boolean }
+      haccp_day_get: {
+        Args: { _day?: string; _store_id: string }
+        Returns: Json
+      }
+      haccp_day_history: {
+        Args: { _from: string; _store_id: string; _to: string }
+        Returns: Json
+      }
+      haccp_day_reopen: {
+        Args: { _day: string; _reason: string; _store_id: string }
+        Returns: Json
+      }
+      haccp_day_review_section: {
+        Args: {
+          _comment?: string
+          _day: string
+          _section: string
+          _store_id: string
+        }
+        Returns: Json
+      }
+      haccp_day_sign: {
+        Args: { _day: string; _store_id: string }
+        Returns: Json
+      }
+      haccp_day_status: {
+        Args: { _day?: string; _store_id: string }
+        Returns: Json
+      }
+      haccp_store_settings_set: {
+        Args: {
+          _covers: string[]
+          _from: string
+          _required: boolean
+          _store_id: string
+        }
+        Returns: Json
+      }
       has_company_access: {
         Args: { _legal_entity_id: string; _user_id: string }
         Returns: boolean
@@ -26766,3 +26993,4 @@ export const Constants = {
     },
   },
 } as const
+

@@ -1,5 +1,13 @@
 # Roadmap
 
+- [x] HACCP H1 tillägg: sex timmars nedkylning, gränsprov och dokumenterade utfall
+
+- [x] HACCP H1: tillägg och behörigheter, nio avsnitt, signering och historik
+- [x] HACCP H1: journalvy, registrering, inställningar och navigation
+- [x] HACCP H1: dagsrapportspärr och dagens avslut
+- [x] HACCP H1: körda databasprov, inloggade vyprov och leveransbevis
+
+
 - [x] Förenkla kollegiekortet till dagens egna publicerade pass för alla roller; nästa pass, utfällningar och nya chefskort borttagna; 6 enhetstester passerade.
 - [x] Granskat StaffSchedule, Mina pass, schemaplanering, Granska lön/löneberäkning och Personalhub; StaffSchedule läser kollegiepass direkt, originalpolicyn återställd exakt och verifierad i databasen; inga pass ändrade.
 - [ ] Visuell kontroll med riktig personalinloggning: inget konto för beställaren, tillfällig testinloggning godkändes inte; serverintegrationstester utan testinloggning är inte körda.

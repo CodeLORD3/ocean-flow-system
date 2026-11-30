@@ -75,6 +75,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/establishments": "Anläggningar",
   "/legal-entities": "Bolag",
   "/food-safety": "Egenkontroll",
+  "/haccp": "HACCP dagsjournal",
   "/production": "Produktion",
   "/stock-movements": "Lagerrörelser",
   "/stock-disappearance": "Försvunnet ur lagret",

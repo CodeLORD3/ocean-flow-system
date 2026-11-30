@@ -84,6 +84,7 @@ const Vehicles = lazy(() => import("@/pages/Vehicles"));
 const Establishments = lazy(() => import("@/pages/Establishments"));
 const LegalEntitiesPage = lazy(() => import("@/pages/LegalEntitiesPage"));
 const FoodSafety = lazy(() => import("@/pages/FoodSafety"));
+const Haccp = lazy(() => import("@/pages/Haccp"));
 const Chat = lazy(() => import("@/pages/Chat"));
 const ImageFeed = lazy(() => import("@/pages/ImageFeed"));
 
@@ -227,6 +228,7 @@ const ROUTE_MAP: Record<string, RouteEntry> = {
   "/establishments": { component: <Establishments /> },
   "/legal-entities": { component: <LegalEntitiesPage /> },
   "/food-safety": { component: <FoodSafety /> },
+  "/haccp": { component: <Haccp /> },
   "/chat": { component: <Chat /> },
   "/image-feed": { component: <ImageFeed /> },
   "/checklist": { component: <Checklist /> },

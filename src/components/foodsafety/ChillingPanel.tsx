@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRegisterChilling } from "@/hooks/useRegisterChilling";
 import { toast } from "sonner";
 import { Snowflake } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,7 +12,7 @@ import { EmptyState } from "@/components/EmptyState";
 
 /**
  * Nedkylning av kokta skaldjur, kopplad till partiet.
- * Databasen bedömer resultatet: över åtta grader eller längre än fyra timmar
+ * Databasen bedömer resultatet: över åtta grader eller längre än sex timmar
  * blir en avvikelse automatiskt.
  */
 export default function ChillingPanel() {
@@ -60,30 +61,14 @@ export default function ChillingPanel() {
     return s ? list.filter((o) => o.label.toLowerCase().includes(s)).slice(0, 20) : list.slice(0, 20);
   }, [lots, search]);
 
-  const save = useMutation({
-    mutationFn: async () => {
-      const { data: staff } = await supabase
-        .from("staff")
-        .select("id")
-        .eq("user_id", (await supabase.auth.getUser()).data.user?.id ?? "")
-        .maybeSingle();
-      const { data, error } = await supabase
-        .from("chilling_records" as any)
-        .insert({
-          lot_id: lotId,
-          start_at: new Date(startAt).toISOString(),
-          end_at: new Date(endAt).toISOString(),
-          start_temp_c: startTemp === "" ? null : Number(startTemp.replace(",", ".")),
-          end_temp_c: Number(endTemp.replace(",", ".")),
-          comment: comment || null,
-          recorded_by: (staff as any)?.id ?? null,
-        })
-        .select("status")
-        .single();
-      if (error) throw error;
-      return data as any;
-    },
-    onSuccess: (rec) => {
+  const save = useRegisterChilling();
+  const submit = () => {
+    if (!lotId) return toast.error("Välj vilket parti nedkylningen gäller.");
+    if (!startAt || !endAt) return toast.error("Ange start- och sluttid.");
+    if (endTemp.trim() === "") return toast.error("Ange sluttemperaturen.");
+    save.mutate({ lot_id: lotId, start_at: new Date(startAt).toISOString(), end_at: new Date(endAt).toISOString(),
+      start_temp_c: startTemp === "" ? null : Number(startTemp.replace(",", ".")), end_temp_c: Number(endTemp.replace(",", ".")), comment: comment || null }, {
+      onSuccess: (rec) => {
       if (rec?.status === "avvikelse") {
         toast.warning("Nedkylningen är registrerad som avvikelse — följ upp under Avvikelser.");
       } else {
@@ -97,21 +82,15 @@ export default function ChillingPanel() {
       qc.invalidateQueries({ queryKey: ["chilling_records"] });
       qc.invalidateQueries({ queryKey: ["deviations"] });
     },
-    onError: (e: any) => toast.error(e.message || "Nedkylningen kunde inte sparas."),
-  });
-
-  const submit = () => {
-    if (!lotId) return toast.error("Välj vilket parti nedkylningen gäller.");
-    if (!startAt || !endAt) return toast.error("Ange start- och sluttid.");
-    if (endTemp.trim() === "") return toast.error("Ange sluttemperaturen.");
-    save.mutate();
+      onError: (e: any) => toast.error(e.message || "Nedkylningen kunde inte sparas."),
+    });
   };
 
   return (
     <div className="space-y-3">
       <div className="rounded-md border border-border bg-card p-3">
         <p className="mb-2 text-xs text-muted-foreground">
-          Kokta skaldjur ska kylas till åtta grader inom fyra timmar. Registrera per parti, så
+          Kokta skaldjur ska kylas till åtta grader inom sex timmar. Registrera per parti, så
           skapas en avvikelse automatiskt om gränsen överskrids.
         </p>
         <div className="grid gap-2 sm:grid-cols-3">

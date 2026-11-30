@@ -92,6 +92,7 @@ const pageTitles: Record<string, { title: string; breadcrumb: string[] }> = {
   "/establishments": { title: "Anläggningar", breadcrumb: ["Hem", "Anläggningar"] },
   "/legal-entities": { title: "Bolag", breadcrumb: ["Hem", "Bolag"] },
   "/food-safety": { title: "Egenkontroll", breadcrumb: ["Hem", "Egenkontroll"] },
+  "/haccp": { title: "HACCP dagsjournal", breadcrumb: ["Hem", "HACCP dagsjournal"] },
   "/calendar": { title: "Kalender", breadcrumb: ["Hem", "Kalender"] },
 };
 

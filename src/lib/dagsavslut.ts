@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { fetchHaccpStatus } from "@/hooks/useHaccpDay";
 
 /**
  * Dagens avslut för en butik: dagsrapport, inventering, beställning till
@@ -11,6 +12,8 @@ export interface DagsavslutStatus {
   inventering_klar: boolean;
   grossistorder_klar?: boolean;
   inkop_klar?: boolean;
+  haccp_required?: boolean;
+  haccp_klar?: boolean;
 }
 
 /** Minsta form som räcker för att räkna ut vad som saknas. */
@@ -20,9 +23,11 @@ export type DagsavslutLik = {
   inventering_klar: boolean;
   grossistorder_klar?: boolean;
   inkop_klar?: boolean;
+  haccp_required?: boolean;
+  haccp_klar?: boolean;
 };
 
-export type DagsavslutNyckel = "dagsrapport" | "inventering" | "grossist" | "inkop";
+export type DagsavslutNyckel = "dagsrapport" | "inventering" | "grossist" | "inkop" | "haccp";
 
 export interface DagsavslutPost {
   nyckel: DagsavslutNyckel;
@@ -36,18 +41,18 @@ export async function dagsavslutStatus(
   dag?: string,
 ): Promise<DagsavslutStatus | null> {
   if (!storeId) return null;
-  const { data, error } = await (supabase as any).rpc("dagsavslut_status", {
-    _store_id: storeId,
-    _day: dag ?? null,
-  });
+  const [{ data, error }, haccp] = await Promise.all([
+    (supabase as any).rpc("dagsavslut_status", { _store_id: storeId, _day: dag ?? null }),
+    fetchHaccpStatus(storeId, dag),
+  ]);
   if (error || !data) return null;
-  return data as DagsavslutStatus;
+  return { ...data, haccp_required: haccp?.required ?? false, haccp_klar: haccp?.klar ?? true } as DagsavslutStatus;
 }
 
 /** Alla fyra punkterna för dagen, i den ordning de visas. */
 export function dagsavslutPoster(status: DagsavslutLik | null | undefined): DagsavslutPost[] {
   if (!status) return [];
-  return [
+  const poster: DagsavslutPost[] = [
     {
       nyckel: "dagsrapport",
       etikett: "Dagsrapport",
@@ -73,6 +78,8 @@ export function dagsavslutPoster(status: DagsavslutLik | null | undefined): Dags
       sida: "/purchase-schedule",
     },
   ];
+  if (status.haccp_required) poster.push({ nyckel: "haccp", etikett: "HACCP dagsjournal", klar: status.haccp_klar === true, sida: "/haccp" });
+  return poster;
 }
 
 /** Punkterna som saknas för dagen. */

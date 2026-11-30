@@ -1,0 +1,8 @@
+INSERT INTO public.products(id,sku,name,category) VALUES('10000000-0000-4000-8000-000000000007','HACCP-H1-TEST','HACCP provvara','Skaldjur') ON CONFLICT DO NOTHING;
+INSERT INTO public.lots(id,lot_number,product_id,legal_entity_id,traceability_required) VALUES('10000000-0000-4000-8000-000000000008','HACCP-H1-TEST-PARTI','10000000-0000-4000-8000-000000000007','HACCP-H1-TEST',false) ON CONFLICT DO NOTHING;
+INSERT INTO public.control_points(id,name,category,store_id,unit,frequency,limit_min,limit_max) VALUES
+('10000000-0000-4000-8000-000000000009','HACCP provtemperatur','temperatur','10000000-0000-4000-8000-000000000001','grader C','dagligen',0,4),
+('10000000-0000-4000-8000-000000000010','HACCP provhygien','utbildning','10000000-0000-4000-8000-000000000001','ja/nej','dagligen',null,null) ON CONFLICT DO NOTHING;
+INSERT INTO public.lots(id,lot_number,product_id,legal_entity_id,traceability_required) VALUES('10000000-0000-4000-8000-000000000011','HACCP-H1-TEST-RAVARA','10000000-0000-4000-8000-000000000007','HACCP-H1-TEST',false) ON CONFLICT DO NOTHING;
+INSERT INTO public.lot_transformations(id,from_lot_id,to_lot_id,quantity_in_kg,quantity_out_kg) VALUES('10000000-0000-4000-8000-000000000014','10000000-0000-4000-8000-000000000011','10000000-0000-4000-8000-000000000008',1,1) ON CONFLICT DO NOTHING;
+INSERT INTO public.stock_transformations(id,store_id,transform_kind,source_product_id,source_lot_id,target_product_id,target_lot_id,source_quantity,target_quantity,performed_at) VALUES('10000000-0000-4000-8000-000000000015','10000000-0000-4000-8000-000000000001','bearbeta','10000000-0000-4000-8000-000000000007','10000000-0000-4000-8000-000000000011','10000000-0000-4000-8000-000000000007','10000000-0000-4000-8000-000000000008',1,1,now()) ON CONFLICT DO NOTHING;

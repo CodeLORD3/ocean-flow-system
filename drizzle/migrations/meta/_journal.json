@@ -484,6 +484,41 @@
       "when": 1796027091467,
       "tag": "0068_restore_existing_store_schedule_read_policy",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1796028409269,
+      "tag": "0069_haccp_h1_structure",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1796028409270,
+      "tag": "0070_haccp_h1_automatic_sections",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1796028409271,
+      "tag": "0071_haccp_h1_review_sign_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796028409272,
+      "tag": "0072_haccp_h1_admin_settings_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1796028409273,
+      "tag": "0073_chilling_six_hour_limit",
+      "breakpoints": true
     }
   ]
 }
