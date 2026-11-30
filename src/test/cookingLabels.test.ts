@@ -14,7 +14,7 @@ vi.mock("@/integrations/supabase/client", () => {
 });
 
 import { createOutputLot } from "@/lib/lotTransformation";
-import { printCookedLotLabels } from "@/lib/cookingLabels";
+import { cookedLabelsPath, lotIdsFromParam } from "@/lib/foodLabelLot";
 
 beforeEach(() => { inserted.length = 0; });
 const lotRow = () => inserted.find((i) => i.table === "lots")!.row;
@@ -31,16 +31,13 @@ describe("kokta partier", () => {
 });
 
 describe("etikett efter kokning", () => {
-  it("skriver ut en etikett per kokt parti med kokt vikt och ett exemplar", async () => {
-    const print = vi.fn().mockResolvedValue(undefined);
-    await printCookedLotLabels([{ lotId: "a", weightKg: 12.345 }, { lotId: "b", weightKg: 7.6 }], print);
-    expect(print).toHaveBeenCalledWith([
-      { lotId: "a", weightKg: 12.3, copies: 1 },
-      { lotId: "b", weightKg: 7.6, copies: 1 },
-    ]);
+  const a = "00000000-0000-4000-8000-00000000000a", b = "00000000-0000-4000-8000-00000000000b";
+  it("öppnar sidan Etiketter med de kokta partierna i tur och ordning", () => {
+    expect(cookedLabelsPath([a, b])).toBe(`/etiketter?partier=${a},${b}`);
+    expect(lotIdsFromParam(`${a},${b}`)).toEqual([a, b]);
   });
-  it("utskriftsfel kastas vidare så att formuläret kan visa Försök igen", async () => {
-    const print = vi.fn().mockRejectedValue(new Error("skrivare saknas"));
-    await expect(printCookedLotLabels([{ lotId: "a", weightKg: 1 }], print)).rejects.toThrow("skrivare saknas");
+  it("utan kokta partier öppnas manuellt läge, och skräp i adressen ignoreras", () => {
+    expect(cookedLabelsPath([])).toBe("/etiketter");
+    expect(lotIdsFromParam("x,'or 1=1")).toEqual([]);
   });
 });

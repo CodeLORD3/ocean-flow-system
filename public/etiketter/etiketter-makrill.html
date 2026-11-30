@@ -60,6 +60,10 @@ ul.anm li:first-child{border-top:0}
 .etikett p{margin:0 0 .9mm}
 /* Utkastbandet är svart text i ram, så att det syns även när webbläsaren inte skriver ut bakgrunder. */
 .etikett .utk{border:.5mm solid #000;color:#000;background:#fff;font-weight:700;font-size:7pt;text-align:center;padding:.5mm 0;margin:-1mm 0 1.3mm;letter-spacing:.03em}
+.etikett .logo{display:block;height:14mm;width:14mm;margin:0 auto 1.1mm;image-rendering:pixelated}
+.etikett .qrrad{display:flex;gap:1.5mm;align-items:center;margin:0 0 .9mm}
+.etikett .qrrad p{margin:0}
+.etikett .qr{flex:none;image-rendering:pixelated}
 .etikett .vm{font-size:6.5pt;font-weight:700;letter-spacing:.24em;border-bottom:.25mm solid #000;padding-bottom:.7mm;margin-bottom:1.1mm}
 .etikett .namn{font-size:13pt;font-weight:700;line-height:1.05;margin-bottom:.7mm}
 .etikett .namn.lang{font-size:10.5pt}
@@ -97,6 +101,9 @@ body.korr #korr{display:block;padding:8mm}
 .bro{margin:6px 0 0;font-size:12px;color:#555}
 .bro.fel{color:#b00020;font-weight:700}
 body.inbyggd #exp,body.inbyggd #imp{display:none}
+.partiruta{border:1px solid #c9c4b8;background:#f6f4ee;border-radius:6px;padding:8px 10px;margin:0 0 10px;font-size:13px}
+.partivarn{color:#8a4b00;font-weight:700}
+.partisaknas{color:#b00020;font-weight:700}
 @media print{
   body{background:#fff}
   body:not(.korr) .app{display:none}
@@ -121,6 +128,8 @@ const KONFIG = {
   foretag: "Fisk och Skaldjursspecialisten No.1 AB",
   adress: "Flygfältsgatan 29, 423 37 Torslanda",
   varumarke: "FISKSKALDJUR",
+  /* Fiskskaldjurs logotyp, ren svartvit (1 bit) i 165 × 165 punkter = 14 mm i 300 dpi, så att termoskrivaren inte rastrerar gråtoner. */
+  logo: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKUAAAClAQAAAAAVUAB3AAAEvUlEQVR42o2XTYscRRjHf109zIy6ZFrwECG6fQgIEmFOmkBgmiDoRxC87MEPsB9ASAUP5qifIPkIHrwI0fRiIDlEskdv9pLDjiLYedHtme3ux8NT1V09O2usS3f/+6mn/s9rVUWCGxGTyr2ujAcPonqVdhJOtnmjAtNuyD6ogJNOWEREpJ2JiMhX+lU5tLwZPjz6s5uyO0BVgcjXIVrfdOizEH3mQPfboQ89KrsButuhD0VEKgMge549V3qLV5MOXU06i087kLHtLO4X0yVU76+9LN8BGEDuAvAIgLc82mYAXAPggte7UrNYiIjUXu8agJoCwFin4SUAlewDRLnT8ERERI6Oldodp+EQgDtvfwbA3Mku1E98OBEROVZZyQCZ5vyymgI7KluLiFgsEbHyrAw0ADYC7A4QK7M1QI4FSk9YRBmddBmzkMrAEoCpZ8geGP8hjinM1eItwxkhbaf3WCqjRujQmO2A8e90P6dgcPndWr9GC0ZNA3LaHy1qnAlYRHXeBfiFrtzAONkVEWlvVsbFB6AuSx8j+cslDXzMRERE7ldGI1tCyr0bGu2CEQnAt8VvBa/90TGXOzo9us0UZiIiTypDqg6Tx2bkUiMFWYhI6ViMEBE5rgwZ8I1aYWsskGC6/jBCLNwFaox32dURoOGaMmpjgpx2TovqGIg6JK5hLaY5G7RY/SibuNkIcgsYTOVefcgBrNGScOO61zAK5z9w/c6UQBX8sEDuF5sNOUz1WZWhfEfsMEALU+jLJANiP8HL/gPQ7Hs0ceXgoqvh9LI1KZB72dz34dyVD1AaQFMC3myyjdXE/1I07d/f83rTzgo7ZeQjO6isTLqK8amzqGm/dNVV9LLmYu99j9oiuhXlm2hO6P0AHbE3QJ3ney952QRukLncSowz/UI5iJt7/h7Md+jI+S33UmbYGxj1qNHC6ZyjaAR1RkrkSRo3vYFKujzWuGXdbBeRhagrRY5b/+k8OSUGuNj1JO1mzERO2rlrad7rxRyIEl9iDt3NoSZjfDaagU/vd7vVC8ndKssAPRWx+rYcavjE21aEZXnVV8DWpnwO2vfkvkqTc2TLYblrypitS4S5/goOKcdydlw9h0OyBcxMvWUTOsfi6HR0VnZt2rOSLQY4ukADa6j4yXGIgy5X8zlAgwEmvYcuB91z3KFP1QsGy+r1o6w+sJVh1SwPv6DCRABFUeWUwhK4ywhDzqScFeWuLWqeApco3R7wkstL+RT7GEiZonvWO9n0mk0euEwv0L3lUvH9/GA/c2WQYCiB2M5nfHS9q3/dsyhbuJR1ATLaKpIpJGDTGrAYdoADyy24x1HRZkiG0fROIYsekaUzLVx3ihI9DdW1SC1VJE0cOHw1gfV4ZYaRizRxTFD/wG3tX4a+tzlPvwREN+RgPHGnwW05Od+ADoOzUT/0bLSzkTkZRMJ6PECbmJXRo1eIOkPsAF0rOjBDjTB69ArG0qHzM3SRTcILd8rc2aRLJAwJN7E7V8chtb99xZqQ2nOPRiG1P19xBr8SUEhfcbYf9yROg9vM5p1h+/1CY/x+Z9leoGH7vWX7HWfzPuRy5wPl9nzvf9yzJBcRqRzv6r/vb/EPpone3bzrDe+F/wJ3FcPCiFzIhAAAAABJRU5ErkJggg==",
   land: "SE",
   /* Förordning (EG) nr 853/2004, bilaga II avsnitt I del B punkt 8, i lydelse enligt delegerad förordning (EU) 2024/1141:
      ovalen ska innehålla en förkortning för Europeiska unionen, på svenska "EU".
@@ -374,18 +383,16 @@ ENKEL.push(
   ...[["XL", "1–5 XL"], ["L", "6–10 L"], ["M", "11–15 M"], ["S", "16–20 S"]].map(([k, t]) => ({
     id: "HAVS-001-K-" + k, fam: "HAVS-001-K", grp: "skaldjur", namn: "Kokta havskräftor", bet: "Storlek " + t, vikt: null, hb: 9, hbOppen: 3, sop: 6,
     art: "Havskräfta", latin: "Nephrops norvegicus", urspr: "Fångad i Skagerrak",
-    erp: ["skaldjur"], alg: ["skaldjur", "gluten"], kan: [], kalla: WEBBINFO,
+    /* Ägarbeslut 2026-11-30: kokas i öl, skaldjur och gluten; 9 dagars hållbarhet. */
+    erp: ["skaldjur", "gluten"], alg: ["skaldjur", "gluten"], kan: [], kalla: WEBBINFO,
     ingr: "*havskräftor*, vatten, salt, socker, krondill, öl (*korn*)",
-    anm: [["kolla", "Innehållsförteckningen kommer från webbutikens livsmedelsinformation 2026-09-18: kokta i krondill med öl. Bekräfta att öl används i koket i dag. Ölet innehåller korn, som är gluten, och det saknas i Makrill ERP."],
-          ["kolla", "Havskräftor behandlas ofta med sulfit ombord. Kontrollera med leverantören; över 10 mg/kg ska SULFIT anges."],
-          ["kolla", "Hållbarhet: ERP 9 dagar. Omvandlingsreceptet i ERP anger 4 dagar och rutinen från 2024 anger 6 dagar."]] })),
+    anm: [["kolla", "Havskräftor behandlas ofta med sulfit ombord. Kontrollera med leverantören; över 10 mg/kg ska SULFIT anges."]] })),
   ...["XL", "L", "M", "S"].map(k => ({
     id: "FS-007-K-" + k, fam: "FS-007-K", grp: "skaldjur", namn: "Kokta krabbklor", bet: "Storlek " + k, vikt: null, hb: 9, hbOppen: 3, sop: 6,
     art: "Krabbtaska", latin: "Cancer pagurus", urspr: "Fångad i Skagerrak",
-    erp: ["skaldjur"], alg: ["skaldjur", "gluten"], kan: [], kalla: OLLAG,
+    erp: ["skaldjur", "gluten"], alg: ["skaldjur", "gluten"], kan: [], kalla: OLLAG,
     ingr: "*krabbklor*, vatten, salt, socker, krondill, öl (*korn*)",
-    anm: [["kolla", "Ägaren bekräftade 2026-11-30 att krabban kokas i samma öllag som havskräftorna. Ölet innehåller korn, som är gluten, och det saknas i Makrill ERP. Ordning och mängder är inte bekräftade."],
-          ["kolla", "Hållbarhet: ERP 9 dagar, rutinen från 2024 anger 6 dagar."]] })),
+    anm: [] })),
   ...[["SK-002-K", ""], ["SK-002-K-JUM", "Jumbo"], ["SK-002-K-STD", "Standard"]].map(([id, t]) => ({
     id, fam: "SK-002-K", grp: "skaldjur", namn: "Krondillskokta signalkräftor", bet: t || null, vikt: null, hb: 9, hbOppen: 3,
     art: "Signalkräfta", latin: "Pacifastacus leniusculus", urspr: "Fångad i sötvatten, Sverige (Vättern)",
@@ -402,10 +409,9 @@ ENKEL.push(
         ["fel", "Makrill ERP anger Hummer (Homarus gammarus). Hummer från Nordvästatlanten är amerikansk hummer (Homarus americanus) enligt LIVSFS 2024:8. Etiketten använder det rätta namnet; rätta även i Makrill ERP."]]
      ].map(([id, namn, latin, urspr, extra]) => ({
     id, fam: id, grp: "skaldjur", namn, bet: null, vikt: null, hb: 9, hbOppen: 3, sop: 6,
-    art: latin === "Homarus americanus" ? "Amerikansk hummer" : "Hummer", latin, urspr, erp: ["skaldjur"], alg: ["skaldjur", "gluten"], kan: [], kalla: OLLAG,
+    art: latin === "Homarus americanus" ? "Amerikansk hummer" : "Hummer", latin, urspr, erp: ["skaldjur", "gluten"], alg: ["skaldjur", "gluten"], kan: [], kalla: OLLAG,
     ingr: "*hummer*, vatten, salt, socker, krondill, öl (*korn*)",
-    anm: [["kolla", "Ägaren bekräftade 2026-11-30 att hummern kokas i samma öllag som havskräftorna. Ölet innehåller korn, som är gluten, och det saknas i Makrill ERP. Ordning och mängder är inte bekräftade."],
-          ["kolla", "Hållbarhet: ERP 9 dagar, rutinen från 2024 anger 6 dagar."]].concat(extra ? [extra] : []) })),
+    anm: [].concat(extra ? [extra] : []) })),
   { id: "FS-010-KOT", fam: "FS-010-KOT", grp: "skaldjur", namn: "Hummerkött kokt", bet: null, vikt: null, hb: 365, hbOppen: 3,
     art: "Hummer", latin: "Homarus gammarus", urspr: "Fångad i Skagerrak", erp: ["skaldjur"], alg: null, kan: [], ingr: null,
     anm: [["fel", "ERP anger 365 dagars hållbarhet, vilket tyder på fryst vara. Etiketten kan inte användas: ett års sista förbrukningsdag i kyl är fel. Fryst vara märks ”djupfryst”, ”Bäst före”, ”Förvaras vid −18 °C eller kallare” och ”Får inte frysas om efter upptining”. Säljs den upptinad anges ”upptinad” och datumet räknas från upptiningen."],
@@ -685,7 +691,7 @@ const BRO = (() => {
       (d.article_edits || []).forEach(r => { if (r.data) S.art[r.article_id] = r.data; });
       sparat = bild(rader());
       const reg = (d.settings || []).find(r => r.key === "register_version");
-      return { anvandare: d.user || null, registerversion: reg ? reg.value : null };
+      return { anvandare: d.user || null, registerversion: reg ? reg.value : null, parti: d.parti || null };
     },
     /* Lägger hela etikettregistret i databasen när produktdata.js har ändrats sedan sist. */
     async synkaRegister(lista, version) {
@@ -837,7 +843,7 @@ function etikett(p, o) {
   const namn = p.namn + (o.upptinad ? ", " + o.upptinad : "");
   let h = "";
   if (brister(p).length) h += '<div class="utk">UTKAST – EJ FÖR FÖRSÄLJNING</div>';
-  h += '<div class="vm">' + esc(KONFIG.varumarke) + "</div>";
+  h += '<img class="logo" src="' + KONFIG.logo + '" alt="' + esc(KONFIG.varumarke) + '">';
   h += '<div class="namn' + (namn.length > 21 ? " lang" : "") + '">' + esc(namn) + "</div>";
   if (f.sot) h += "<p>" + esc(f.sot) + "</p>";
   if (bet) h += "<p>" + esc(bet) + "</p>";
@@ -872,7 +878,9 @@ function etikett(p, o) {
   h += "<p>" + esc(g.forv + (opp ? " Öppnad förpackning är hållbar i " + opp + " dagar i kyl" + (g.datum === "sfd" ? ", dock längst till sista förbrukningsdag." : ".") : "")) + "</p>";
   const extra = String(f.extra || "").trim();
   if (extra) h += "<p>" + esc(extra) + "</p>";
-  h += "<p>Batch: " + esc(o.lot || "L" + String(pack.getFullYear()).slice(2) + tva(pack.getMonth() + 1) + tva(pack.getDate())) + "</p>";
+  const batch = "<p>Batch: " + esc(o.lot || "L" + String(pack.getFullYear()).slice(2) + tva(pack.getMonth() + 1) + tva(pack.getDate())) + "</p>";
+  /* Förifyllt parti: QR-kod till partiets sida bredvid batchnumret. Utan parti trycks ingen QR-kod. */
+  h += o.qr ? '<div class="qrrad"><img class="qr" src="' + o.qr.bild + '" alt="QR-kod till partiet" style="width:' + o.qr.mm + "mm;height:" + o.qr.mm + 'mm">' + batch + "</div>" : batch;
   h += '<div class="fot"><div class="adr">' + esc(KONFIG.foretag) + "<br>" + esc(KONFIG.adress) + "</div>" + (utanMarke(p) ? "" : oval()) + "</div>";
   h += '<div class="kod">' + esc(p.id) + "</div>";
   const el = document.createElement("div");
@@ -890,17 +898,47 @@ function hojdMm(el) {
 /* ---------- Gränssnittet ---------- */
 let valt = null, grupp = "alla", sok = "";
 let F = {};
+/* Förifyllt parti från kokningen i Makrill ERP. null = manuellt läge, som tidigare. */
+let PARTI = null;
+const partiAktiv = () => !!PARTI && !!valt && valt === PARTI.sku;
+/* Vikter i gram, en per förpackning, ur fältet. Det som inte går att läsa returneras separat. */
+function vikterAv() {
+  const ut = [], fel = [];
+  String(F.vikter || "").split(/[\s;]+/).filter(Boolean).forEach(t => { const n = talNum(t); if (n && n >= 1) ut.push(Math.round(n)); else fel.push(t); });
+  return { ut, fel };
+}
+/* Summan av förpackningarna mot partiets kokta vikt. Avvikelse över 2 % varnar men stoppar inte. */
+function viktKontroll() {
+  const v = vikterAv().ut, summa = v.reduce((a, b) => a + b, 0), parti = Math.round((PARTI.kg || 0) * 1000);
+  const avv = parti > 0 && summa > 0 ? (summa - parti) / parti : 0;
+  return { antal: v.length, summa, parti, avvikelse: avv, varning: v.length > 0 && parti > 0 && Math.abs(avv) > 0.02 };
+}
+const kg1 = g => (g / 1000).toLocaleString("sv-SE", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " kg";
+function ritaSumma() {
+  const el = $("#f-summa"); if (!el || !partiAktiv()) return;
+  const k = viktKontroll(), fel = vikterAv().fel;
+  el.innerHTML = esc(k.antal + " förpackningar · summa " + kg1(k.summa) + " · partiets kokta vikt " + kg1(k.parti)) +
+    (k.varning ? '<br><span class="partivarn">Varning: summan avviker ' + esc(Math.abs(Math.round(k.avvikelse * 1000) / 10).toLocaleString("sv-SE")) + " % från partiets kokta vikt. Kontrollera vägningen. Utskrift är ändå möjlig.</span>" : "") +
+    (fel.length ? '<br><span class="partisaknas">Kan inte läsas: ' + esc(fel.join(" ")) + "</span>" : "");
+}
 const valtP = () => P.find(p => p.id === valt);
 function nollstall(p) {
   const d = ursprDel(p);
   F = { pack: isoIdag(), ord: "Förpackad", vikt: "", lot: "", antal: 1, redskap: "", redskap2: "", upptinad: "", omrok: false, metod: d.metod, omrade: p.grp === "sill" ? "" : d.omrade };
+  /* Partiet fyller i datum, ord, batch och entydigt redskap. Bekräftelsen och områdets text lämnas åt personalen. */
+  if (PARTI && p.id === PARTI.sku) Object.assign(F, { pack: PARTI.tillverkad || isoIdag(), ord: "Kokt", lot: PARTI.nr, redskap: vild(p, d.metod) ? (PARTI.redskap || "") : "", vikter: "" });
 }
-const val = () => ({ pack: franIso(F.pack || isoIdag()), ord: F.ord, vikt: talNum(F.vikt) || null, lot: String(F.lot || "").trim(), redskap: F.redskap, redskap2: F.redskap2,
+const val = () => ({ pack: franIso(F.pack || isoIdag()), ord: F.ord, vikt: partiAktiv() ? (vikterAv().ut[0] || null) : (talNum(F.vikt) || null), qr: partiAktiv() ? PARTI.qr : null, lot: String(F.lot || "").trim(), redskap: F.redskap, redskap2: F.redskap2,
   upptinad: F.upptinad, metod: F.metod, omrade: String(F.omrade || "") });
 /* Vad som måste fyllas i för partiet innan utskrift. Tom sträng betyder att inget hindrar. */
 function hinder(p) {
   const o = val();
-  if (!p.vikt && !o.vikt) return "Fyll i vägd nettovikt i gram.";
+  if (partiAktiv()) {
+    const v = vikterAv();
+    if (v.fel.length) return "Vikten går inte att läsa: " + v.fel.join(" ") + ". Skriv gram, en vikt per förpackning.";
+    if (!v.ut.length) return "Fyll i vikten i gram för varje förpackning, en per rad.";
+    if (v.ut.length > 200) return "Högst 200 förpackningar per utskrift.";
+  } else if (!p.vikt && !o.vikt) return "Fyll i vägd nettovikt i gram.";
   if (p.art && (p.grp === "fisk" || p.grp === "skaldjur" || p.grp === "gravat")) {
     if (!o.omrade.trim()) return "Fyll i fångst- eller odlingsområde för partiet.";
     if (o.metod === "Fångad i sötvatten" && !sotvattenOk(o.omrade)) return "Sötvattensfisk ska märkas med vattnets namn och land, till exempel ”Vänern, Sverige”.";
@@ -926,20 +964,25 @@ const alt = (lista, vald) => lista.map(x => "<option" + (x === vald ? " selected
 function ritaForm() {
   const p = valtP(); if (!p) return;
   $("#rubrik").textContent = p.namn + (p.vikt ? " " + viktText(p.vikt) : "") + " · " + p.id;
-  let h = '<label for="f-pack">Tillverkad eller förpackad</label><div class="par"><input type="date" id="f-pack" value="' + F.pack + '"><select id="f-ord" aria-label="Ord på etiketten">' + alt(["Förpackad", "Tillverkad", "Kokt"], F.ord) + "</select></div>";
-  if (!p.vikt) h += '<label for="f-vikt">Nettovikt (gram)</label><input type="number" id="f-vikt" min="1" step="1" value="' + esc(F.vikt) + '" placeholder="vägd vikt, krävs">';
+  let h = "";
+  if (partiAktiv()) h += '<label>Parti</label><div class="partiruta">Från kokningen: <b>' + esc(PARTI.nr) + "</b> · " + esc(PARTI.produkt || "") + " · kokt vikt " + esc(kg1(Math.round((PARTI.kg || 0) * 1000))) + "</div>";
+  h += '<label for="f-pack">Tillverkad eller förpackad</label><div class="par"><input type="date" id="f-pack" value="' + F.pack + '"><select id="f-ord" aria-label="Ord på etiketten">' + alt(["Förpackad", "Tillverkad", "Kokt"], F.ord) + "</select></div>";
+  if (partiAktiv()) h += '<label for="f-vikter">Vikt per förpackning (gram)</label><textarea id="f-vikter" style="min-height:90px" placeholder="en vikt per rad, t.ex.\n512\n498">' + esc(F.vikter || "") + '</textarea><span></span><p class="hj" id="f-summa" style="margin:0"></p>';
+  else if (!p.vikt) h += '<label for="f-vikt">Nettovikt (gram)</label><input type="number" id="f-vikt" min="1" step="1" value="' + esc(F.vikt) + '" placeholder="vägd vikt, krävs">';
   if (p.art && p.grp === "sill") h += '<label for="f-omrade">Fångstområde (frivilligt)</label><input type="text" id="f-omrade" value="' + esc(F.omrade) + '" placeholder="t.ex. Norska havet, enligt följesedeln">';
   else if (p.art) {
     h += '<label for="f-metod">Produktionsmetod</label><select id="f-metod">' + alt(["Fångad", "Fångad i sötvatten", "Odlad"], F.metod) + "</select>";
     h += '<label for="f-omrade">' + (F.metod === "Odlad" ? "Odlingsland" : F.metod === "Fångad i sötvatten" ? "Vatten och land" : "Fångstområde") + '</label><input type="text" id="f-omrade" value="' + esc(F.omrade) + '" placeholder="' +
       (F.metod === "Fångad i sötvatten" ? "t.ex. Vänern, Sverige" : F.metod === "Odlad" ? "t.ex. Norge" : "t.ex. Nordsjön") + '">';
     if (vild(p, F.metod)) h += '<label for="f-redskap">Redskap</label><div class="par"><select id="f-redskap">' + alt(REDSKAP, F.redskap) + '</select><select id="f-redskap2" aria-label="Ytterligare redskap">' + alt(REDSKAP, F.redskap2) + "</select></div>" +
-      '<label for="f-omrok">Partiet</label><label style="color:inherit"><input type="checkbox" id="f-omrok"' + (F.omrok ? " checked" : "") + "> Art, område och redskap stämmer med följesedeln</label>";
+      '<label for="f-omrok">Partiet</label><label style="color:inherit"><input type="checkbox" id="f-omrok"' + (F.omrok ? " checked" : "") + "> Art, område och redskap stämmer med följesedeln</label>" +
+      (partiAktiv() ? '<span></span><p class="hj" style="margin:0">Partiet i Makrill ERP: fångstområde ' + esc(PARTI.omrade || "saknas") + ", redskap " + esc(PARTI.redskapText || "saknas") + ". Jämför med följesedeln.</p>" : "");
   }
   if (["fisk", "skaldjur", "gravat"].includes(p.grp)) h += '<label for="f-upptinad">Märks som upptinad</label><select id="f-upptinad">' + alt(["", "upptinad", "upptinat", "upptinade"], F.upptinad) + "</select>";
   h += '<label for="f-lot">Batch</label><input type="text" id="f-lot" value="' + esc(F.lot) + '" placeholder="tomt = L + datum; helst partinumret">';
-  h += '<label for="f-antal">Antal etiketter</label><input type="number" id="f-antal" min="1" max="200" value="' + F.antal + '">';
+  if (!partiAktiv()) h += '<label for="f-antal">Antal etiketter</label><input type="number" id="f-antal" min="1" max="200" value="' + F.antal + '">';
   $("#form").innerHTML = h;
+  ritaSumma();
 }
 function ritaKontroll() { ritaAnm(); ritaRatta(); }
 function ritaAnm() {
@@ -949,6 +992,7 @@ function ritaAnm() {
   let h = brister(p).map(b => rad("brist", b)).join("");
   const h2 = hinder(p);
   if (h2) h += rad("brist", "Före utskrift: " + h2);
+  if (partiAktiv() && viktKontroll().varning) h += rad("kolla", "Förpackningarnas summa avviker mer än 2 % från partiets kokta vikt.");
   h += (p.anm || []).map(([t, s]) => rad(t, s)).join("");
   /* Krav som följer av reglerna och som verktyget kan se att etiketten ännu inte uppfyller. */
   if (p.art && ursprDel(p).metod === "Fångad i sötvatten" && !sotvattenOk(ursprDel(p).omrade)) h += rad("fel", "Makrill ERP anger bara ”sötvatten, Sverige”. Sötvattensfisk ska märkas med vattnets namn och landet, till exempel ”Fångad i sötvatten, Vänern, Sverige”. Fyll i sjön för partiet.");
@@ -996,7 +1040,7 @@ function ritaForhand() {
   $("#forhand").innerHTML = ""; $("#forhand").appendChild(etikett(p, val()));
   $("#matt").textContent = "Etikettens mått: 62 × " + h + " mm. Brödtext 7,5 pt Arial ger x-höjd 1,37 mm (kravet är minst 1,2 mm). Skala inte ned utskriften.";
 }
-function valj(id) { valt = id; nollstall(valtP()); $("#utskrift").innerHTML = ""; ritaLista(); ritaForm(); ritaKontroll(); ritaForhand(); }
+function valj(id) { valt = id; if ($("#skriv").disabled) { $("#skriv").disabled = false; $("#skriv").textContent = "Skriv ut"; } nollstall(valtP()); $("#utskrift").innerHTML = ""; ritaLista(); ritaForm(); ritaKontroll(); ritaForhand(); }
 
 $("#flikar").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { grupp = b.dataset.g; ritaFlikar(); ritaLista(); } });
 $("#sok").addEventListener("input", e => { sok = e.target.value; ritaLista(); });
@@ -1007,6 +1051,7 @@ $("#form").addEventListener("input", e => {
   /* Ändras område eller redskap gäller inte den tidigare bekräftelsen längre. */
   if (["omrade", "metod", "redskap", "redskap2"].includes(k) && F.omrok) { F.omrok = false; const c = $("#f-omrok"); if (c) c.checked = false; }
   if (k === "metod") { if (!vild(valtP(), F.metod)) { F.redskap = ""; F.redskap2 = ""; } ritaForm(); const m = $("#f-metod"); if (m) m.focus(); }
+  if (k === "vikter") ritaSumma();
   ritaForhand(); ritaAnm();
 });
 $("#ratta").addEventListener("input", e => {
@@ -1057,9 +1102,12 @@ $("#impfil").addEventListener("change", e => {
 });
 /* Lägger valt antal etiketter i utskriftsytan och sätter sidstorleken till etikettens mått. */
 function forbered() {
-  const p = valtP(), n = Math.max(1, Math.min(200, heltal(F.antal, 1, 200) || 1)), h = hojdMm(etikett(p, val())) + 1, u = $("#utskrift");
+  const p = valtP(), u = $("#utskrift");
+  /* Förifyllt parti: en etikett per förpackning med just den förpackningens vikt. */
+  const lista = partiAktiv() ? vikterAv().ut.map(g => Object.assign(val(), { vikt: g })) : Array.from({ length: Math.max(1, Math.min(200, heltal(F.antal, 1, 200) || 1)) }, () => val());
+  const h = Math.max(...lista.map(o => hojdMm(etikett(p, o)))) + 1;
   u.innerHTML = "";
-  for (let i = 0; i < n; i++) { const el = etikett(p, val()); el.style.height = h + "mm"; u.appendChild(el); }
+  for (const o of lista) { const el = etikett(p, o); el.style.height = h + "mm"; u.appendChild(el); }
   $("#sidstorlek").textContent = "@page{size:62mm " + h + "mm;margin:0}";
   return h;
 }
@@ -1067,6 +1115,14 @@ $("#skriv").addEventListener("click", () => {
   const p = valtP(); if (!p) return;
   const fel = hinder(p);
   if (fel) { alert(fel); return; }
+  if (partiAktiv()) {
+    const vs = vikterAv().ut, udda = vs.filter(g => g < 20 || g > 20000);
+    if (udda.length && !confirm("Vikterna " + udda.join(", ") + " g ser ovanliga ut. Vikten anges i gram. Skriva ut ändå?")) return;
+    forbered();
+    if (INBYGGD) vs.forEach(g => BRO.logga({ article_id: p.id, copies: 1, weight_g: p.vikt || g, details: JSON.parse(JSON.stringify(Object.assign(val(), { vikt: g, qr: null, parti_id: PARTI.id, parti: PARTI.nr }))) }));
+    window.print();
+    return;
+  }
   const v = val().vikt;
   if (!p.vikt && (v < 20 || v > 20000) && !confirm("Vikten " + viktText(v).replace(" ", " ") + " ser ovanlig ut. Vikten anges i gram. Skriva ut ändå?")) return;
   if (!p.vikt && (heltal(F.antal, 1, 200) || 1) > 1 && !confirm("Alla " + F.antal + " etiketter får samma vikt. Stämmer det?")) return;
@@ -1140,12 +1196,21 @@ function exportTexter(bara) {
 }
 
 const fraga = new URLSearchParams(location.search);
+/* Partiets artikelnummer finns inte i etikettregistret: ingen etikett kan skrivas ut för partiet. */
+function partiSaknas() {
+  valt = null; ritaLista();
+  $("#rubrik").textContent = "Livsmedelsetikett saknas";
+  $("#form").innerHTML = '<p class="partisaknas" style="grid-column:1/-1;margin:0">Det finns ingen livsmedelsetikett för artikelnummer ' + esc(PARTI.sku || "–") + " (" + esc(PARTI.produkt || "") + "), parti " + esc(PARTI.nr) + ". Etiketten kan inte skrivas ut. Lägg upp artikeln i etikettregistret först.</p>";
+  $("#skriv").disabled = true; $("#skriv").textContent = "Livsmedelsetikett saknas";
+  $("#anm").innerHTML = ""; $("#ratta").innerHTML = ""; $("#forhand").innerHTML = ""; $("#matt").textContent = "";
+}
 function start() {
   if (fraga.has("export")) exportTexter(fraga.get("export") || null);
   else if (fraga.has("korrektur")) korrektur(fraga.get("korrektur") || null);
   else {
     ritaFlikar();
-    valj(fraga.get("visa") && P.some(p => p.id === fraga.get("visa")) ? fraga.get("visa") : P[0].id);
+    if (PARTI && !P.some(p => p.id === PARTI.sku)) { partiSaknas(); return; }
+    valj(PARTI ? PARTI.sku : fraga.get("visa") && P.some(p => p.id === fraga.get("visa")) ? fraga.get("visa") : P[0].id);
     /* ?visa=ARTIKEL&pdf=ANTAL[&vikt=GRAM] förbereder utskriftsytan direkt, för "Spara som PDF" från kommandoraden. */
     if (fraga.has("pdf")) { F.antal = +fraga.get("pdf") || 1; F.vikt = fraga.get("vikt") || ""; ritaForm(); ritaForhand(); forbered(); }
   }
@@ -1155,6 +1220,7 @@ else {
   /* Inbyggt läge: hämta sparade rättningar ur databasen innan något ritas, och håll etikettregistret där i takt med produktdata.js. */
   document.body.classList.add("inbyggd");
   BRO.hamta().then(info => {
+    if (info.parti && typeof info.parti === "object") PARTI = info.parti;
     start();
     BRO.status("Inbyggd i Makrill ERP. Rättningar sparas i databasen.");
     const lista = P.map(p => ({ id: p.id, family_id: p.fam || p.id, product_group: p.grp, name: p.namn, data: p }));

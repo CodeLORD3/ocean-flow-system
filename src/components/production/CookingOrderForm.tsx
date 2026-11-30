@@ -19,9 +19,9 @@ import { addStock, withdrawLot, GROSSIST_FLYTANDE_ID } from "@/lib/productionSto
 import { createOutputLot, recordLotTransformation } from "@/lib/lotTransformation";
 import { fmt } from "@/lib/filletMath";
 import { supabase } from "@/integrations/supabase/client";
-import { ToastAction } from "@/components/ui/toast";
-import { printLotLabelsByIds } from "@/lib/lotQrLabelPdf";
-import { printCookedLotLabels, type CookedLot } from "@/lib/cookingLabels";
+import { useNavigate } from "react-router-dom";
+import { type CookedLot } from "@/lib/cookingLabels";
+import { cookedLabelsPath } from "@/lib/foodLabelLot";
 
 /**
  * Omvandling råvara → färdigvara (kokning).
@@ -40,6 +40,7 @@ export function CookingOrderForm() {
   const createOrder = useCreateProductionOrder();
   const { staff } = useStaffAuth();
   const qc = useQueryClient();
+  const navigate = useNavigate();
 
   const active = useMemo(() => recipes.filter((r) => r.active), [recipes]);
   const [recipeId, setRecipeId] = useState("");
@@ -249,21 +250,9 @@ export function CookingOrderForm() {
         title: t("tillverkning.text_69"),
         description: `${fmt(totalIn, 1)} kg ${rawProduct.name} → ${fmt(bookedOut, 1)} kg ${outProduct.name} (${createdLots.join(", ")}). Kostpris ${fmt(cookedCostPerKg, 2)} kr/kg. Utpriset sätts manuellt.`,
       });
-      const tryPrint = (): Promise<void> =>
-        printCookedLotLabels(cookedLots, printLotLabelsByIds).catch((e: any) => {
-          toast({
-            title: t("tillverkning.label_print_failed"),
-            description: `${t("tillverkning.label_print_saved")} ${e?.message ?? String(e)}`,
-            variant: "destructive",
-            duration: 60000,
-            action: (
-              <ToastAction altText={t("tillverkning.label_retry")} onClick={() => { void tryPrint(); }}>
-                {t("tillverkning.label_retry")}
-              </ToastAction>
-            ),
-          });
-        });
-      void tryPrint();
+      // Livsmedelsetiketten skrivs nu direkt: sidan Etiketter öppnas med de kokta partierna, ett i taget.
+      // Partietiketten skrivs fortsatt ut från partisidan.
+      if (cookedLots.length) navigate(cookedLabelsPath(cookedLots.map((l) => l.lotId)));
       setRawQty("");
       setActualOut("");
       const rows = await fefoLotsAtLocation(recipe.raw_product_id, GROSSIST_FLYTANDE_ID);
