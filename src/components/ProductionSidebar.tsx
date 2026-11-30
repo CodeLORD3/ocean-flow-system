@@ -27,6 +27,7 @@ import {
   UserCheck,
   SlidersHorizontal,
   CalendarRange,
+  Tag,
 } from "lucide-react";
 import { PortalLogo } from "@/components/PortalLogo";
 import { NavLink } from "@/components/NavLink";
@@ -64,11 +65,12 @@ const overviewNav = [
   { title: "Chatt", url: "/chat", icon: MessageSquare },
 ];
 
-const purchaseNav = [
+export const purchaseNav = [
   { title: "Lager", url: "/inventory", icon: Package },
   { title: "Inköpsschema", url: "/purchase-schedule", icon: CalendarRange },
   { title: "Inköpsrapportering", url: "/purchase-reporting", icon: FileText },
   { title: "Produktion", url: "/production", icon: Scissors },
+  { title: "Etiketter", url: "/etiketter", icon: Tag },
   { title: "Leverantörer", url: "/suppliers", icon: Truck },
 ];
 
@@ -87,7 +89,7 @@ const bottomNav = [
   { title: "Administration", url: "/settings", icon: Settings },
 ];
 
-const MENU_KEYS: Record<string, string> = {"Översikt": "overview", "Bildflöde": "images", "Kalender": "calendar", "Chatt": "chat", "Lager": "inventory", "Inköpsschema": "purchase_schedule", "Inköpsrapportering": "purchase_reporting", "Produktion": "production", "Leverantörer": "suppliers", "Ordrar": "orders", "Kundbeställningar": "customer_orders", "Önskemål": "wishes", "Personal & Schema": "staff_schedule", "Rapporter": "reports", "Administration": "administration", "Inköp & Produktion": "purchase_production", "Försäljning": "sales", "Organisation": "organisation"};
+const MENU_KEYS: Record<string, string> = {"Översikt": "overview", "Bildflöde": "images", "Kalender": "calendar", "Chatt": "chat", "Lager": "inventory", "Inköpsschema": "purchase_schedule", "Inköpsrapportering": "purchase_reporting", "Produktion": "production", "Etiketter": "labels", "Leverantörer": "suppliers", "Ordrar": "orders", "Kundbeställningar": "customer_orders", "Önskemål": "wishes", "Personal & Schema": "staff_schedule", "Rapporter": "reports", "Administration": "administration", "Inköp & Produktion": "purchase_production", "Försäljning": "sales", "Organisation": "organisation"};
 
 type NavSection = { label: string; items: typeof overviewNav };
 

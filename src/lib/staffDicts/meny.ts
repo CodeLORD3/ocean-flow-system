@@ -10,6 +10,7 @@ const DICT: Record<string, Row> = {
   "meny.purchase_schedule": {"sv": "Inköpsschema", "ti": "መደብ ዕድጊ", "en": "Purchase schedule", "ar": "جدول المشتريات"},
   "meny.purchase_reporting": {"sv": "Inköpsrapportering", "ti": "ጸብጻብ ዕድጊ", "en": "Purchase reporting", "ar": "تقارير المشتريات"},
   "meny.production": {"sv": "Produktion", "ti": "ምፍራይ", "en": "Production", "ar": "الإنتاج"},
+  "meny.labels": {"sv": "Etiketter", "ti": "ምልክታት", "en": "Labels", "ar": "الملصقات"},
   "meny.suppliers": {"sv": "Leverantörer", "ti": "ኣቕረብቲ", "en": "Suppliers", "ar": "الموردون"},
   "meny.orders": {"sv": "Ordrar", "ti": "ትእዛዛት", "en": "Orders", "ar": "الطلبات"},
   "meny.customer_orders": {"sv": "Kundbeställningar", "ti": "ትእዛዛት ዓማዊል", "en": "Customer orders", "ar": "طلبات العملاء"},

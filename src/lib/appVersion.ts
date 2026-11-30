@@ -7,8 +7,8 @@
  * förhandsvisningen startades.
  */
 export const VERSION_NAME = "Wanderson do Carmo";
-export const VERSION_NUMBER = 3;
-export const VERSION_UPDATED_AT = "2026-09-20T18:58:00Z";
+export const VERSION_NUMBER = 4;
+export const VERSION_UPDATED_AT = "2026-11-30T19:09:44Z";
 
 /** T.ex. "Wanderson do Carmo 3 · uppdaterad 20 sep 20:58" (svensk tid). */
 export function versionLabel(): string {
