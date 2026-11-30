@@ -60,7 +60,7 @@ ul.anm li:first-child{border-top:0}
 .etikett p{margin:0 0 .9mm}
 /* Utkastbandet är svart text i ram, så att det syns även när webbläsaren inte skriver ut bakgrunder. */
 .etikett .utk{border:.5mm solid #000;color:#000;background:#fff;font-weight:700;font-size:7pt;text-align:center;padding:.5mm 0;margin:-1mm 0 1.3mm;letter-spacing:.03em}
-.etikett .logo{display:block;height:14mm;width:14mm;margin:0 auto 1.1mm;image-rendering:pixelated}
+.etikett .logo{display:block;width:40mm;height:6.77mm;margin:0 0 1.1mm;image-rendering:pixelated}
 .etikett .qrrad{display:flex;gap:1.5mm;align-items:center;margin:0 0 .9mm}
 .etikett .qrrad p{margin:0}
 .etikett .qr{flex:none;image-rendering:pixelated}
@@ -128,8 +128,8 @@ const KONFIG = {
   foretag: "Fisk och Skaldjursspecialisten No.1 AB",
   adress: "Flygfältsgatan 29, 423 37 Torslanda",
   varumarke: "FISKSKALDJUR",
-  /* Fiskskaldjurs logotyp, ren svartvit (1 bit) i 165 × 165 punkter = 14 mm i 300 dpi, så att termoskrivaren inte rastrerar gråtoner. */
-  logo: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKUAAAClAQAAAAAVUAB3AAAEvUlEQVR42o2XTYscRRjHf109zIy6ZFrwECG6fQgIEmFOmkBgmiDoRxC87MEPsB9ASAUP5qifIPkIHrwI0fRiIDlEskdv9pLDjiLYedHtme3ux8NT1V09O2usS3f/+6mn/s9rVUWCGxGTyr2ujAcPonqVdhJOtnmjAtNuyD6ogJNOWEREpJ2JiMhX+lU5tLwZPjz6s5uyO0BVgcjXIVrfdOizEH3mQPfboQ89KrsButuhD0VEKgMge549V3qLV5MOXU06i087kLHtLO4X0yVU76+9LN8BGEDuAvAIgLc82mYAXAPggte7UrNYiIjUXu8agJoCwFin4SUAlewDRLnT8ERERI6Oldodp+EQgDtvfwbA3Mku1E98OBEROVZZyQCZ5vyymgI7KluLiFgsEbHyrAw0ADYC7A4QK7M1QI4FSk9YRBmddBmzkMrAEoCpZ8geGP8hjinM1eItwxkhbaf3WCqjRujQmO2A8e90P6dgcPndWr9GC0ZNA3LaHy1qnAlYRHXeBfiFrtzAONkVEWlvVsbFB6AuSx8j+cslDXzMRERE7ldGI1tCyr0bGu2CEQnAt8VvBa/90TGXOzo9us0UZiIiTypDqg6Tx2bkUiMFWYhI6ViMEBE5rgwZ8I1aYWsskGC6/jBCLNwFaox32dURoOGaMmpjgpx2TovqGIg6JK5hLaY5G7RY/SibuNkIcgsYTOVefcgBrNGScOO61zAK5z9w/c6UQBX8sEDuF5sNOUz1WZWhfEfsMEALU+jLJANiP8HL/gPQ7Hs0ceXgoqvh9LI1KZB72dz34dyVD1AaQFMC3myyjdXE/1I07d/f83rTzgo7ZeQjO6isTLqK8amzqGm/dNVV9LLmYu99j9oiuhXlm2hO6P0AHbE3QJ3ney952QRukLncSowz/UI5iJt7/h7Md+jI+S33UmbYGxj1qNHC6ZyjaAR1RkrkSRo3vYFKujzWuGXdbBeRhagrRY5b/+k8OSUGuNj1JO1mzERO2rlrad7rxRyIEl9iDt3NoSZjfDaagU/vd7vVC8ndKssAPRWx+rYcavjE21aEZXnVV8DWpnwO2vfkvkqTc2TLYblrypitS4S5/goOKcdydlw9h0OyBcxMvWUTOsfi6HR0VnZt2rOSLQY4ukADa6j4yXGIgy5X8zlAgwEmvYcuB91z3KFP1QsGy+r1o6w+sJVh1SwPv6DCRABFUeWUwhK4ywhDzqScFeWuLWqeApco3R7wkstL+RT7GEiZonvWO9n0mk0euEwv0L3lUvH9/GA/c2WQYCiB2M5nfHS9q3/dsyhbuJR1ATLaKpIpJGDTGrAYdoADyy24x1HRZkiG0fROIYsekaUzLVx3ihI9DdW1SC1VJE0cOHw1gfV4ZYaRizRxTFD/wG3tX4a+tzlPvwREN+RgPHGnwW05Od+ADoOzUT/0bLSzkTkZRMJ6PECbmJXRo1eIOkPsAF0rOjBDjTB69ArG0qHzM3SRTcILd8rc2aRLJAwJN7E7V8chtb99xZqQ2nOPRiG1P19xBr8SUEhfcbYf9yROg9vM5p1h+/1CY/x+Z9leoGH7vWX7HWfzPuRy5wPl9nzvf9yzJBcRqRzv6r/vb/EPpone3bzrDe+F/wJ3FcPCiFzIhAAAAABJRU5ErkJggg==",
+  /* Fiskskaldjurs textlogotyp ur webbutiken (fsk-ny-logotyp.png), ren svartvit (1 bit), 472 × 80 punkter = 40 × 6,8 mm i 300 dpi. */
+  logo: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAdgAAABQAQAAAACSNlk1AAABCmlDQ1BJQ0MgUHJvZmlsZQAAeJxjYGBckZOcW8wkwMCQm1dSFOTupBARGaXAfoeBkUGSgZlBk8EyMbm4wDEgwIcBJ/h2DagaCC7rgszCrQ4r4ExJLU4G0h+AOD65oKiEgYERZBdPeUkBiB0BZIsUAR0FZOeA2OkQdgOInQRhTwGrCQlyBrJ5gGyHdCR2EhIbahcIsCYbJWciOyS5tKgMypQC4tOMJ5mTWSdxZHN/E7AXDZQ2UfyoOcFIwnqSG2tgeezb7IIq1s6Ns2rWZO6vvXz4pcH//yWpFSUgzc7OBgygMEQPG4RY/iIGBouvDAzMExBiSTMZGLa3MjBI3EKIqSxgYOBvYWDYdh4A8P1N247YzPkAAAOuSURBVHja1Zc9juQ2EIU/qoWdDhpuhY48OsKEDhZeHmWP4AMYXi4cOFzHjvokBsezB5gjyAsHE7KNCTQLSeWApEhJ89OtNWAsg4ZE8bGKrHqvqmmAS4nj1/FJhjQr7RsREbmRySgOwN3R4MdPjGNw6bltAPgDqdIkBQDjsiH71DIf7xjyycIANNa/Sfal46VRcN7o1mO7hd0tq0YBUJ28vJxiRaRhFdift17vM5U+dfn0avIsG1SWhxfp2fn8ZJaTrB9fJ1YppY+AUj52R+iV8unykV6pGANRQEWv4Qh3UhYAjTMcofd8NHyE+0DYe/gzYD8B0tI14Ay//9MXnr6W29EVyxhtwY3ElNrzuwUaMC6ctwELeC4jowh4OfFbfY5EcoBFmnRXJpkdktm4M3A3uyk75VFmxu+psrXN4zGqc7UxieCD39ZlnqdhVIGIBLXaeD8NwC4cbpf5v5+Cf47nHZRIF2y1FyIOoC3YiLjWzys3gW5MMU+wTiUNcmVSpI7vpmZ3y5xss5lmm6Si5e10YbXE3maqoqskjk6Z6cI6YWNQ9XasCP1Ei+ZWdJoRHZhQwQOBCVlcmvJJDhZcA0hFzdYf8UGTu/ntPL65J2XMNeirFHDS9BN2FfR1WF/CMSXIXyVP6HDOhb/DnRXAb7GK9gFj9NNYHbgvBkXg/mfChi/o1VXk0QFsCJkYOCxIusTuAYtyOHgNAhcWi5hTdLKDBva0sHFg4DVNUItpR7DEbjxNbAfsrb9yR8u+W8jAMtP2xgFXA8APWMC2ONxJ2v4WYCcAPvGvOprNaXWhyiZ0ZO7ujJqifDBqgHLAVqdhFy1LIc+2BBO7LYCxuaQafU4d1Ln/j6XTSKpHamgzISlPJ8cEu51zzZxbu11GV5u7P9/z9LpvFr1xsWiYq+zQOus/M9GRJdY9J0+j2W0X9TjHNlUWZR3Mm+jjbVLyboldegVmLKH36Vu7wD6YegzUp1EbDzHefSVBivXtFNsrNabzUak6nk/fhUSrOca113pWOrN0dHk8H1RG0Iiol/E1y5ypFyRTo5GCaerP+/MKXgHxN1gwi769yNChnrGLFlP51XFZ8T7Z8fJSbqsg9VDVBVyVUc1UqAKv0LwHbkRE3LvBd/C/iAyXLWxEhr1I+0askg/+vyRspNuIdFy2IjciSs5qe/uL7j/8X/YV9Pzlemz7P/nsvsTudj32MCl75+WVumxW2r1W6+/K8mxn+9LQX4A167Fq9Xk136zGfs+P+eu/2HWdSnvqV8QAAAAASUVORK5CYII=",
   land: "SE",
   /* Förordning (EG) nr 853/2004, bilaga II avsnitt I del B punkt 8, i lydelse enligt delegerad förordning (EU) 2024/1141:
      ovalen ska innehålla en förkortning för Europeiska unionen, på svenska "EU".
@@ -384,21 +384,23 @@ ENKEL.push(
     id: "HAVS-001-K-" + k, fam: "HAVS-001-K", grp: "skaldjur", namn: "Kokta havskräftor", bet: "Storlek " + t, vikt: null, hb: 9, hbOppen: 3, sop: 6,
     art: "Havskräfta", latin: "Nephrops norvegicus", urspr: "Fångad i Skagerrak",
     /* Ägarbeslut 2026-11-30: kokas i öl, skaldjur och gluten; 9 dagars hållbarhet. */
-    erp: ["skaldjur", "gluten"], alg: ["skaldjur", "gluten"], kan: [], kalla: WEBBINFO,
+    erp: ["skaldjur", "gluten"], alg: ["skaldjur", "gluten"], kan: ["sulfit"], kalla: WEBBINFO,
+    nvFor: { kj: 326, kcal: 78, fett: 0.9, matt: 0.2, kolh: 0, socker: 0, protein: 17.2, salt: 2.0 },
     ingr: "*havskräftor*, vatten, salt, socker, krondill, öl (*korn*), konserveringsmedel (natriumbensoat)",
-    anm: [["kolla", "Natriumbensoat: doseringen ska stå i receptet. Högsta tillåtna halt av bensoater (E 210–213) i kokta kräftdjur är 1 000 mg/kg enligt förordning (EG) nr 1333/2008."], ["kolla", "Ägaren nämnde 2026-11-30 citron i koket. Det är inte bekräftat om citron ingår utöver natriumbensoat. Citron är inte tillagd i innehållsförteckningen."], ["kolla", "Havskräftor behandlas ofta med sulfit ombord. Kontrollera med leverantören; över 10 mg/kg ska SULFIT anges."]] })),
+    anm: [["kolla", "Natriumbensoat: doseringen ska stå i receptet. Högsta tillåtna halt av bensoater (E 210–213) i kokta kräftdjur är 1 000 mg/kg enligt förordning (EG) nr 1333/2008."], ["kolla", "Ägaren bestämde 2026-11-30 att etiketten ska ha Kan innehålla spår av sulfit. Är halten över 10 mg/kg ska sulfit i stället stå i innehållsförteckningen. Kontrollera med leverantören."], ["info", "Näringsvärden: Livsmedelsverkets livsmedelsdatabas, nr 1403, hämtade 2026-11-30. Värdena gäller ätlig del av kokt vara. Salt och socker kan avvika för den egna lagen."]] })),
   ...["XL", "L", "M", "S"].map(k => ({
     id: "FS-007-K-" + k, fam: "FS-007-K", grp: "skaldjur", namn: "Kokta krabbklor", bet: "Storlek " + k, vikt: null, hb: 9, hbOppen: 3, sop: 6,
     art: "Krabbtaska", latin: "Cancer pagurus", urspr: "Fångad i Skagerrak",
     erp: ["skaldjur", "gluten"], alg: ["skaldjur", "gluten"], kan: [], kalla: OLLAG,
     ingr: "*krabbklor*, vatten, salt, socker, krondill, öl (*korn*), konserveringsmedel (natriumbensoat)",
-    anm: [["kolla", "Natriumbensoat: doseringen ska stå i receptet. Högsta tillåtna halt av bensoater (E 210–213) i kokta kräftdjur är 1 000 mg/kg enligt förordning (EG) nr 1333/2008."], ["kolla", "Ägaren nämnde 2026-11-30 citron i koket. Det är inte bekräftat om citron ingår utöver natriumbensoat. Citron är inte tillagd i innehållsförteckningen."]] })),
+    anm: [["kolla", "Näringsvärden saknas. Livsmedelsdatabasens Krabba kokt (nr 1397: 521 kJ, 125 kcal, fett 4,0 g, mättat fett 0,6 g, kolhydrat 2,2 g, sockerarter 0 g, protein 19,7 g, salt 0,8 g) är ett medelvärde av vitt och brunt kött och passar inte klor, som är vitt kött."], ["kolla", "Natriumbensoat: doseringen ska stå i receptet. Högsta tillåtna halt av bensoater (E 210–213) i kokta kräftdjur är 1 000 mg/kg enligt förordning (EG) nr 1333/2008."]] })),
   ...[["SK-002-K", ""], ["SK-002-K-JUM", "Jumbo"], ["SK-002-K-STD", "Standard"]].map(([id, t]) => ({
     id, fam: "SK-002-K", grp: "skaldjur", namn: "Krondillskokta signalkräftor", bet: t || null, vikt: null, hb: 9, hbOppen: 3,
     art: "Signalkräfta", latin: "Pacifastacus leniusculus", urspr: "Fångad i sötvatten, Sverige (Vättern)",
     erp: ["skaldjur"], alg: ["skaldjur", "gluten"], kan: [], kalla: WEBBINFO,
+    nvFor: { kj: 299, kcal: 71, fett: 0.8, matt: 0.1, kolh: 0.2, socker: 0.2, protein: 15.6, salt: 2.2 },
     ingr: "*signalkräftor*, vatten, salt, socker, krondill, öl (*korn*)",
-    anm: [["kolla", "Innehållsförteckningen kommer från webbutikens livsmedelsinformation 2026-09-18: kokta i krondill med öl. Bekräfta att öl används i koket i dag. Ölet innehåller korn, som är gluten, och det saknas i Makrill ERP."],
+    anm: [["info", "Näringsvärden: Livsmedelsverkets livsmedelsdatabas, nr 1394, hämtade 2026-11-30. Värdena gäller ätlig del av kokt vara. Salt och socker kan avvika för den egna lagen."], ["kolla", "Innehållsförteckningen kommer från webbutikens livsmedelsinformation 2026-09-18: kokta i krondill med öl. Bekräfta att öl används i koket i dag. Ölet innehåller korn, som är gluten, och det saknas i Makrill ERP."],
           ["kolla", "Webbutiken anger sjön Roxen i Östergötland. Etiketten har Vättern som förval. Välj rätt sjö enligt följesedeln."],
           ["saknas", "Kräftor i lag: avrunnen vikt ska anges."],
           ["kolla", "Hållbarhet: ERP 9 dagar. Omvandlingsreceptet i ERP anger 4 dagar."]] })),
@@ -410,8 +412,9 @@ ENKEL.push(
      ].map(([id, namn, latin, urspr, extra]) => ({
     id, fam: id, grp: "skaldjur", namn, bet: null, vikt: null, hb: 9, hbOppen: 3, sop: 6,
     art: latin === "Homarus americanus" ? "Amerikansk hummer" : "Hummer", latin, urspr, erp: ["skaldjur", "gluten"], alg: ["skaldjur", "gluten"], kan: [], kalla: OLLAG,
+    nvFor: { kj: 355, kcal: 85, fett: 0.9, matt: 0.2, kolh: 0, socker: 0, protein: 19.0, salt: 1.2 },
     ingr: "*hummer*, vatten, salt, socker, krondill, öl (*korn*), konserveringsmedel (natriumbensoat)",
-    anm: [["kolla", "Natriumbensoat: doseringen ska stå i receptet. Högsta tillåtna halt av bensoater (E 210–213) i kokta kräftdjur är 1 000 mg/kg enligt förordning (EG) nr 1333/2008."], ["kolla", "Ägaren nämnde 2026-11-30 citron i koket. Det är inte bekräftat om citron ingår utöver natriumbensoat. Citron är inte tillagd i innehållsförteckningen."]].concat(extra ? [extra] : []) })),
+    anm: [["info", "Näringsvärden: Livsmedelsverkets livsmedelsdatabas, nr 1393, hämtade 2026-11-30. Värdena gäller ätlig del av kokt vara. Salt och socker kan avvika för den egna lagen."], ["kolla", "Natriumbensoat: doseringen ska stå i receptet. Högsta tillåtna halt av bensoater (E 210–213) i kokta kräftdjur är 1 000 mg/kg enligt förordning (EG) nr 1333/2008."]].concat(extra ? [extra] : []) })),
   { id: "FS-010-KOT", fam: "FS-010-KOT", grp: "skaldjur", namn: "Hummerkött kokt", bet: null, vikt: null, hb: 365, hbOppen: 3,
     art: "Hummer", latin: "Homarus gammarus", urspr: "Fångad i Skagerrak", erp: ["skaldjur"], alg: null, kan: [], ingr: null,
     anm: [["fel", "ERP anger 365 dagars hållbarhet, vilket tyder på fryst vara. Etiketten kan inte användas: ett års sista förbrukningsdag i kyl är fel. Fryst vara märks ”djupfryst”, ”Bäst före”, ”Förvaras vid −18 °C eller kallare” och ”Får inte frysas om efter upptining”. Säljs den upptinad anges ”upptinad” och datumet räknas från upptiningen."],
@@ -772,7 +775,8 @@ const sotvattenOk = omrade => /[,(]/.test(String(omrade));   /* "Vänern, Sverig
 const NV = [["kj", "Energi kJ"], ["kcal", "Energi kcal"], ["fett", "Fett g"], ["matt", "Mättat fett g"], ["kolh", "Kolhydrat g"], ["socker", "Sockerarter g"], ["protein", "Protein g"], ["salt", "Salt g"]];
 const talNum = v => { const t = String(v == null ? "" : v).trim().replace(",", "."), n = Number(t); return t === "" || !Number.isFinite(n) || n < 0 ? null : n; };
 function nvAv(p) {
-  const n = famAv(p).nv; if (!n) return null;
+  /* Egna värden gäller före registrets förval (Livsmedelsverket). */
+  const n = famAv(p).nv || p.nvFor; if (!n) return null;
   const r = {};
   for (const [k] of NV) { const x = talNum(n[k]); if (x === null) return null; r[k] = x; }
   return r;
@@ -1014,7 +1018,7 @@ function ritaRatta() {
   r += "</div>";
   if (g.ingr) {
     r += '<label for="r-ingr" style="display:block;margin:10px 0 4px">Innehållsförteckning i fallande viktordning. Skriv allergener mellan *stjärnor*, och mängd i procent för det som nämns i namnet.</label><textarea id="r-ingr">' + esc(ingrAv(p)) + "</textarea>";
-    const n = f.nv || {};
+    const n = f.nv || p.nvFor || {};
     r += '<p style="margin:12px 0 0">Näringsvärde per 100 g. Trycks när alla åtta fält är ifyllda, och avrundas enligt reglerna.</p><div class="nvfalt">' +
       NV.map(([k, t]) => '<div><label for="nv-' + k + '">' + t + '</label><input type="text" inputmode="decimal" id="nv-' + k + '" value="' + esc(n[k] == null ? "" : n[k]) + '"></div>').join("") + "</div>";
   }
@@ -1066,7 +1070,7 @@ $("#ratta").addEventListener("input", e => {
     if (id === "r-oppen") f.oppen = heltal(e.target.value, 1, 60);
     if (id === "r-nvform") f.nvForm = e.target.value;
     if (id === "r-nvrubrik") f.nvRubrik = e.target.value;
-    if (id.startsWith("nv-")) { f.nv = f.nv || {}; f.nv[id.slice(3)] = e.target.value; }
+    if (id.startsWith("nv-")) { f.nv = f.nv || Object.assign({}, p.nvFor || {}); f.nv[id.slice(3)] = e.target.value; }
     if (id === "r-hb") { const a = S.art[p.id] = S.art[p.id] || {}; a.hb = heltal(e.target.value, 1, 400); }
     /* En bock gäller de uppgifter som fanns när den sattes. Ändras något släpps den. */
     if (f.ok) { f.ok = false; f.okDatum = null; const ok = $("#r-ok"); if (ok) ok.checked = false; }
