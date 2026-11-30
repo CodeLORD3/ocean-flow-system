@@ -4,7 +4,6 @@ import { Clock3, Plus, Wallet } from "lucide-react";
 import { ScheduleMark } from "@/components/schedule/ScheduleMark";
 import { MobileDayList } from "@/components/schedule/MobileDayList";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useState } from "react";
 
 const DAYS = ["Mån", "Tis", "Ons", "Tors", "Fre", "Lör", "Sön"];
 const COLS = "grid-cols-[196px_repeat(7,minmax(112px,1fr))_136px]";
@@ -27,35 +26,14 @@ interface Props {
 export function WeekGridView({ rows, days, today, coverage, selectedShiftId, onShiftClick, onSalaryClick, onAdd }: Props) {
   const totalMinutes = rows.reduce((total, row) => total + row.weekMinutes, 0);
   const isMobile = useIsMobile();
-  const [picked, setPicked] = useState<string | null>(null);
-  const activeDay = picked && days.includes(picked) ? picked : days.includes(today) ? today : days[0];
-
-  // Telefon: dagväljare + lista per dag i stället för det breda rutnätet.
   if (isMobile) {
     return (
-      <div>
-        <div className="grid grid-cols-7 gap-1 border-b border-[var(--sl-line)] p-2" role="tablist" aria-label="Välj dag">
-          {days.map((day, index) => {
-            const count = coverage.find((entry) => entry.day === day)?.scheduled ?? 0;
-            const active = day === activeDay;
-            return (
-              <button
-                key={day}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setPicked(day)}
-                className={`flex min-h-[56px] min-w-0 flex-col items-center justify-center rounded-md border text-center ${active ? "border-[var(--sl-ink)] bg-[var(--sl-ink)] text-background" : `border-[var(--sl-line)] ${day === today ? "bg-[var(--sl-blue-bg)]" : "bg-white"}`}`}
-              >
-                <span className="text-[12px] font-semibold">{DAYS[index]}</span>
-                <span className={`sl-num text-[11px] ${active ? "" : "sl-muted"}`}>{Number(day.slice(8))}/{Number(day.slice(5, 7))}</span>
-                <span className={`sl-num text-[11px] font-semibold ${active ? "" : "sl-faint"}`}>{count > 0 ? count : "—"}</span>
-              </button>
-            );
-          })}
-        </div>
-        <MobileDayList day={activeDay} rows={rows} selectedShiftId={selectedShiftId} onShiftClick={onShiftClick} onAdd={onAdd} />
-      </div>
+      <ol aria-label="Veckans dagar" className="divide-y divide-border">
+        {days.map((day) => <li key={day} className="py-3">
+          <h2 className="px-3 text-base font-semibold">{new Date(`${day}T12:00:00`).toLocaleDateString("sv-SE", { weekday: "long", day: "numeric", month: "long" }).replace(/^./, c => c.toUpperCase())}</h2>
+          <MobileDayList day={day} rows={rows} selectedShiftId={selectedShiftId} onShiftClick={onShiftClick} onAdd={onAdd} />
+        </li>)}
+      </ol>
     );
   }
 

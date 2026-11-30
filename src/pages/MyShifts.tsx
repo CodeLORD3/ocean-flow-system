@@ -262,7 +262,7 @@ export default function MyShifts() {
               <span className="text-[10.5px] leading-none opacity-80">{new Date(`${s.date}T12:00:00`).toLocaleDateString("sv-SE", { month: "short" }).replace(".", "")}</span>
             </div>
             <div className="min-w-0">
-              <p className="ind-mono text-lg font-semibold leading-tight">
+              <p className="ind-mono flex flex-wrap items-center gap-y-1 text-lg font-semibold leading-tight">
                 {s.start_time.slice(0, 5)}–{s.end_time.slice(0, 5)}
                 {s.date === today ? <span className="ml-2 align-middle text-xs font-semibold text-primary">Idag</span> : null}
               </p>
@@ -391,7 +391,7 @@ export default function MyShifts() {
     >
       <div className="space-y-5 p-4">
       {isMobile && (
-        <div className="sticky top-0 z-20 -mx-4 -mt-4 flex items-center gap-2 border-b border-border bg-card px-4 py-2">
+        <div className="staff-week-nav sticky top-0 z-20 -mx-4 -mt-4 flex items-center gap-2 border-b border-border bg-card px-4 py-2">
           <IndustryButton
             variant="ghost"
             className="h-11 w-11 shrink-0 border border-border p-0"

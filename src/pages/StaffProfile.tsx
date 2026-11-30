@@ -202,7 +202,7 @@ export default function StaffProfile() {
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      className="mx-auto w-full max-w-[1400px] space-y-2"
+      className="staff-mobile-page mx-auto w-full max-w-[1400px] space-y-2"
     >
       <div className="grid grid-cols-1 gap-2 lg:grid-cols-[1fr_320px] lg:items-start">
         {/* Vänster: rubrikkort med bild, namn och flikar + innehåll */}
@@ -234,7 +234,7 @@ export default function StaffProfile() {
                     title={openShift ? "Instämplad" : "Ej instämplad"}
                   />
                   <label
-                    className="absolute -bottom-1 left-0 grid h-6 w-6 cursor-pointer place-items-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow-sm transition hover:opacity-90"
+                    className="absolute -bottom-1 left-0 grid h-6 w-6 max-md:h-11 max-md:w-11 cursor-pointer place-items-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow-sm transition hover:opacity-90"
                     title="Byt profilbild"
                   >
                     <Camera className="h-3 w-3" />
@@ -322,7 +322,7 @@ export default function StaffProfile() {
               </div>
 
               {/* Flikar */}
-              <div className="flex gap-1 overflow-x-auto border-t border-border px-2">
+              <div className="flex gap-1 overflow-x-auto border-t border-border px-2 max-md:flex-wrap max-md:overflow-visible">
                 {TABS.map((t) => {
                   const active = tab === t.key;
                   return (

@@ -353,7 +353,7 @@ export default function StaffSchedule() {
   }, [readOnly, stores, me, planned, storeFilter]);
 
   return (
-    <motion.main initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="staff-light h-full min-h-0">
+    <motion.main initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="staff-light h-full min-h-0 max-md:h-auto">
       {isMobile ? (
         <MobileScheduleView
           rows={rows}

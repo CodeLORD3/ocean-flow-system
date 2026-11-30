@@ -130,13 +130,13 @@ export default function MyTime() {
         </select></label>
     </div>
 
-    <div className="flex flex-wrap items-center gap-2">
-      <IndustryButton variant="secondary" aria-label={t("prev_period")} onClick={() => setPeriod((p) => shiftPeriod(p, -1))}><ChevronLeft className="h-4 w-4" /></IndustryButton>
+    <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 bg-background py-2 md:static md:py-0">
+      <IndustryButton variant="secondary" className="max-md:h-11 max-md:w-11 max-md:shrink-0 max-md:p-0" aria-label={t("prev_period")} onClick={() => setPeriod((p) => shiftPeriod(p, -1))}><ChevronLeft className="h-4 w-4" /></IndustryButton>
       <div className="min-w-0 flex-1 text-center sm:flex-none sm:px-3">
         <div className="font-medium">{t("pay_period")} {periodLabel(period)}</div>
         <div className="ind-muted text-xs">{t("paid_25")}</div>
       </div>
-      <IndustryButton variant="secondary" aria-label={t("next_period")} onClick={() => setPeriod((p) => shiftPeriod(p, 1))}><ChevronRight className="h-4 w-4" /></IndustryButton>
+      <IndustryButton variant="secondary" className="max-md:h-11 max-md:w-11 max-md:shrink-0 max-md:p-0" aria-label={t("next_period")} onClick={() => setPeriod((p) => shiftPeriod(p, 1))}><ChevronRight className="h-4 w-4" /></IndustryButton>
     </div>
 
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -161,8 +161,8 @@ export default function MyTime() {
         const sk = r.attest ? STATUS_KEY[r.attest.status] : null;
         const status = sk ? { ...sk, label: t(sk.label) } : null;
         const absenceName = r.absence.map((a) => `${a.absence_requests?.absence_types?.name ?? t("absence")}${a.extent_pct && a.extent_pct < 100 ? ` ${a.extent_pct} %` : ""}`).join(", ");
-        return <IndustryRow key={r.date} edge={r.attest?.status === "flagged" ? "alert" : r.absence.length ? "neutral" : "accent"} className="flex-wrap gap-x-4 gap-y-1">
-          <span className="w-28 font-medium capitalize">{dayLabel(r.date)}</span>
+        return <IndustryRow key={r.date} edge={r.attest?.status === "flagged" ? "alert" : r.absence.length ? "neutral" : "accent"} className="flex-wrap gap-x-4 gap-y-1 max-md:items-start max-md:gap-y-2 max-md:p-3">
+          <span className="w-28 font-medium capitalize max-md:w-full">{dayLabel(r.date)}</span>
           {firstIn || lastOut ? <span className="ind-mono">{hhmm(firstIn)}–{lastOut ? hhmm(lastOut) : t("missing")}</span> : null}
           {breakMin > 0 ? <span className="ind-mono ind-muted text-sm">{t("break")} {formatMinutes(breakMin)}</span> : null}
           {r.attest ? <span className="ind-mono font-medium">{formatMinutes(r.attest.approved_minutes ?? 0)} h</span> : null}

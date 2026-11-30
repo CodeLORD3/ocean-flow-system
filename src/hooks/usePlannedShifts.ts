@@ -103,7 +103,7 @@ export function useImportedShiftsRange(from: string, to: string, storeId?: strin
     queryFn: async () => {
       let q = supabase
         .from("shifts")
-        .select("id, store_id, date, start_time, end_time, note, employee_id, employees(staff_id)")
+        .select("id, store_id, date, start_time, end_time, note, employee_id, break_minutes, employees(staff_id)")
         .eq("status", "published")
         .not("employee_id", "is", null)
         .gte("date", from)
@@ -121,6 +121,7 @@ export function useImportedShiftsRange(from: string, to: string, storeId?: strin
           start_time: String(r.start_time).slice(0, 5),
           end_time: String(r.end_time).slice(0, 5),
           note: r.note ?? null,
+          break_minutes: r.break_minutes ?? null,
         })) as PlannedShiftRow[];
     },
   });

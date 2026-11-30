@@ -224,18 +224,18 @@ export default function TimeEntriesPage() {
 
   const filters = (
     <div className="flex flex-wrap items-end gap-3">
-      <div className="space-y-1">
+      <div className="space-y-1 max-md:min-w-0 max-md:w-full">
         <Label className="text-xs">Från</Label>
-        <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-[150px]" />
+        <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="w-[150px] max-md:w-full" />
       </div>
-      <div className="space-y-1">
+      <div className="space-y-1 max-md:min-w-0 max-md:w-full">
         <Label className="text-xs">Till</Label>
-        <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-[150px]" />
+        <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="w-[150px] max-md:w-full" />
       </div>
-      <div className="space-y-1">
+      <div className="space-y-1 max-md:min-w-0 max-md:w-full">
         <Label className="text-xs">Enhet</Label>
         <Select value={storeId || "all"} onValueChange={(v) => setStoreId(v === "all" ? "" : v)}>
-          <SelectTrigger className="w-[220px]">
+          <SelectTrigger className="w-[220px] max-md:w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -346,7 +346,7 @@ export default function TimeEntriesPage() {
   const days = [...new Set(summaries.map((s) => s.day))].sort((a, b) => b.localeCompare(a));
 
   return (
-    <div className="staff-light h-full overflow-auto px-3 pb-8 sm:px-5">
+    <div className="staff-light h-full overflow-auto px-3 pb-8 sm:px-5 max-md:h-auto max-md:overflow-visible">
       <div className="mx-auto max-w-[1400px]">
         <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -378,7 +378,7 @@ export default function TimeEntriesPage() {
             </p>
           </div>
           {syncFailures.map((item) => (
-            <div key={item.id} className="sl-row">
+            <div key={item.id} className="sl-row flex-wrap staff-time-card">
               <div className="min-w-[220px] flex-1">
                 <p className="text-[14px] font-semibold">{item.identifier_masked ?? "Offlinepost"} · {TYPE_LABEL[item.punch_type]}</p>
                 <p className="text-[12.5px] sl-muted">{svenskDatum(item.occurred_at)} {svenskTid(item.occurred_at)} · {item.reason}</p>
@@ -406,7 +406,7 @@ export default function TimeEntriesPage() {
                 .map((r) => {
                   const key = `${r.employee_id}-${r.day}`;
                   return (
-                    <div key={key} className="sl-row flex-wrap">
+                    <div key={key} className="sl-row flex-wrap staff-time-card">
                       <Checkbox
                         checked={selected.has(key)}
                         aria-label={`Markera ${employeeName.get(r.employee_id) ?? r.employee_id}`}
@@ -419,11 +419,11 @@ export default function TimeEntriesPage() {
                           })
                         }
                       />
-                      <span className="min-w-[180px] text-[14px] font-semibold">{employeeName.get(r.employee_id) ?? r.employee_id}</span>
+                      <span className="min-w-[180px] text-[14px] font-semibold max-md:min-w-0 max-md:flex-1 max-md:break-words">{employeeName.get(r.employee_id) ?? r.employee_id}</span>
                       <span className="sl-num text-[14px]">{hhmm(r.first_in)} – {hhmm(r.last_out)}</span>
                       <span className="sl-num text-[13px] sl-muted">rast {durationLabel(r.break_seconds)}</span>
                       <span className="sl-num text-[14px]">{durationLabel(r.work_seconds)}</span>
-                      <span className="ml-auto flex gap-2">
+                      <span className="ml-auto flex flex-wrap gap-2 max-md:ml-0 max-md:w-full">
                         {r.sources.map((s) => (
                           <StatusPill key={s} tone={s === "clock" ? "ok" : s === "correction" ? "info" : "neutral"}>
                             {SOURCE_LABEL[s as TimeEntry["source"]]}
@@ -453,9 +453,9 @@ export default function TimeEntriesPage() {
         {journal.map((e) => {
           const isEffective = effectiveIds.has(e.id);
           return (
-            <div key={e.id} className={`sl-row flex-wrap ${isEffective ? "" : "line-through opacity-60"}`}>
+            <div key={e.id} className={`sl-row flex-wrap staff-time-card ${isEffective ? "" : "line-through opacity-60"}`}>
               <span className="sl-num min-w-[130px] text-[13px]">{`${svenskDatum(e.occurred_at)} ${svenskTid(e.occurred_at)}`}</span>
-              <span className="min-w-[170px] text-[14px] font-semibold">{employeeName.get(e.employee_id) ?? e.employee_id}</span>
+              <span className="min-w-[170px] text-[14px] font-semibold max-md:w-full max-md:min-w-0 max-md:break-words">{employeeName.get(e.employee_id) ?? e.employee_id}</span>
               <span className="text-[13px]">{TYPE_LABEL[e.type]}</span>
               <StatusPill tone={e.source === "clock" ? "ok" : e.source === "correction" ? "info" : "neutral"}>
                 {SOURCE_LABEL[e.source]}
@@ -463,7 +463,7 @@ export default function TimeEntriesPage() {
               {e.corrects_entry_id && (
                 <span className="text-[13px] sl-muted">ersätter {e.correction_kind} · {e.corrects_entry_id.slice(0, 8)}</span>
               )}
-              {e.note && <span className="text-[13px] sl-muted">{e.note}</span>}
+              {e.note && <span className="text-[13px] sl-muted max-md:w-full max-md:break-words">{e.note}</span>}
               <button type="button" className="sl-btn ml-auto" onClick={() => openCorrection(e)}>
                 <Pencil className="h-3.5 w-3.5" /> Rätta
               </button>
@@ -476,7 +476,7 @@ export default function TimeEntriesPage() {
 
       {/* Misslyckad offlinestämpling */}
       <Dialog open={Boolean(failure)} onOpenChange={(open) => !open && setFailure(null)}>
-        <DialogContent>
+        <DialogContent className="dialog-mobile-full">
           <DialogHeader>
             <DialogTitle>Hantera offlinepost</DialogTitle>
           </DialogHeader>
@@ -514,7 +514,7 @@ export default function TimeEntriesPage() {
 
       {/* Manuell efterregistrering */}
       <Dialog open={manualOpen} onOpenChange={setManualOpen}>
-        <DialogContent>
+        <DialogContent className="dialog-mobile-full">
           <DialogHeader>
             <DialogTitle>Efterregistrera stämpling</DialogTitle>
           </DialogHeader>
@@ -537,7 +537,7 @@ export default function TimeEntriesPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 gap-2 max-md:grid-cols-1">
               <div className="space-y-1">
                 <Label>Typ</Label>
                 <Select
@@ -588,7 +588,7 @@ export default function TimeEntriesPage() {
 
       {/* Korrigering */}
       <Dialog open={Boolean(correcting)} onOpenChange={() => setCorrecting(null)}>
-        <DialogContent>
+        <DialogContent className="dialog-mobile-full">
           <DialogHeader>
             <DialogTitle>Rätta stämpling</DialogTitle>
           </DialogHeader>

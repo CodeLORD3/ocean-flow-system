@@ -641,13 +641,13 @@ export default function SchedulePlanner() {
 
   return (
     <IndustryFrame
-      className="ind-page flex min-h-full flex-col"
+      className="ind-page flex min-h-full min-w-0 flex-col"
       style={{ padding: "clamp(0.5rem, 1.2vw, 1rem)" }}
     >
       <div className="flex flex-1 flex-col rounded-2xl border border-border/70 bg-card shadow-[0_16px_40px_-24px_hsl(var(--primary)/0.35)]">
 
         <header
-          className="flex flex-wrap items-center justify-between border-b border-border max-md:sticky max-md:top-0 max-md:z-30 max-md:rounded-t-2xl max-md:bg-card"
+          className="staff-week-nav flex flex-wrap items-center justify-between border-b border-border max-md:sticky max-md:top-0 max-md:z-30 max-md:rounded-t-2xl max-md:bg-card"
           style={{ gap: "clamp(0.5rem, 1vw, 0.85rem)", padding: "clamp(0.6rem, 1.3vw, 1rem) clamp(0.75rem, 1.6vw, 1.25rem)" }}
         >
           <div className="flex min-w-0 flex-col">
@@ -666,7 +666,7 @@ export default function SchedulePlanner() {
             </h1>
           </div>
           {storeId && !showEmptyState && (
-            <div className="flex flex-wrap items-stretch gap-2">
+            <div className="flex flex-wrap items-stretch gap-2 max-md:hidden">
               <div className="rounded-lg border border-border/70 bg-muted/20 px-3 py-1.5">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Schemalagt</p>
                 <p className="font-mono text-base font-medium leading-tight tabular-nums text-foreground xl:text-lg">
@@ -888,7 +888,7 @@ export default function SchedulePlanner() {
           </div>
           )}
 
-          {showEmptyState ? (
+          {showEmptyState && !isMobile ? (
             <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-muted/20 px-4 py-8">
               <div className="w-full max-w-3xl">
                 <div className="flex flex-col items-center text-center">

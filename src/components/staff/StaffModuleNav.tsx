@@ -35,7 +35,7 @@ export function StaffModuleNav() {
   const views = activeItem && openSection?.key === active?.key && activeItem.views.length > 1 ? activeItem.views : [];
 
   return (
-    <div className="sticky top-0 z-20 -mx-3 mb-4 bg-[var(--sl-bg)] px-3 sm:-mx-5 sm:px-5">
+    <div className="sticky top-0 z-20 max-md:static -mx-3 mb-4 bg-[var(--sl-bg)] px-3 sm:-mx-5 sm:px-5">
       <nav className="sl-tabs -mx-3 rounded-b-[var(--sl-radius)] px-3 sm:-mx-5 sm:px-5" aria-label="Personal och schema">
         {sections.map((section) => {
           const isOpen = openKey === section.key;
@@ -106,7 +106,7 @@ export function StaffModuleNav() {
 /** Tunn wrapper som lägger flikraden ovanför en befintlig personalsida. */
 export function WithStaffNav({ children }: { children: ReactNode }) {
   return (
-    <div className="staff-light flex h-full w-full flex-col overflow-auto px-3 pb-5 sm:px-5">
+    <div className="staff-light staff-mobile-page flex h-full w-full flex-col overflow-auto px-3 pb-5 sm:px-5 max-md:h-auto max-md:overflow-visible">
       <StaffModuleNav />
       <div className="min-h-0 flex-1">{children}</div>
     </div>

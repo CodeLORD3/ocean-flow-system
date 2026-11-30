@@ -133,7 +133,7 @@ export default function PersonalHub() {
   );
 
   return (
-    <div className="staff-light flex h-full min-h-0 flex-col overflow-hidden px-3 pb-3 sm:px-5 max-md:h-auto max-md:overflow-visible">
+    <div className="staff-light staff-mobile-page flex h-full min-h-0 flex-col overflow-hidden px-3 pb-3 sm:px-5 max-md:h-auto max-md:overflow-visible">
       <StaffModuleNav />
 
       {/* Rubrikrad — kompakt så hela vyn ryms utan att skrolla */}
@@ -214,7 +214,7 @@ export default function PersonalHub() {
         aria-label="Dagens pass"
       >
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-grid-line px-3.5 py-2.5">
-          <div className="flex items-baseline gap-2">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-2">
             <h2 className="text-[13px] font-semibold text-foreground max-md:text-[15px]">
               {which === "today" ? "Dagens pass" : "Gårdagens pass"}
             </h2>

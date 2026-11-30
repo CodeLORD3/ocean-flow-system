@@ -100,12 +100,12 @@ export default function Employees() {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <div className="relative min-w-[220px] flex-1">
+        <div className="relative min-w-[220px] flex-1 max-md:basis-full">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Sök namn, e-post eller anställningsnummer" className="pl-9" />
         </div>
         <Select value={entity} onValueChange={setEntity}>
-          <SelectTrigger className="w-[200px]"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-[200px] max-md:w-full"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Alla bolag</SelectItem>
             {entities.map((e: any) => (
@@ -114,7 +114,7 @@ export default function Employees() {
           </SelectContent>
         </Select>
         <Select value={status} onValueChange={setStatus}>
-          <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-[160px] max-md:w-full"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="active">Aktiva</SelectItem>
             <SelectItem value="inactive">Avslutade</SelectItem>
@@ -148,9 +148,9 @@ export default function Employees() {
                 className="w-full rounded-lg border border-border bg-card p-3 text-left transition-colors hover:bg-accent/50"
               >
                 <div className="flex flex-wrap items-center gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{employeeName(e)}</p>
-                    <p className="truncate text-xs text-muted-foreground">
+                  <div className="min-w-0 flex-1 max-md:basis-full">
+                    <p className="truncate font-medium max-md:whitespace-normal max-md:break-words">{employeeName(e)}</p>
+                    <p className="truncate text-xs text-muted-foreground max-md:whitespace-normal max-md:break-all max-md:text-sm">
                       {[e.email, e.phone].filter(Boolean).join(" · ") || "Inga kontaktuppgifter"}
                     </p>
                   </div>

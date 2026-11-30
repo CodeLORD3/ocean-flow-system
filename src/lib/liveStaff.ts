@@ -24,6 +24,8 @@ export interface SpecialDayRow {
 }
 
 export interface PlannedShiftRow {
+  /** Sparad rast från shifts; äldre planerade pass saknar rastuppgift. */
+  break_minutes?: number | null;
   id: string;
   staff_id: string;
   store_id: string | null;

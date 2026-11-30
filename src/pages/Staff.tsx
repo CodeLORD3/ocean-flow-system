@@ -310,7 +310,7 @@ export default function Staff() {
           <span className="sl-kpi__icon sl-kpi__icon--blue" aria-hidden="true"><Users size={20} /></span>
           <div>
             <span className="sl-label">Personal</span>
-            <h1 className="sl-h1 mt-1 flex items-center gap-2">
+            <h1 className="sl-h1 mt-1 flex flex-wrap items-center gap-2">
               Personal
               {platformView && <span className="sl-pill sl-pill--info">Admin · hela plattformen</span>}
             </h1>
@@ -378,8 +378,8 @@ export default function Staff() {
               onClick={canViewActivity ? () => setDetailStaff(s) : undefined}
             >
               <CardContent className="p-4">
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex items-center gap-3">
+                <div className="flex items-start justify-between mb-3 max-md:flex-wrap max-md:gap-3">
+                  <div className="flex min-w-0 items-center gap-3 max-md:w-full">
                     <div className="h-14 w-14 rounded-full bg-primary/10 flex items-center justify-center overflow-hidden shrink-0">
                       {s.profile_image_url ? (
                         <img src={s.profile_image_url} alt={`${s.first_name} ${s.last_name}`} className="h-full w-full object-cover"  loading="lazy" decoding="async" />
@@ -387,8 +387,8 @@ export default function Staff() {
                         <User className="h-5 w-5 text-primary" />
                       )}
                     </div>
-                    <div>
-                      <h3 className="font-heading font-semibold text-foreground text-sm flex items-center gap-1.5">
+                    <div className="min-w-0">
+                      <h3 className="font-heading font-semibold text-foreground text-sm flex items-center gap-1.5 max-md:break-words">
                         <span
                           className={`h-2 w-2 rounded-full shrink-0 ${shiftByStaff.has(s.id) ? "bg-emerald-500" : "bg-red-500"}`}
                           title={shiftByStaff.has(s.id) ? "Instämplad" : "Utstämplad"}
@@ -404,12 +404,12 @@ export default function Staff() {
                       )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex items-center gap-0.5 max-md:w-full max-md:justify-end max-md:gap-2" onClick={(e) => e.stopPropagation()}>
                     {canViewActivity && (
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-7 w-7"
+                        className="h-7 w-7 max-md:h-11 max-md:w-11"
                         title="Visa aktivitet"
                         onClick={(e) => { e.stopPropagation(); setDetailStaff(s); }}
                       >
@@ -420,17 +420,17 @@ export default function Staff() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-7 w-7"
+                        className="h-7 w-7 max-md:h-11 max-md:w-11"
                         title="Behörigheter"
                         onClick={(e) => { e.stopPropagation(); setAccessStaff(s); }}
                       >
                         <ShieldCheck className="h-3.5 w-3.5 text-primary" />
                       </Button>
                     )}
-                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); openEdit(s); }}>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 max-md:h-11 max-md:w-11" onClick={(e) => { e.stopPropagation(); openEdit(s); }}>
                       <Edit className="h-3.5 w-3.5 text-muted-foreground" />
                     </Button>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive hover:text-destructive" onClick={(e) => { e.stopPropagation(); setDeleteTarget({ id: s.id, name: `${s.first_name} ${s.last_name}` }); }}>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 max-md:h-11 max-md:w-11 text-destructive hover:text-destructive" onClick={(e) => { e.stopPropagation(); setDeleteTarget({ id: s.id, name: `${s.first_name} ${s.last_name}` }); }}>
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                   </div>
@@ -439,7 +439,7 @@ export default function Staff() {
                   {s.workplace && <div className="flex items-center gap-1.5 text-muted-foreground"><MapPin className="h-3 w-3 shrink-0 text-primary/60" /><span className="text-[10px]">{s.workplace}</span></div>}
                   {s.stores?.name && <div className="flex items-center gap-1.5 text-muted-foreground"><span className="text-[10px]">🏪 {s.stores.name}</span></div>}
                   {s.phone && <div className="flex items-center gap-1.5 text-muted-foreground"><Phone className="h-3 w-3 shrink-0 text-primary/60" /><span className="text-[10px]">{s.phone}</span></div>}
-                  {s.email && <div className="flex items-center gap-1.5 text-muted-foreground"><Mail className="h-3 w-3 shrink-0 text-primary/60" /><span className="text-[10px]">{s.email}</span></div>}
+                  {s.email && <div className="flex items-center gap-1.5 text-muted-foreground"><Mail className="h-3 w-3 shrink-0 text-primary/60" /><span className="text-[10px] max-md:break-all">{s.email}</span></div>}
                   {canManageAccess && (
                     <div className="flex flex-wrap gap-1 pt-1">
                       {roleLabel(s.primary_role) && (

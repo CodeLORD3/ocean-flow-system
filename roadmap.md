@@ -19,3 +19,8 @@
 - [x] Färre menyer i Personal & Schema (17 → 10 menyval, sammanslagna sidor får vyväljare)
 - [ ] Väntar på svar: lönekonflikter mot Fortnox, anställda som saknas i Fortnox, månadslön Tim/Tristan, 66 inaktiva i Fortnox
 - [x] Timlistor Zollikon v2: Idas för långa pass enligt Leonies utstämpling, Leonies enligt Idas (lördag 16:30)
+
+## Mobil Schema & Personal
+- [ ] Veckovyer: sju dagar lodrätt, fäst veckoväxlare, passkort och passdialoger.
+- [ ] Personalhub, tidrapport, instämpling och personallistor: läsbarhet och tryckytor utan sidledsöverhäng.
+- [ ] Tester och mobilkontroll 375×812 / 390×844; inga pass- eller behörighetsändringar.

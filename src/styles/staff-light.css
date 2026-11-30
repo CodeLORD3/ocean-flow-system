@@ -289,3 +289,36 @@
 .sl-coverage-track { position: relative; height: 22px; border-radius: 6px; background: var(--sl-neutral-bg); overflow: hidden; }
 .sl-coverage-cell { position: absolute; inset-block: 0; border-right: 1px solid var(--sl-surface); }
 .sl-coverage-cell--gap { background: var(--sl-red-bg); }
+
+/* Endast personalmodulens telefonlayout; datorns mått och rutnät är orörda. */
+@media (max-width: 767px) {
+  .staff-mobile-page { min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+  .staff-mobile-page .sl-h1 { font-size: 26px; letter-spacing: 0; }
+  .staff-mobile-page :is(.sl-label, .sl-pill, .sl-tab, .sl-subtab, .sl-view, .sl-seg__item, .ind-label, .ind-status),
+  .staff-mobile-page :is([class*="text-[9"], [class*="text-[10"], [class*="text-[11"], [class*="text-[12"], [class*="text-[13"], .text-xs),
+  .dialog-mobile-full :is(label, .text-xs, [class*="text-[10"], [class*="text-[11"], [class*="text-[12"], [class*="text-[13"]) {
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+  .staff-mobile-page :is(.sl-label, .sl-pill, .ind-status) { white-space: normal; }
+  .staff-mobile-page :is(button, a, [role="combobox"]):not([role="checkbox"]):not([role="switch"]):not([role="radio"]) {
+    min-height: 44px;
+  }
+  .staff-mobile-page button[aria-label] { min-width: 44px; }
+  .staff-mobile-page :is(.sl-tab, .sl-subtab, .sl-view) { display: inline-flex; align-items: center; }
+  .staff-mobile-page .sl-tabs { gap: 0; }
+  .staff-mobile-page .sl-tab { padding-inline: 8px; }
+  .staff-mobile-page .sl-seg { display: flex; width: 100%; min-width: 0; }
+  .staff-mobile-page .sl-seg__item { flex: 1; min-width: 0; padding-inline: 7px; }
+  .staff-time-card { margin: 8px; padding: 12px; border: 1px solid var(--sl-line); border-radius: 6px; background: var(--sl-surface); align-items: flex-start; }
+  .dialog-mobile-full { padding-top: max(24px, env(safe-area-inset-top)); padding-bottom: max(24px, env(safe-area-inset-bottom)); }
+  .dialog-mobile-full input { width: 100%; min-width: 0; font-size: 16px; }
+}
+@media (max-width: 767px) {
+  /* Undvik nästlade scrollbehållare: veckoväljaren följer appens sidscroll. */
+  main .staff-mobile-page.staff-light,
+  main .staff-mobile-page [class*="overflow-auto"],
+  main .staff-mobile-page [class*="max-md:overflow-visible"] {
+    overflow: visible !important;
+  }
+}
