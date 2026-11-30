@@ -253,7 +253,7 @@ export default function MyShifts() {
     const type = s.shift_type_id ? typeById.get(s.shift_type_id) : null;
     const hoursUntil = (new Date(`${s.date}T${s.start_time}`).getTime() - Date.now()) / 3600_000;
     return (
-      <IndustryRow key={s.id} edge={mine ? "accent" : "accent-2"} className={s.date === today ? "ring-1 ring-primary/40" : undefined}>
+      <IndustryRow key={s.id} edge={mine ? "accent" : "accent-2"} className={`${mine ? "flex-col items-stretch" : ""} ${s.date === today ? "ring-1 ring-primary/40" : ""}`}>
         <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-center gap-3">
             <div className={`flex w-14 shrink-0 flex-col items-center rounded-md border py-1.5 ${s.date === today ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card"}`}>
@@ -340,7 +340,7 @@ export default function MyShifts() {
         </div>
         {mine && <details className="mt-3 w-full border-t border-border pt-2">
           <summary className="cursor-pointer py-2 text-sm font-medium text-primary">Vem jobbar jag med?</summary>
-          {colleagueQuery.isPending ? <p className="text-sm text-muted-foreground">Hämtar kollegor…</p> : colleagueQuery.isError ? <p className="text-sm text-destructive">Kunde inte hämta kollegorna.</p> : <ColleagueList rows={(colleagueQuery.data ?? []).filter(row => row.work_date === s.date && row.store_id === s.store_id)} />}
+          {colleagueQuery.isPending ? <p className="text-sm text-muted-foreground">Hämtar kollegor…</p> : colleagueQuery.isError ? <div className="flex flex-wrap items-center gap-2"><p className="text-sm text-destructive">Kunde inte hämta kollegorna.</p><IndustryButton variant="secondary" onClick={() => void colleagueQuery.refetch()}>Försök igen</IndustryButton></div> : <ColleagueList rows={(colleagueQuery.data ?? []).filter(row => row.work_date === s.date && row.store_id === s.store_id)} />}
         </details>}
       </IndustryRow>
     );

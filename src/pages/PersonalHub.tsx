@@ -11,6 +11,7 @@ import { useStaffKpi } from "@/hooks/useStaffKpi";
 import { useLegalEntities } from "@/hooks/useLegalEntities";
 import { dateKey, STATUS_LABEL, type LiveStatus } from "@/lib/liveStaff";
 import { formatHm, formatKr } from "@/lib/scheduleFormat";
+import { ShiftColleaguesPanel } from "@/components/staff/ShiftColleagues";
 
 /** Datumnyckel för idag eller igår. */
 function dayFor(which: "today" | "yesterday"): string {
@@ -230,6 +231,7 @@ export default function PersonalHub() {
         </div>
 
         <div className="min-h-0 flex-1 overflow-auto px-3 py-3">
+          <div className="mb-4"><ShiftColleaguesPanel manager={level !== "employee"} framed={false} /></div>
           {isLoading ? (
             <SlEmpty>Hämtar dagens pass …</SlEmpty>
           ) : shiftGroups.length === 0 ? (

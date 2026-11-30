@@ -1,6 +1,7 @@
 # Roadmap
 
-- [ ] Vem jobbar jag med: säker kollegeläsning, Mina pass och dagens bemanning i schemaplaneringen, tester.
+- [x] Vem jobbar jag med: säker kollegeläsning, Mina pass, personalstartsida och dagens bemanning i schemaplaneringen; 7 tester godkända.
+- [ ] Visuell kontroll med riktig personalinloggning: blockerad av befintligt behörighetsfel i staff_access för testkontot; inga befintliga pass ändras för testning.
 
 - [x] Fyll saknade personaluppgifter från Fortnox (skattetyp, tabell, födelsedatum)
 - [x] Räkna om attest för pass ändrade efter senaste beräkning
