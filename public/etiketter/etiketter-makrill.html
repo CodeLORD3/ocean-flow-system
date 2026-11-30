@@ -385,14 +385,14 @@ ENKEL.push(
     art: "Havskräfta", latin: "Nephrops norvegicus", urspr: "Fångad i Skagerrak",
     /* Ägarbeslut 2026-11-30: kokas i öl, skaldjur och gluten; 9 dagars hållbarhet. */
     erp: ["skaldjur", "gluten"], alg: ["skaldjur", "gluten"], kan: [], kalla: WEBBINFO,
-    ingr: "*havskräftor*, vatten, salt, socker, krondill, öl (*korn*)",
-    anm: [["kolla", "Havskräftor behandlas ofta med sulfit ombord. Kontrollera med leverantören; över 10 mg/kg ska SULFIT anges."]] })),
+    ingr: "*havskräftor*, vatten, salt, socker, krondill, öl (*korn*), konserveringsmedel (natriumbensoat)",
+    anm: [["kolla", "Natriumbensoat: doseringen ska stå i receptet. Högsta tillåtna halt av bensoater (E 210–213) i kokta kräftdjur är 1 000 mg/kg enligt förordning (EG) nr 1333/2008."], ["kolla", "Ägaren nämnde 2026-11-30 citron i koket. Det är inte bekräftat om citron ingår utöver natriumbensoat. Citron är inte tillagd i innehållsförteckningen."], ["kolla", "Havskräftor behandlas ofta med sulfit ombord. Kontrollera med leverantören; över 10 mg/kg ska SULFIT anges."]] })),
   ...["XL", "L", "M", "S"].map(k => ({
     id: "FS-007-K-" + k, fam: "FS-007-K", grp: "skaldjur", namn: "Kokta krabbklor", bet: "Storlek " + k, vikt: null, hb: 9, hbOppen: 3, sop: 6,
     art: "Krabbtaska", latin: "Cancer pagurus", urspr: "Fångad i Skagerrak",
     erp: ["skaldjur", "gluten"], alg: ["skaldjur", "gluten"], kan: [], kalla: OLLAG,
-    ingr: "*krabbklor*, vatten, salt, socker, krondill, öl (*korn*)",
-    anm: [] })),
+    ingr: "*krabbklor*, vatten, salt, socker, krondill, öl (*korn*), konserveringsmedel (natriumbensoat)",
+    anm: [["kolla", "Natriumbensoat: doseringen ska stå i receptet. Högsta tillåtna halt av bensoater (E 210–213) i kokta kräftdjur är 1 000 mg/kg enligt förordning (EG) nr 1333/2008."], ["kolla", "Ägaren nämnde 2026-11-30 citron i koket. Det är inte bekräftat om citron ingår utöver natriumbensoat. Citron är inte tillagd i innehållsförteckningen."]] })),
   ...[["SK-002-K", ""], ["SK-002-K-JUM", "Jumbo"], ["SK-002-K-STD", "Standard"]].map(([id, t]) => ({
     id, fam: "SK-002-K", grp: "skaldjur", namn: "Krondillskokta signalkräftor", bet: t || null, vikt: null, hb: 9, hbOppen: 3,
     art: "Signalkräfta", latin: "Pacifastacus leniusculus", urspr: "Fångad i sötvatten, Sverige (Vättern)",
@@ -410,8 +410,8 @@ ENKEL.push(
      ].map(([id, namn, latin, urspr, extra]) => ({
     id, fam: id, grp: "skaldjur", namn, bet: null, vikt: null, hb: 9, hbOppen: 3, sop: 6,
     art: latin === "Homarus americanus" ? "Amerikansk hummer" : "Hummer", latin, urspr, erp: ["skaldjur", "gluten"], alg: ["skaldjur", "gluten"], kan: [], kalla: OLLAG,
-    ingr: "*hummer*, vatten, salt, socker, krondill, öl (*korn*)",
-    anm: [].concat(extra ? [extra] : []) })),
+    ingr: "*hummer*, vatten, salt, socker, krondill, öl (*korn*), konserveringsmedel (natriumbensoat)",
+    anm: [["kolla", "Natriumbensoat: doseringen ska stå i receptet. Högsta tillåtna halt av bensoater (E 210–213) i kokta kräftdjur är 1 000 mg/kg enligt förordning (EG) nr 1333/2008."], ["kolla", "Ägaren nämnde 2026-11-30 citron i koket. Det är inte bekräftat om citron ingår utöver natriumbensoat. Citron är inte tillagd i innehållsförteckningen."]].concat(extra ? [extra] : []) })),
   { id: "FS-010-KOT", fam: "FS-010-KOT", grp: "skaldjur", namn: "Hummerkött kokt", bet: null, vikt: null, hb: 365, hbOppen: 3,
     art: "Hummer", latin: "Homarus gammarus", urspr: "Fångad i Skagerrak", erp: ["skaldjur"], alg: null, kan: [], ingr: null,
     anm: [["fel", "ERP anger 365 dagars hållbarhet, vilket tyder på fryst vara. Etiketten kan inte användas: ett års sista förbrukningsdag i kyl är fel. Fryst vara märks ”djupfryst”, ”Bäst före”, ”Förvaras vid −18 °C eller kallare” och ”Får inte frysas om efter upptining”. Säljs den upptinad anges ”upptinad” och datumet räknas från upptiningen."],
