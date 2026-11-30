@@ -242,5 +242,8 @@ const DICT: Record<string, Row> = {
   "tillverkning.empty_batches": {"sv": "Inga partier av {n} med saldo i grossistlagret — bokför inleverans eller flytta in råvaran först.", "ti": "ኣብ መኽዘን ጅምላ ክምችት ዘለዎ {n} ዕትሮ የለን — ቅድም ኣታዊ መዝግብ ወይ ጥረ ነገር ኣምጽእ።", "en": "No batches of {n} with stock in wholesale storage — record a receipt or transfer raw material in first.", "ar": "لا توجد دفعات من {n} برصيد في مستودع الجملة — سجّل استلاماً أو انقل المادة الخام أولاً."},
   "tillverkning.suggestion": {"sv": " · förslag {n}", "ti": " · ሓሳብ {n}", "en": " · suggested {n}", "ar": " · المقترح {n}"},
   "tillverkning.average_cost": {"sv": "Viktat snittkostpris i Grossist Flytande: {n} kr/kg", "ti": "ክብደታዊ ገምጋም ወጻኢ ኣብ Grossist Flytande: {n} ክሮና/ኪ.ግ", "en": "Weighted average cost in Grossist Flytande: {n} SEK/kg", "ar": "متوسط التكلفة المرجح في Grossist Flytande: {n} كرونة/كغ"},
+  "tillverkning.label_print_failed": {"sv": "Etiketten kunde inte skrivas ut", "ti": "ሌብል ክሕተም ኣይከኣለን", "en": "The label could not be printed", "ar": "تعذرت طباعة الملصق"},
+  "tillverkning.label_print_saved": {"sv": "Kokningen är sparad.", "ti": "ምብሳል ተዓቂቡ።", "en": "The cooking is saved.", "ar": "تم حفظ الطهي."},
+  "tillverkning.label_retry": {"sv": "Försök igen", "ti": "ደጊምካ ፈትን", "en": "Try again", "ar": "حاول مرة أخرى"},
 };
 export default DICT;

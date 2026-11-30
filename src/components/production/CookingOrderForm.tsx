@@ -19,6 +19,9 @@ import { addStock, withdrawLot, GROSSIST_FLYTANDE_ID } from "@/lib/productionSto
 import { createOutputLot, recordLotTransformation } from "@/lib/lotTransformation";
 import { fmt } from "@/lib/filletMath";
 import { supabase } from "@/integrations/supabase/client";
+import { ToastAction } from "@/components/ui/toast";
+import { printLotLabelsByIds } from "@/lib/lotQrLabelPdf";
+import { printCookedLotLabels, type CookedLot } from "@/lib/cookingLabels";
 
 /**
  * Omvandling råvara → färdigvara (kokning).
@@ -187,6 +190,9 @@ export function CookingOrderForm() {
 
       const bestBefore = bestBeforeForOutput();
       const createdLots: string[] = [];
+      const cookedLots: CookedLot[] = [];
+      // Tillverkningsdatum i dag, räknat som i LotPage.
+      const producedOn = new Date().toLocaleDateString("sv-SE");
       for (let i = 0; i < alloc.allocations.length; i++) {
         const a = alloc.allocations[i];
         // Ut ur råvarupartiet
@@ -210,11 +216,13 @@ export function CookingOrderForm() {
             detailForm: "kokt",
             lotCode: "KOKT",
             bestBefore,
+            producedOn,
           },
           order.id,
           i + 1,
         );
         if (outLotId) {
+          cookedLots.push({ lotId: outLotId, weightKg: outQty });
           const { data } = await supabase.from("lots").select("lot_number").eq("id", outLotId).maybeSingle();
           if ((data as any)?.lot_number) createdLots.push((data as any).lot_number);
         }
@@ -241,6 +249,21 @@ export function CookingOrderForm() {
         title: t("tillverkning.text_69"),
         description: `${fmt(totalIn, 1)} kg ${rawProduct.name} → ${fmt(bookedOut, 1)} kg ${outProduct.name} (${createdLots.join(", ")}). Kostpris ${fmt(cookedCostPerKg, 2)} kr/kg. Utpriset sätts manuellt.`,
       });
+      const tryPrint = (): Promise<void> =>
+        printCookedLotLabels(cookedLots, printLotLabelsByIds).catch((e: any) => {
+          toast({
+            title: t("tillverkning.label_print_failed"),
+            description: `${t("tillverkning.label_print_saved")} ${e?.message ?? String(e)}`,
+            variant: "destructive",
+            duration: 60000,
+            action: (
+              <ToastAction altText={t("tillverkning.label_retry")} onClick={() => { void tryPrint(); }}>
+                {t("tillverkning.label_retry")}
+              </ToastAction>
+            ),
+          });
+        });
+      void tryPrint();
       setRawQty("");
       setActualOut("");
       const rows = await fefoLotsAtLocation(recipe.raw_product_id, GROSSIST_FLYTANDE_ID);
