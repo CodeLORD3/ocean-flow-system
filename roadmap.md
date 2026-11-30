@@ -1,6 +1,6 @@
 # Roadmap
 
-- [x] Vem jobbar jag med: säker kollegeläsning, Mina pass, personalstartsida och dagens bemanning i schemaplaneringen; 7 tester godkända.
+- [ ] Förenkla kollegiekortet till dagens egna publicerade pass för alla roller; ta bort nästa pass, utfällningar och nya chefskort.
 - [ ] Visuell kontroll med riktig personalinloggning: blockerad av befintligt behörighetsfel i staff_access för testkontot; inga befintliga pass ändras för testning.
 
 - [x] Fyll saknade personaluppgifter från Fortnox (skattetyp, tabell, födelsedatum)

@@ -470,6 +470,13 @@
       "when": 1796025463317,
       "tag": "0066_published_shift_colleagues",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1796026914609,
+      "tag": "0067_shift_colleagues_today_only",
+      "breakpoints": true
     }
   ]
 }

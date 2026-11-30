@@ -231,7 +231,7 @@ export default function PersonalHub() {
         </div>
 
         <div className="min-h-0 flex-1 overflow-auto px-3 py-3">
-          <div className="mb-4"><ShiftColleaguesPanel manager={level !== "employee"} framed={false} /></div>
+          <ShiftColleaguesPanel framed={false} />
           {isLoading ? (
             <SlEmpty>Hämtar dagens pass …</SlEmpty>
           ) : shiftGroups.length === 0 ? (

@@ -18,8 +18,7 @@ import {
   StatusLabel,
 } from "@/components/industry";
 import { StaffPageShell, StaffMetric } from "@/components/staff/StaffPageShell";
-import { ColleagueList, ShiftColleaguesPanel } from "@/components/staff/ShiftColleagues";
-import { useShiftColleagues } from "@/hooks/useShiftColleagues";
+import { ShiftColleaguesPanel } from "@/components/staff/ShiftColleagues";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
@@ -131,7 +130,6 @@ export default function MyShifts() {
   const [availDraft, setAvailDraft] = useState({ date: dateKey(new Date()), from_time: "08:00", to_time: "17:00", type: "onskar" });
 
   const week = useMemo(() => weekDates(anchor), [anchor]);
-  const colleagueQuery = useShiftColleagues(week[0], week[6]);
   const { data: myIds = [] } = useMyEmployeeIds();
   const myId = myIds[0] ?? null;
 
@@ -338,10 +336,6 @@ export default function MyShifts() {
             )}
           </div>
         </div>
-        {mine && <details className="mt-3 w-full border-t border-border pt-2">
-          <summary className="cursor-pointer py-2 text-sm font-medium text-primary">Vem jobbar jag med?</summary>
-          {colleagueQuery.isPending ? <p className="text-sm text-muted-foreground">Hämtar kollegor…</p> : colleagueQuery.isError ? <div className="flex flex-wrap items-center gap-2"><p className="text-sm text-destructive">Kunde inte hämta kollegorna.</p><IndustryButton variant="secondary" onClick={() => void colleagueQuery.refetch()}>Försök igen</IndustryButton></div> : <ColleagueList rows={(colleagueQuery.data ?? []).filter(row => row.work_date === s.date && row.store_id === s.store_id)} />}
-        </details>}
       </IndustryRow>
     );
   };

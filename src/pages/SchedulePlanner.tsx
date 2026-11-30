@@ -120,7 +120,6 @@ import { usePayrollOverhead } from "@/hooks/useStaffKpi";
 import { useWeekdayRevenue } from "@/hooks/useWeekdayRevenue";
 import { useWeekdayStaffNeed } from "@/hooks/useWeekdayStaffNeed";
 import { useMarginSettings } from "@/hooks/useMarginSettings";
-import { ShiftColleaguesPanel } from "@/components/staff/ShiftColleagues";
 
 /** Varningsgräns: personalkostnad i procent av snittförsäljningen. */
 const LABOR_COST_LIMIT_PCT = 20;
@@ -759,8 +758,6 @@ export default function SchedulePlanner() {
           </div>
         </div>
         </header>
-
-      <div className="p-4"><ShiftColleaguesPanel manager /></div>
 
       {!storeId ? (
         <IndustryRow edge="neutral" className="m-4">

@@ -16,3 +16,8 @@ export function groupShiftColleagues(rows: ShiftColleague[]) {
 export function workplaceToday() {
   return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
+
+export function todayColleagueGroups(rows: ShiftColleague[], today: string) {
+  return groupShiftColleagues(rows.filter(row => row.work_date === today))
+    .filter(group => group.rows.some(row => row.is_self));
+}
