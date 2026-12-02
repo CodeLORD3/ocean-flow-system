@@ -154,3 +154,6 @@ verify_jwt = false
 
 [functions.product-completion-suggest]
 verify_jwt = false
+
+[functions.partner-feed]
+verify_jwt = false

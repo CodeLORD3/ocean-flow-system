@@ -15,7 +15,7 @@ export default function BivalveDueList() {
       const { data, error } = await supabase
         .from("lots")
         .select(
-          "id, lot_number, species_name, bivalve_doc_number, bivalve_doc_valid_to, production_area_classification",
+          "id, lot_number, species_fao_code, bivalve_doc_number, bivalve_doc_valid_to, production_area_classification",
         )
         .eq("is_bivalve", true)
         .not("bivalve_doc_valid_to", "is", null)
@@ -41,7 +41,7 @@ export default function BivalveDueList() {
         return (
           <div key={l.id} className="flex items-center justify-between gap-2 text-xs">
             <span className="font-mono">{l.lot_number}</span>
-            <span className="flex-1 truncate">{l.species_name}</span>
+            <span className="flex-1 truncate">{l.species_fao_code}</span>
             <span className="text-muted-foreground">
               Klass {l.production_area_classification || "—"}
             </span>

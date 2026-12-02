@@ -83,7 +83,7 @@ export function useMarkReceivers() {
           .order("name"),
         supabase
           .from("customers_retail" as any)
-          .select("id, name, customer_type, requires_identification_mark, store_id")
+          .select("id, name, is_company, requires_identification_mark, store_id")
           .order("name")
           .limit(500),
       ]);

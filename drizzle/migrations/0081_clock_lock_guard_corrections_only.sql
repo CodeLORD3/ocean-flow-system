@@ -1,0 +1,2 @@
+DROP TRIGGER IF EXISTS time_entries_lock_guard ON public.time_entries;
+CREATE TRIGGER time_entries_lock_guard BEFORE INSERT ON public.time_entries FOR EACH ROW WHEN (NEW.corrects_entry_id IS NOT NULL) EXECUTE FUNCTION public.block_locked_time_entry();
