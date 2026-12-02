@@ -23,10 +23,10 @@
 - [x] Timlistor Zollikon v2: Idas för långa pass enligt Leonies utstämpling, Leonies enligt Idas (lördag 16:30)
 
 ## Mobil Schema & Personal
-- [ ] Veckovyer: sju dagar lodrätt, fäst veckoväxlare, passkort och passdialoger.
-- [ ] Personalhub, tidrapport, instämpling och personallistor: läsbarhet och tryckytor utan sidledsöverhäng.
-- [ ] Tester och mobilkontroll 375×812 / 390×844; inga pass- eller behörighetsändringar.
+- [x] Veckovyer: sju dagar lodrätt, fäst veckoväxlare, passkort och passdialoger.
+- [x] Personalhub, tidrapport, instämpling och personallistor: läsbarhet och tryckytor utan sidledsöverhäng.
+- [x] Tester och mobilkontroll 375×812 / 390×844; inga pass- eller behörighetsändringar.
 
 ## Etiketter: kokt krabba
-- [ ] Lägg till Kokt krabba och kontrollera krabbklor i samma kokta lista, mall och Brother-utskrift.
-- [ ] Testa Cancer pagurus, ändringsbart dagens kokdatum och bäst före +4 dagar; visa testetikett och mobil/datorlista.
+- [x] Lägg till Kokt krabba och kontrollera krabbklor i samma kokta lista, mall och Brother-utskrift.
+- [x] Testa Cancer pagurus, ändringsbart dagens kokdatum och bäst före +4 dagar; visa testetikett och mobil/datorlista.
