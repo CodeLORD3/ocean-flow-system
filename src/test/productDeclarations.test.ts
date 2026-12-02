@@ -41,6 +41,13 @@ describe("produktdeklarationer", () => {
     expect(labelDeclarations(rows).map(p => p.sku)).toEqual(["KK-013-LOS"]);
     expect(JSON.stringify(rows)).toBe(before);
   });
+  it("lösvikt utan egen förteckning ärver huvudproduktens", () => {
+    const rows = [product({id:"main",sku:"KK-012",ingredients_text:"SILL, lök",allergens:["fisk"]}),product({id:"los",sku:"KK-012-LOS",parent_product_id:"main"})];
+    const [p] = labelDeclarations(rows);
+    expect(p.sku).toBe("KK-012-LOS");
+    expect(p.ingredients_text).toBe("SILL, lök");
+    expect(p.allergens).toEqual(["fisk"]);
+  });
   it("väljer huvudprodukten när lösvikt saknas även för såser", () => {
     const rows = [product({id:"main",sku:"KK-007",category:"Såser, Röror & Sylt"}),product({id:"child",sku:"KK-007-4KG",parent_product_id:"main"})];
     expect(labelDeclarations(rows).map(p => p.sku)).toEqual(["KK-007"]);

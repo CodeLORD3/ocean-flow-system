@@ -45,7 +45,11 @@ export function labelDeclarations(rows: Declaration[]) {
   }
   return [...families.values()].map(({ root, members }) => {
     const loose = members.find(p => /-LOS$/i.test(p.sku || "") || /\blösvikt\b/i.test(p.name || ""));
-    const selected = loose || root;
+    // A loose-weight label without its own list inherits the family's declaration.
+    const selected = loose && !loose.ingredients_text?.trim() && root.ingredients_text?.trim()
+      ? { ...loose, ingredients_text: root.ingredients_text, allergens: root.allergens, may_contain: root.may_contain,
+          sub_ingredients_missing: root.sub_ingredients_missing, effective_source: root.effective_source, ingredients_checked_at: root.ingredients_checked_at }
+      : loose || root;
     return { ...selected, label_family_sku: root.sku || selected.sku,
       label_alias_skus: [...new Set([root.sku, ...members.map(p => p.sku)])].filter(Boolean) };
   });

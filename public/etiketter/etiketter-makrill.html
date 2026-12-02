@@ -389,12 +389,12 @@ ENKEL.push(
   { id: "HAVS-001-K-STJ", fam: "HAVS-001-K-STJ", grp: "skaldjur", namn: "Kokta havskräftstjärtar", bet: "Kokta havskräftstjärtar", vikt: null, hb: 4, hbOppen: 3, datum: "bf", kokdatum: true,
     art: "Havskräfta", latin: "Nephrops norvegicus", urspr: "Fångad i Skagerrak",
     erp: ["skaldjur", "gluten"], alg: ["skaldjur", "gluten"], kan: [], kalla: OLLAG,
-    ingr: "*havskräftstjärtar*, vatten, salt, socker, krondill, öl (*korn*), konserveringsmedel (natriumbensoat)",
+    ingr: "*havskräftstjärtar*, vatten, mörk öl (vatten, *kornmalt*, socker, humle, *kornmaltextrakt*), salt, krondill",
     anm: [["kolla", "Natriumbensoat: doseringen ska stå i receptet. Högsta tillåtna halt av bensoater (E 210–213) i kokta kräftdjur är 1 000 mg/kg enligt förordning (EG) nr 1333/2008."], ["saknas", "Näringsvärden för den egna produkten ska kontrolleras innan försäljningsetiketten godkänns."]] },
   { id: "FS-007-K-HEL", fam: "FS-007-K-HEL", grp: "skaldjur", namn: "Kokt krabba", bet: "Hel kokt krabbtaska", vikt: null, hb: 4, hbOppen: 3, datum: "bf", kokdatum: true,
     art: "Krabbtaska", latin: "Cancer pagurus", urspr: "Fångad i Skagerrak",
     erp: ["skaldjur", "gluten"], alg: ["skaldjur", "gluten"], kan: [], kalla: OLLAG,
-    ingr: "*krabba*, vatten, salt, socker, krondill, öl (*korn*), konserveringsmedel (natriumbensoat)",
+    ingr: "*krabba*, vatten, mörk öl (vatten, *kornmalt*, socker, humle, *kornmaltextrakt*), salt, krondill",
     anm: [["kolla", "Natriumbensoat: doseringen ska stå i receptet. Högsta tillåtna halt av bensoater (E 210–213) i kokta kräftdjur är 1 000 mg/kg enligt förordning (EG) nr 1333/2008."], ["saknas", "Näringsvärden för den egna produkten ska kontrolleras innan försäljningsetiketten godkänns."]] },
   ...["XL", "L", "M", "S"].map(k => ({
     id: "FS-007-K-" + k, fam: "FS-007-K", grp: "skaldjur", namn: "Kokta krabbklor", bet: "Storlek " + k, vikt: null, hb: 4, hbOppen: 3, sop: 6, datum: "bf", kokdatum: true,
@@ -760,7 +760,7 @@ const viktText = g => g >= 1000 ? (g / 1000).toLocaleString("sv-SE", { maximumFr
 const sifferhojd = g => g <= 50 ? 2 : g <= 200 ? 3 : g <= 1000 ? 4 : 6;
 const famAv = p => S.fam[p.fam] || {};
 const artAv = p => S.art[p.id] || {};
-const ingrAv = p => { if (INBYGGD) return p.deklaration ? (p.deklaration.marked_ingredients || "") : ""; const f = famAv(p); return typeof f.ingr === "string" ? f.ingr : (p.ingr || ""); };
+const ingrAv = p => { if (INBYGGD && p.deklaration) return p.deklaration.marked_ingredients || ""; const f = famAv(p); return typeof f.ingr === "string" ? f.ingr : (p.ingr || ""); };
 let ETIKETTPRODUKTER = null;
 /* Källartiklarna finns kvar; bara etikettlistan filtreras. */
 function synligaProdukter() {
