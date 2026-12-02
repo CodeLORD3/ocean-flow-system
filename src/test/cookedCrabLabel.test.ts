@@ -40,4 +40,11 @@ describe("kokt krabba och befintliga krabbklor", () => {
     expect(dom.window.eval('hbAv(P.find(p => p.id === "FS-010-KS"))')).toBe(9);
     dom.window.close();
   });
+  it("kokta havskräftstjärtar är Nephrops norvegicus med 4 dagars bäst före", () => {
+    const dom = open();
+    const p = 'P.find(p => p.id === "HAVS-001-K-STJ")';
+    expect(dom.window.eval(p + ".latin")).toBe("Nephrops norvegicus");
+    expect(dom.window.eval(p + ".grp")).toBe("skaldjur");
+    expect(dom.window.eval("hbAv(" + p + ")")).toBe(4);
+  });
 });
