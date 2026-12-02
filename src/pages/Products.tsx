@@ -71,6 +71,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
 import ContentDeclarations from "@/components/products/ContentDeclarations";
+import ProductCompletion from "@/components/products/ProductCompletion";
 import { DeclarationEditor } from "@/components/products/DeclarationEditor";
 import { readDeclarations, type Declaration } from "@/lib/productDeclarations";
 import BarcodeDisplay from "@/components/barcode/BarcodeDisplay";
@@ -244,10 +245,11 @@ export default function Products() {
   /** Kommer man från en bild markeras varans rad en stund. */
   const [searchParams] = useSearchParams();
   const [contentView, setContentView] = useState(false);
+  const [completionView, setCompletionView] = useState(false);
   const [declarationProduct, setDeclarationProduct] = useState<Declaration | null>(null);
   const [allergenConfirmation, setAllergenConfirmation] = useState(false);
   const declarations = useQuery({ queryKey: ["product-declarations"], queryFn: readDeclarations });
-  useEffect(() => { if (searchParams.get("vy") === "innehall") setContentView(true); }, [searchParams]);
+  useEffect(() => { if (searchParams.get("vy") === "innehall") setContentView(true); if (searchParams.get("vy") === "komplettering") setCompletionView(true); }, [searchParams]);
   const [markedId, setMarkedId] = useState<string | null>(null);
   useEffect(() => {
     const id = searchParams.get("markera");
@@ -1178,6 +1180,7 @@ export default function Products() {
     );
   };
 
+  if (completionView) return <ProductCompletion onBack={() => setCompletionView(false)} />;
   if (contentView) return <ContentDeclarations onBack={() => setContentView(false)} />;
 
   return (
@@ -1196,6 +1199,7 @@ export default function Products() {
         </div>
         <div className="flex gap-2 flex-wrap">
           <Button variant="outline" size="sm" onClick={() => setContentView(true)}>Innehållsdeklaration</Button>
+          <Button variant="outline" size="sm" onClick={() => setCompletionView(true)}>Produktkomplettering</Button>
           {productsWithout > 0 && (
             <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={generateAllBarcodes}>
               <Tag className="h-3.5 w-3.5" /> Generera alla streckkoder ({productsWithout})

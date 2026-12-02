@@ -15346,6 +15346,98 @@ export type Database = {
         }
         Relationships: []
       }
+      product_completion_queue: {
+        Row: {
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          field: string
+          final_value: Json | null
+          id: string
+          product_id: string
+          status: string
+          suggestion: Json | null
+          suggestion_note: string | null
+          suggestion_source: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          field: string
+          final_value?: Json | null
+          id?: string
+          product_id: string
+          status?: string
+          suggestion?: Json | null
+          suggestion_note?: string | null
+          suggestion_source?: string | null
+        }
+        Update: {
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          field?: string
+          final_value?: Json | null
+          id?: string
+          product_id?: string
+          status?: string
+          suggestion?: Json | null
+          suggestion_note?: string | null
+          suggestion_source?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_completion_queue_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "effective_product_declarations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_completion_queue_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      product_completion_runs: {
+        Row: {
+          id: string
+          kind: string
+          label: string | null
+          started_at: string
+          started_by: string | null
+          summary: Json | null
+          undone_at: string | null
+          undone_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          kind?: string
+          label?: string | null
+          started_at?: string
+          started_by?: string | null
+          summary?: Json | null
+          undone_at?: string | null
+          undone_by?: string | null
+        }
+        Update: {
+          id?: string
+          kind?: string
+          label?: string | null
+          started_at?: string
+          started_by?: string | null
+          summary?: Json | null
+          undone_at?: string | null
+          undone_by?: string | null
+        }
+        Relationships: []
+      }
       product_declaration_changes: {
         Row: {
           changed_at: string
@@ -15425,6 +15517,74 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      product_field_changes: {
+        Row: {
+          actor: string | null
+          created_at: string
+          field: string
+          id: string
+          is_auto: boolean
+          new_value: Json | null
+          old_value: Json | null
+          product_id: string
+          run_id: string | null
+          source: string
+          undo_status: string | null
+          undone_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          actor?: string | null
+          created_at?: string
+          field: string
+          id?: string
+          is_auto?: boolean
+          new_value?: Json | null
+          old_value?: Json | null
+          product_id: string
+          run_id?: string | null
+          source: string
+          undo_status?: string | null
+          undone_at?: string | null
+        }
+        Update: {
+          actor?: string | null
+          created_at?: string
+          field?: string
+          id?: string
+          is_auto?: boolean
+          new_value?: Json | null
+          old_value?: Json | null
+          product_id?: string
+          run_id?: string | null
+          source?: string
+          undo_status?: string | null
+          undone_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_field_changes_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "effective_product_declarations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_field_changes_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_field_changes_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "product_completion_runs"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       product_notes: {
         Row: {
@@ -26399,6 +26559,41 @@ export type Database = {
         Returns: undefined
       }
       _feed_new_key: { Args: { _id: string }; Returns: string }
+      _pc_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      _pc_autofill: {
+        Args: { p_actor: string; p_label: string }
+        Returns: Json
+      }
+      _pc_fish_category: { Args: { c: string }; Returns: boolean }
+      _pc_is_empty: {
+        Args: {
+          f: string
+          p: Omit<
+            Database["public"]["Tables"]["products"]["Row"],
+            Database["public"]["Tables"]["products"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
+      _pc_norm: { Args: { t: string }; Returns: string }
+      _pc_refresh_queue: { Args: Record<PropertyKey, never>; Returns: number }
+      _pc_set_field: {
+        Args: {
+          actor: string
+          auto: boolean
+          f: string
+          p_id: string
+          run: string
+          src: string
+          v: Json
+        }
+        Returns: boolean
+      }
+      _pc_set_suggestion: {
+        Args: { p_id: string; p_note: string; p_source: string; p_value: Json }
+        Returns: undefined
+      }
+      _pc_undo: { Args: { p_actor: string; p_run: string }; Returns: Json }
       absence_conflicts: {
         Args: { _request_id: string }
         Returns: {
@@ -27488,6 +27683,12 @@ export type Database = {
         Args: { _rounding: string; _value: number }
         Returns: number
       }
+      product_completion_autofill: { Args: { p_label?: string }; Returns: Json }
+      product_completion_decide: {
+        Args: { p_action: string; p_ids: string[]; p_value?: Json }
+        Returns: number
+      }
+      product_completion_undo: { Args: { p_run: string }; Returns: Json }
       product_cost_history: {
         Args: { _product_id: string }
         Returns: {
