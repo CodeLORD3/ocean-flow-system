@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { gearCategoryForLot, lotIdsFromParam, lotQrImage } from "@/lib/foodLabelLot";
 import type { Json, TablesInsert } from "@/integrations/supabase/types";
-import { markIngredientAllergens, readDeclarations } from "@/lib/productDeclarations";
+import { labelDeclarations, markIngredientAllergens, readDeclarations } from "@/lib/productDeclarations";
 
 const targets = {
   settings: { table: "label_settings", key: "key", fields: ["key", "value"] },
@@ -112,7 +112,8 @@ async function handleRequest(request: Record<string, unknown>, parti: LabelLot |
       if (auth.error) throw auth.error;
       if (!auth.data.user) throw new Error("Du behöver vara inloggad");
       return { settings, family_edits, article_edits, user: { id: auth.data.user.id }, parti,
-        declarations: declarations.filter(p => p.active).map(p => ({ id: p.id, sku: p.sku, name: p.name, category: p.category,
+        declarations: labelDeclarations(declarations).map(p => ({ id: p.id, sku: p.sku, name: p.name, category: p.category,
+          label_family_sku: p.label_family_sku, label_alias_skus: p.label_alias_skus,
           ingredients_text: p.ingredients_text, marked_ingredients: markIngredientAllergens(p.ingredients_text || "", p.allergens || []),
           allergens: p.allergens, may_contain: p.may_contain, source: p.effective_source,
           sub_ingredients_missing: p.sub_ingredients_missing, declaration_not_required: p.declaration_not_required,

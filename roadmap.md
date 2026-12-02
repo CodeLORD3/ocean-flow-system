@@ -1,11 +1,16 @@
 # Roadmap
 
+## Interna lösviktsetiketter
+- [x] En rad per produktfamilj, lösvikt eller huvudprodukt, tom manuell gramvikt utan produktändringar.
+- [x] Ta bort utkastmärkning och deklarationsspärrar; behåll intern kontroll i Innehållsdeklaration.
+- [x] 28 tester passerade; inloggad kontroll med tillfälligt testkonto visar unik Senapssill/Hovmästarsås, tom vikt, ren förhandsvisning och utskrift med/utan ingredienser; teståtkomst borttagen. Fysisk skrivare inte provad.
+
 ## Innehållsdeklaration
 - [x] Produktfält, säker ändringslogg och arv utan överskrivning.
 - [x] Importera nio matchade recept (tio produktrader) och komplettera utan att ta bort befintliga allergener.
 - [ ] Fyra recept väntar på artikelnummer: Hummersoppa, Vitvinssås, Sandefjordssås och Hummersås; inga matchande egna produkter finns.
 - [x] Produktvy, direktredigering, kategoriräkning och CSV-förhandsgranskning; CSV-test med tre rader bevarade en och importerade två.
-- [x] Etikettkoppling, deklarationsspärr och PDF-testetikett; Senapssill är uttryckligen utkast eftersom underingredienser saknas, fysisk skrivare ej tillgänglig.
+- [x] Etikettkoppling och PDF-testetikett; senare ändrad till intern etikett utan utkastmärkning eller deklarationsspärr. Fysisk skrivare ej tillgänglig.
 - [x] 33 tester passerade (sex mot verklig databas), inloggad produkt-/etikettvy, arv, ändringslogg och utskriftsspärr verifierade med tillfälligt testkonto; teståtkomst borttagen.
 
 - [x] Etiketter: exakt HTML-kopia (97 883 byte), fem nya tabeller, isolerad värdsida och fyra sidregistreringar; sju tester samt inloggad laddning, sparande och återställning verifierade. Fysisk Brother-utskrift ej provad.

@@ -58,8 +58,6 @@ ul.anm li:first-child{border-top:0}
 /* ---------- ETIKETTEN (mått i mm, rulle 62 mm, 3 mm marginal på var sida) ---------- */
 .etikett{width:62mm;padding:3mm 3mm 2.5mm;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif;font-size:7.5pt;line-height:1.17;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .etikett p{margin:0 0 .9mm}
-/* Utkastbandet är svart text i ram, så att det syns även när webbläsaren inte skriver ut bakgrunder. */
-.etikett .utk{border:.5mm solid #000;color:#000;background:#fff;font-weight:700;font-size:7pt;text-align:center;padding:.5mm 0;margin:-1mm 0 1.3mm;letter-spacing:.03em}
 .etikett .logo{display:block;width:40mm;height:6.77mm;margin:0 0 1.1mm;image-rendering:pixelated}
 .etikett .qrrad{display:flex;gap:1.5mm;align-items:center;margin:0 0 .9mm}
 .etikett .qrrad p{margin:0}
@@ -763,18 +761,33 @@ const sifferhojd = g => g <= 50 ? 2 : g <= 200 ? 3 : g <= 1000 ? 4 : 6;
 const famAv = p => S.fam[p.fam] || {};
 const artAv = p => S.art[p.id] || {};
 const ingrAv = p => { if (INBYGGD) return p.deklaration ? (p.deklaration.marked_ingredients || "") : ""; const f = famAv(p); return typeof f.ingr === "string" ? f.ingr : (p.ingr || ""); };
+let ETIKETTPRODUKTER = null;
+/* Källartiklarna finns kvar; bara etikettlistan filtreras. */
+function synligaProdukter() {
+  if (ETIKETTPRODUKTER) return ETIKETTPRODUKTER;
+  const familjer = new Map();
+  P.forEach(p => {
+    const key = p.grp === "fisk" ? p.id : p.fam;
+    const old = familjer.get(key);
+    if (!old || /-LOS$/i.test(p.id) || (p.id === p.fam && !/-LOS$/i.test(old.id))) familjer.set(key, p);
+  });
+  return [...familjer.values()].map(p => Object.assign({}, p, { vikt: null }));
+}
 function kopplaDeklarationer(rows) {
   const grupper = { "Sillar": "sill", "Såser & Röror": "sas", "Såser, Röror & Sylt": "sas", "Varmkök": "mat", "Skaldjur": "skaldjur", "Färsk Fisk": "fisk", "Fisk": "fisk" };
-  rows.forEach(d => {
-    let p = P.find(x => x.id === d.sku);
-    if (!p && !d.declaration_not_required) {
-      const grp = grupper[d.category] || "mat";
-      p = { id: d.sku, fam: d.sku, grp, namn: d.name, vikt: null, hb: d.shelf_life_days || null, erp: d.allergens || [], alg: d.allergens || [], kan: d.may_contain || [], ingr: null, anm: [] };
-      P.push(p);
-    }
-    if (p) { p.deklaration = d; p.erp = d.allergens || []; p.alg = d.allergens || []; p.kan = d.may_contain || []; }
+  const ersatta = new Set(rows.flatMap(d => [d.label_family_sku || d.sku, ...(d.label_alias_skus || [d.sku])]));
+  const kvar = synligaProdukter().filter(p => !ersatta.has(p.id) && !ersatta.has(p.fam));
+  const kopplade = rows.flatMap(d => {
+    const familj = d.label_family_sku || d.sku;
+    const mall = P.find(x => x.id === d.sku) || P.find(x => x.id === familj) || P.find(x => x.fam === familj);
+    if (!mall && d.declaration_not_required) return [];
+    const p = Object.assign({ grp: grupper[d.category] || "mat", hb: d.shelf_life_days || null, anm: [] }, mall || {}, {
+      id: d.sku, fam: familj, namn: d.name, vikt: null, deklaration: d,
+      erp: d.allergens || [], alg: d.allergens || [], kan: d.may_contain || [], alias: d.label_alias_skus || [d.sku]
+    });
+    return [p];
   });
-  P.sort((a,b) => ORDNING.indexOf(a.grp)-ORDNING.indexOf(b.grp) || a.namn.localeCompare(b.namn,"sv") || a.id.localeCompare(b.id));
+  ETIKETTPRODUKTER = kvar.concat(kopplade).sort((a,b) => ORDNING.indexOf(a.grp)-ORDNING.indexOf(b.grp) || a.namn.localeCompare(b.namn,"sv") || a.id.localeCompare(b.id));
 }
 const deklarationSaknas = p => !!GRP[p.grp].ingr && !ingrAv(p).trim();
 const betAv = p => { const f = famAv(p); return (typeof f.bet === "string" ? f.bet : (p.bet || "")).trim(); };
@@ -834,7 +847,7 @@ function nvVarningar(p) {
 function brister(p) {
   const b = [], g = GRP[p.grp], f = famAv(p), ingr = ingrAv(p).trim(), hb = hbAv(p);
   if (!utanMarke(p) && !String(S.nr || "").trim()) b.push("Godkännandenummer för identifieringsmärket saknas.");
-  if (g.ingr && !ingr) b.push("Ingrediensförteckning saknas i produktregistret. Deklarationsetiketten kan inte skrivas ut.");
+  if (g.ingr && !ingr) b.push("Ingrediensförteckning saknas i produktregistret. Etiketten skrivs ut utan ingrediensrad.");
   if (g.ingr && p.deklaration && p.deklaration.sub_ingredients_missing) b.push("Underingredienser från leverantörsspecifikation saknas. Förteckningen är ofullständig.");
   if (g.ingr && ingr) {
     if ((ingr.match(/\*/g) || []).length % 2 || /\*\*/.test(ingr)) b.push("Stjärnorna i innehållsförteckningen går inte ihop. Varje allergen ska stå mellan två enkla stjärnor, till exempel *ägg*.");
@@ -845,7 +858,6 @@ function brister(p) {
   if (hb && g.datum === "sfd" && hb > 60) b.push("Sista förbrukningsdag om " + hb + " dagar i kyl är orimligt. Varan är troligen fryst och ska märkas på annat sätt.");
   if (KRAV_BET.includes(p.fam) && !betAv(p)) b.push("Beskrivande beteckning saknas. Namnet är ett fantasinamn och säger inte vad varan är.");
   if (g.ingr && !nvAv(p) && !S.undantagNV) b.push("Näringsdeklaration saknas. Fyll i värdena, eller bekräfta undantaget under Företag om det gäller er.");
-  if (!f.ok || (INBYGGD && g.ingr && !p.deklaration?.checked_at)) b.push("Uppgifterna är inte markerade som kontrollerade.");
   return b;
 }
 function farg(p) {
@@ -869,11 +881,10 @@ function etikett(p, o) {
   o = o || {};
   const g = GRP[p.grp], f = famAv(p), ingr = ingrAv(p).trim(), hb = hbAv(p), bet = betAv(p), d = ursprDel(p);
   const pack = o.pack || new Date(), ut = hb ? plusDagar(pack, hb) : null;
-  const vikt = p.vikt || o.vikt || null;
+  const vikt = o.vikt || null;
   const metod = o.metod || d.metod, omrade = typeof o.omrade === "string" ? o.omrade : (p.grp === "sill" ? "" : d.omrade);
   const namn = p.namn + (o.upptinad ? ", " + o.upptinad : "");
   let h = "";
-  if (brister(p).length) h += '<div class="utk">UTKAST – EJ FÖR FÖRSÄLJNING</div>';
   h += '<img class="logo" src="' + KONFIG.logo + '" alt="' + esc(KONFIG.varumarke) + '">';
   h += '<div class="namn' + (namn.length > 21 ? " lang" : "") + '">' + esc(namn) + "</div>";
   if (f.sot) h += "<p>" + esc(f.sot) + "</p>";
@@ -893,13 +904,8 @@ function etikett(p, o) {
   else h += '<div class="vikt"><span>Nettovikt</span><i class="linje"></i></div>';
   const har = p.alg || p.erp || [];
   const kan = (p.kan || []).filter(k => !har.includes(k) && !(p.saknarAlg || []).includes(k));
-  if (g.ingr && !ingr) {
-    /* Utan recept är allergenerna bara Makrill ERP:s uppgift. De trycks i rutan, aldrig som färdig märkning. */
-    h += '<p class="tom"><b>INNEHÅLLSFÖRTECKNING SAKNAS</b><br>Ur Makrill ERP, inte verifierat. Allergener: ' + (p.erp.length ? esc(och(algNamn(p.erp))) : "inte kontrollerade") + "." +
-      ((p.saknarAlg || []).length ? " Saknas i ERP: <b>" + esc(algNamn(p.saknarAlg).join(", ").toUpperCase()) + "</b>." : "") +
-      (kan.length ? " Kan innehålla: " + esc(och(algNamn(kan))) + "." : "") + "</p>";
-  } else {
-    if (g.ingr) h += "<p><b>Ingredienser:</b> " + ingrHTML(ingr.replace(/\.$/, "")) + ".</p>";
+  if (!g.ingr || ingr) {
+    if (g.ingr && ingr) h += "<p><b>Ingredienser:</b> " + ingrHTML(ingr.replace(/\.$/, "")) + ".</p>";
     else h += "<p>Innehåller: <b>" + esc(algNamn(har).join(", ").toUpperCase()) + "</b></p>";
     if (kan.length) h += "<p>Kan innehålla spår av " + esc(och(algNamn(kan))) + ".</p>";
   }
@@ -931,7 +937,7 @@ let valt = null, grupp = "alla", sok = "";
 let F = {};
 /* Förifyllt parti från kokningen i Makrill ERP. null = manuellt läge, som tidigare. */
 let PARTI = null;
-const partiAktiv = () => !!PARTI && !!valt && valt === PARTI.sku;
+const partiAktiv = () => !!PARTI && !!valt && (valt === PARTI.sku || (valtP()?.alias || []).includes(PARTI.sku));
 /* Vikter i gram, en per förpackning, ur fältet. Det som inte går att läsa returneras separat. */
 function vikterAv() {
   const ut = [], fel = [];
@@ -952,25 +958,24 @@ function ritaSumma() {
     (k.varning ? '<br><span class="partivarn">Varning: summan avviker ' + esc(Math.abs(Math.round(k.avvikelse * 1000) / 10).toLocaleString("sv-SE")) + " % från partiets kokta vikt. Kontrollera vägningen. Utskrift är ändå möjlig.</span>" : "") +
     (fel.length ? '<br><span class="partisaknas">Kan inte läsas: ' + esc(fel.join(" ")) + "</span>" : "");
 }
-const valtP = () => P.find(p => p.id === valt);
+const valtP = () => synligaProdukter().find(p => p.id === valt);
 function nollstall(p) {
   const d = ursprDel(p);
   F = { pack: isoIdag(), ord: p.kokdatum ? "Kokt" : "Förpackad", vikt: "", lot: "", antal: 1, redskap: "", redskap2: "", upptinad: "", omrok: false, metod: d.metod, omrade: p.grp === "sill" ? "" : d.omrade };
   /* Partiet fyller i datum, ord, batch och entydigt redskap. Bekräftelsen och områdets text lämnas åt personalen. */
-  if (PARTI && p.id === PARTI.sku) Object.assign(F, { pack: PARTI.tillverkad || isoIdag(), ord: "Kokt", lot: PARTI.nr, redskap: vild(p, d.metod) ? (PARTI.redskap || "") : "", vikter: "" });
+  if (partiAktiv()) Object.assign(F, { pack: PARTI.tillverkad || isoIdag(), ord: "Kokt", lot: PARTI.nr, redskap: vild(p, d.metod) ? (PARTI.redskap || "") : "", vikter: "" });
 }
 const val = () => ({ pack: franIso(F.pack || isoIdag()), ord: F.ord, vikt: partiAktiv() ? (vikterAv().ut[0] || null) : (talNum(F.vikt) || null), qr: partiAktiv() ? PARTI.qr : null, lot: String(F.lot || "").trim(), redskap: F.redskap, redskap2: F.redskap2,
   upptinad: F.upptinad, metod: F.metod, omrade: String(F.omrade || "") });
 /* Vad som måste fyllas i för partiet innan utskrift. Tom sträng betyder att inget hindrar. */
 function hinder(p) {
-  if (deklarationSaknas(p)) return "Ingrediensförteckning saknas i produktregistret. Deklarationsetiketten kan inte skrivas ut. Öppna produkten och fyll i förteckningen.";
   const o = val();
   if (partiAktiv()) {
     const v = vikterAv();
     if (v.fel.length) return "Vikten går inte att läsa: " + v.fel.join(" ") + ". Skriv gram, en vikt per förpackning.";
     if (!v.ut.length) return "Fyll i vikten i gram för varje förpackning, en per rad.";
     if (v.ut.length > 200) return "Högst 200 förpackningar per utskrift.";
-  } else if (!p.vikt && !o.vikt) return "Fyll i vägd nettovikt i gram.";
+  } else if (!o.vikt) return "Fyll i vägd nettovikt i gram.";
   if (p.art && (p.grp === "fisk" || p.grp === "skaldjur" || p.grp === "gravat")) {
     if (!o.omrade.trim()) return "Fyll i fångst- eller odlingsområde för partiet.";
     if (o.metod === "Fångad i sötvatten" && !sotvattenOk(o.omrade)) return "Sötvattensfisk ska märkas med vattnets namn och land, till exempel ”Vänern, Sverige”.";
@@ -987,20 +992,20 @@ function ritaFlikar() {
 }
 function ritaLista() {
   const q = sok.toLowerCase();
-  const rader = P.filter(p => (grupp === "alla" || p.grp === grupp) && (!q || (p.namn + " " + p.id + " " + (p.bet || "")).toLowerCase().includes(q)));
+  const rader = synligaProdukter().filter(p => (grupp === "alla" || p.grp === grupp) && (!q || (p.namn + " " + p.id + " " + (p.bet || "")).toLowerCase().includes(q)));
   $("#lista").innerHTML = rader.map(p =>
     '<button data-id="' + esc(p.id) + '" class="' + (p.id === valt ? "on" : "") + '"><span class="prick ' + farg(p) + '"></span><span class="n">' + esc(p.namn) +
-    (p.vikt ? " " + viktText(p.vikt) : "") + "</span><small>" + esc(p.id) + "</small></button>").join("") || '<p style="padding:14px;color:#6b767b">Inga träffar.</p>';
+    "</span><small>" + esc(p.id) + "</small></button>").join("") || '<p style="padding:14px;color:#6b767b">Inga träffar.</p>';
 }
 const alt = (lista, vald) => lista.map(x => "<option" + (x === vald ? " selected" : "") + ">" + esc(x) + "</option>").join("");
 function ritaForm() {
   const p = valtP(); if (!p) return;
-  $("#rubrik").textContent = p.namn + (p.vikt ? " " + viktText(p.vikt) : "") + " · " + p.id;
+  $("#rubrik").textContent = p.namn + " · " + p.id;
   let h = "";
   if (partiAktiv()) h += '<label>Parti</label><div class="partiruta">Från kokningen: <b>' + esc(PARTI.nr) + "</b> · " + esc(PARTI.produkt || "") + " · kokt vikt " + esc(kg1(Math.round((PARTI.kg || 0) * 1000))) + "</div>";
   h += '<label for="f-pack">' + (p.kokdatum ? "Kokdatum" : "Tillverkad eller förpackad") + '</label><div class="par"><input type="date" id="f-pack" value="' + F.pack + '"><select id="f-ord" aria-label="Ord på etiketten">' + alt(["Förpackad", "Tillverkad", "Kokt"], F.ord) + "</select></div>";
   if (partiAktiv()) h += '<label for="f-vikter">Vikt per förpackning (gram)</label><textarea id="f-vikter" style="min-height:90px" placeholder="en vikt per rad, t.ex.\n512\n498">' + esc(F.vikter || "") + '</textarea><span></span><p class="hj" id="f-summa" style="margin:0"></p>';
-  else if (!p.vikt) h += '<label for="f-vikt">Nettovikt (gram)</label><input type="number" id="f-vikt" min="1" step="1" value="' + esc(F.vikt) + '" placeholder="vägd vikt, krävs">';
+  else h += '<label for="f-vikt">Nettovikt (gram)</label><input type="number" id="f-vikt" min="1" step="1" value="' + esc(F.vikt) + '" placeholder="vägd vikt, krävs">';
   if (p.art && p.grp === "sill") h += '<label for="f-omrade">Fångstområde (frivilligt)</label><input type="text" id="f-omrade" value="' + esc(F.omrade) + '" placeholder="t.ex. Norska havet, enligt följesedeln">';
   else if (p.art) {
     h += '<label for="f-metod">Produktionsmetod</label><select id="f-metod">' + alt(["Fångad", "Fångad i sötvatten", "Odlad"], F.metod) + "</select>";
@@ -1062,8 +1067,8 @@ function ritaRatta() {
   }
   r += '<label for="r-oppen">Öppnad förpackning (dagar)</label><input type="number" id="r-oppen" min="1" max="60" value="' + (oppenAv(p) || "") + '">';
   r += '<label for="r-hb">Hållbarhet (dagar)</label><input type="number" id="r-hb" min="1" max="400" value="' + (hbAv(p) || "") + '">' +
-    '<label for="r-ok">Kontrollerad</label><label style="color:inherit"><input type="checkbox" id="r-ok"' + (f.ok ? " checked" : "") + "> Uppgifterna är kontrollerade mot recept och leverantörernas specifikationer" + (f.ok && f.okDatum ? " (" + esc(f.okDatum) + ")" : "") + "</label></div>" +
-    '<p class="hj">Hållbarheten gäller bara den här artikeln. Övriga fält gäller alla storlekar av samma produkt. Bocken släpps så fort något ändras. Allt sparas i den här webbläsaren; ingenting ändras i Makrill ERP.</p>' +
+    '</div>' +
+    '<p class="hj">Hållbarheten gäller bara den här artikeln. Övriga fält gäller alla storlekar av samma produkt. Allt sparas i den här webbläsaren; ingenting ändras i Makrill ERP.</p>' +
     '<p style="margin:8px 0 0"><button class="knapp lj" id="r-noll">Återställ till källdata</button></p>';
   $("#ratta").innerHTML = r;
 }
@@ -1136,7 +1141,7 @@ $("#impfil").addEventListener("change", e => {
 /* Lägger valt antal etiketter i utskriftsytan och sätter sidstorleken till etikettens mått. */
 function forbered() {
   const p = valtP(), u = $("#utskrift");
-  if (!p || deklarationSaknas(p)) { u.innerHTML = ""; return 0; }
+  if (!p) { u.innerHTML = ""; return 0; }
   /* Förifyllt parti: en etikett per förpackning med just den förpackningens vikt. */
   const lista = partiAktiv() ? vikterAv().ut.map(g => Object.assign(val(), { vikt: g })) : Array.from({ length: Math.max(1, Math.min(200, heltal(F.antal, 1, 200) || 1)) }, () => val());
   const h = Math.max(...lista.map(o => hojdMm(etikett(p, o)))) + 1;
@@ -1153,16 +1158,16 @@ $("#skriv").addEventListener("click", () => {
     const vs = vikterAv().ut, udda = vs.filter(g => g < 20 || g > 20000);
     if (udda.length && !confirm("Vikterna " + udda.join(", ") + " g ser ovanliga ut. Vikten anges i gram. Skriva ut ändå?")) return;
     forbered();
-    if (INBYGGD) vs.forEach(g => BRO.logga({ article_id: p.id, copies: 1, weight_g: p.vikt || g, details: JSON.parse(JSON.stringify(Object.assign(val(), { vikt: g, qr: null, parti_id: PARTI.id, parti: PARTI.nr }))) }));
+    if (INBYGGD) vs.forEach(g => BRO.logga({ article_id: p.id, copies: 1, weight_g: g, details: JSON.parse(JSON.stringify(Object.assign(val(), { vikt: g, qr: null, parti_id: PARTI.id, parti: PARTI.nr }))) }));
     window.print();
     return;
   }
   const v = val().vikt;
-  if (!p.vikt && (v < 20 || v > 20000) && !confirm("Vikten " + viktText(v).replace(" ", " ") + " ser ovanlig ut. Vikten anges i gram. Skriva ut ändå?")) return;
-  if (!p.vikt && (heltal(F.antal, 1, 200) || 1) > 1 && !confirm("Alla " + F.antal + " etiketter får samma vikt. Stämmer det?")) return;
+  if ((v < 20 || v > 20000) && !confirm("Vikten " + viktText(v).replace(" ", " ") + " ser ovanlig ut. Vikten anges i gram. Skriva ut ändå?")) return;
+  if ((heltal(F.antal, 1, 200) || 1) > 1 && !confirm("Alla " + F.antal + " etiketter får samma vikt. Stämmer det?")) return;
   forbered();
   /* I Makrill ERP loggas varje utskrift: artikel, antal, vikt och de uppgifter som valdes. */
-  if (INBYGGD) BRO.logga({ article_id: p.id, copies: Math.max(1, Math.min(200, heltal(F.antal, 1, 200) || 1)), weight_g: p.vikt || v || null, details: JSON.parse(JSON.stringify(val())) });
+  if (INBYGGD) BRO.logga({ article_id: p.id, copies: Math.max(1, Math.min(200, heltal(F.antal, 1, 200) || 1)), weight_g: v || null, details: JSON.parse(JSON.stringify(val())) });
   window.print();
 });
 /* Utskrift via webbläsarens meny eller Cmd+P ska ge den valda produkten, aldrig en gammal etikett. */
@@ -1171,10 +1176,11 @@ window.addEventListener("beforeprint", () => {
   const p = valtP();
   if (p && !hinder(p)) forbered(); else $("#utskrift").innerHTML = "";
 });
-window.addEventListener("afterprint", () => { if (!document.body.classList.contains("korr")) $("#utskrift").innerHTML = ""; });
+window.addEventListener("afterprint", () => { if (!document.body.classList.contains("korr")) { $("#utskrift").innerHTML = ""; F.vikt = ""; F.vikter = ""; ritaForm(); ritaForhand(); ritaAnm(); } });
 
 /* ---------- Förhandsgranskning: alla etiketter på A4 ---------- */
 function korrektur(bara) {
+  const P = synligaProdukter();
   document.body.classList.add("korr");
   $("#sidstorlek").textContent = "@page{size:A4;margin:8mm}";
   const k = $("#korr"), ant = { gron: 0, gul: 0, rod: 0 };
@@ -1198,6 +1204,7 @@ function korrektur(bara) {
 
 /* ---------- Export: ?export[=grupp] ger alla etikettexter som ren text, en post per produktfamilj ---------- */
 function exportTexter(bara) {
+  const P = synligaProdukter();
   const ut = [];
   const textAv = p => {
     const el = etikett(p, {}), m = $("#mat");
@@ -1239,12 +1246,16 @@ function partiSaknas() {
   $("#anm").innerHTML = ""; $("#ratta").innerHTML = ""; $("#forhand").innerHTML = ""; $("#matt").textContent = "";
 }
 function start() {
+  const P = synligaProdukter();
   if (fraga.has("export")) exportTexter(fraga.get("export") || null);
   else if (fraga.has("korrektur")) korrektur(fraga.get("korrektur") || null);
   else {
     ritaFlikar();
-    if (PARTI && !P.some(p => p.id === PARTI.sku)) { partiSaknas(); return; }
-    valj(PARTI ? PARTI.sku : fraga.get("visa") && P.some(p => p.id === fraga.get("visa")) ? fraga.get("visa") : P[0].id);
+    const hitta = sku => P.find(p => p.id === sku || (p.alias || []).includes(sku));
+    if (PARTI && !hitta(PARTI.sku)) { partiSaknas(); return; }
+    const vald = (PARTI ? hitta(PARTI.sku) : hitta(fraga.get("visa"))) || P[0];
+    if (!vald) { ritaLista(); return; }
+    valj(vald.id);
     /* ?visa=ARTIKEL&pdf=ANTAL[&vikt=GRAM] förbereder utskriftsytan direkt, för "Spara som PDF" från kommandoraden. */
     if (fraga.has("pdf")) { F.antal = +fraga.get("pdf") || 1; F.vikt = fraga.get("vikt") || ""; ritaForm(); ritaForhand(); forbered(); }
   }

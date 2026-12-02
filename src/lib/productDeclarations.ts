@@ -21,6 +21,35 @@ export async function readDeclarations() {
 export function missingDeclarations(rows: Declaration[]) {
   return rows.filter(p => p.active && !p.declaration_not_required && !p.ingredients_text?.trim());
 }
+
+/** Presentation only: select loose weight, otherwise the parent, without changing product data. */
+export function labelDeclarations(rows: Declaration[]) {
+  const byId = new Map(rows.map(p => [p.id, p]));
+  const families = new Map<string, { root: Declaration; members: Declaration[] }>();
+  for (const p of rows) {
+    if (!p.active || !p.id || !p.sku) continue;
+    let root = p;
+    const seen = new Set([p.id]);
+    // Cooking, filleting and other product forms are not packaging-weight variants.
+    const weightVariant = /-(?:LOS|KG|ST|\d+(?:[.,]\d+)?(?:HG|KG|G))$/i.test(p.sku) || /\blösvikt\b/i.test(p.name || "");
+    while (weightVariant && root.parent_product_id && !seen.has(root.parent_product_id)) {
+      const parent = byId.get(root.parent_product_id);
+      if (!parent?.id) break;
+      seen.add(parent.id);
+      root = parent;
+    }
+    const key = root.id || p.id;
+    const family = families.get(key) || { root, members: [] };
+    family.members.push(p);
+    families.set(key, family);
+  }
+  return [...families.values()].map(({ root, members }) => {
+    const loose = members.find(p => /-LOS$/i.test(p.sku || "") || /\blösvikt\b/i.test(p.name || ""));
+    const selected = loose || root;
+    return { ...selected, label_family_sku: root.sku || selected.sku,
+      label_alias_skus: [...new Set([root.sku, ...members.map(p => p.sku)])].filter(Boolean) };
+  });
+}
 export function declarationCounts(rows: Declaration[]) {
   const counts = new Map<string, number>();
   missingDeclarations(rows).forEach(p => counts.set(p.category || "Utan kategori", (counts.get(p.category || "Utan kategori") || 0) + 1));
