@@ -127,7 +127,7 @@ export function RetailCustomerDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="flex h-[100dvh] max-h-[100dvh] w-full max-w-none flex-col gap-0 overflow-hidden rounded-none p-0 sm:h-auto sm:max-h-[90vh] sm:max-w-lg sm:rounded-lg"
+        className="flex h-[100vh] supports-[height:100dvh]:h-[100dvh] max-h-[100vh] supports-[height:100dvh]:max-h-[100dvh] w-full max-w-none flex-col gap-0 overflow-hidden rounded-none p-0 sm:h-auto sm:max-h-[90vh] sm:max-w-lg sm:rounded-lg"
       >
         <DialogHeader className="shrink-0 border-b border-border px-4 py-3 text-left sm:px-6">
           <DialogTitle className="text-base sm:text-lg">

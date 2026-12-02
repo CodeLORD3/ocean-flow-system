@@ -27,7 +27,7 @@ export function PageState({ state, title, message, onRetry, fullscreen, classNam
       aria-live="polite"
       className={cn(
         "flex flex-col items-center justify-center gap-3 p-6 text-center",
-        fullscreen ? "min-h-[100dvh] bg-background" : "min-h-[40vh]",
+        fullscreen ? "min-h-[100vh] supports-[height:100dvh]:min-h-[100dvh] bg-background" : "min-h-[40vh]",
         className,
       )}
     >

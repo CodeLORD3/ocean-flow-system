@@ -47,6 +47,7 @@ import {
 
   Activity,
   CookingPot,
+  Tag,
   Globe,
   CalendarCheck,
   ShieldOff,
@@ -164,6 +165,7 @@ const financeNav = [
   { title: "Storlekssortering", url: "/size-grades", icon: Ruler },
   { title: "Produktion — så gör vi", url: "/produktion-recept", icon: CookingPot },
   { title: "Omvandlingsrecept", url: "/transformation-recipes", icon: CookingPot },
+  { title: "Etiketter", url: "/etiketter", icon: Tag },
   { title: "Fortnox", url: "/fortnox", icon: Plug },
   { title: "Integrationslogg", url: "/integration-log", icon: Plug },
   { title: "Partnerfeed", url: "/partner-feed", icon: Plug },

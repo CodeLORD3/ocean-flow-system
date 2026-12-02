@@ -343,7 +343,7 @@ export default function Staff() {
 
       {/* Search */}
       <div className="sl-card flex flex-wrap items-center gap-2 p-3">
-        <div className="relative min-w-[200px] max-w-xs flex-1">
+        <div className="relative min-w-[200px] max-w-xs flex-1 max-md:basis-full max-md:max-w-none">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--sl-ink-faint)]" />
           <Input placeholder="Sök personal..." value={search} onChange={e => setSearch(e.target.value)} className="h-9 rounded-lg border-[var(--sl-line)] bg-white pl-9 text-[14px]" />
         </div>

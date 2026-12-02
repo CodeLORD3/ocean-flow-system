@@ -262,7 +262,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <SidebarProvider key={isStaffModule ? "staff" : "standard"} defaultOpen={!isStaffModule}>
       <StaffPageTranslator />
-      <div className="h-[100dvh] max-h-[100dvh] overflow-hidden flex w-full">
+      <div className="h-[100vh] supports-[height:100dvh]:h-[100dvh] max-h-[100vh] supports-[height:100dvh]:max-h-[100dvh] overflow-hidden flex w-full">
         {site === "shop" ? (
           <ShopSidebar collapsible={sidebarMode} />
         ) : site === "production" ? (

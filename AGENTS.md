@@ -23,6 +23,7 @@
 <!-- LOVABLE:BEGIN -->
 - Order document downloads use `src/lib/orderDocumentPdf.ts` to generate paginated PDFs from data without popups; printing preserves the existing preview.
 <!-- LOVABLE:END -->
+- Lot QR PDFs: 62 × 85 mm DK-22212, to prevent clipping.
 - Order access rules (shop_orders/shop_order_lines) check company access once per request via my_company_access_all()/my_company_ids(), never per row — per-row checks timed out for company-scoped staff and emptied the list.
 - Mail intake uses PostalMime for MIME-only decoding and bounded IMAP response framing, avoiding HTML conversion and repeated full-message scans so large attachments fit the edge CPU budget; scheduled reads remain newest-first and reviewed-message recovery requires service credentials or server-verified admin roles.
 - Mail intake records every known-sender message it cannot finish in `mail_intake_failures` (attempt counted before heavy work, retried up to 3 times, then left to a human via `mail-intake-manual`); `mail_intake_watch` (pg_cron) warns the office once per day — so no email disappears silently.
@@ -42,3 +43,5 @@
 - PAXml 2.2 is built only by `supabase/functions/_shared/paxml.ts` (element names per the official paxml.xsd; time/absence as `tidtrans`, amounts as `lonetrans`, hourly wage in `personal/person/timlon` with only employee number, name and pay form) and the hourly wage comes from `hourlyRatesInPeriod`, shared with the Excel export — so both files always show the same wage.
 - A store order's live total weight is computed only in `src/lib/orderWeight.ts` (kg lines as-is, piece lines via `weight_per_piece`, else `nominal_weight_kg`; pieces without weight are listed, not guessed) so mobile and desktop totals never differ.
 - Partnerfeed: externa partners hämtar via `partner-feed` (GET, Bearer-nyckel lagrad bara som sha256 i `feed_partners`, nycklar skapas/roteras bara av admin-RPC:er som visar nyckeln en gång); svaret byggs fält för fält ur butikspriset (`pos_price_list_items`), `stores.inventory_location_id` minus reservationer och varugruppernas butikssynlighet, cachas 10 min per partner och varje anrop loggas i `feed_hamtningar` (som också ger gränsen 60/h) — så inga interna fält eller antal kan läcka.
+- Food labels after cooking: `CookingOrderForm` opens `/etiketter?partier=…`; the host loads the lot and QR (`src/lib/foodLabelLot.ts`) into the `hamta` reply, and the tool only prefills, never ticks the delivery-note check — so manual mode is unchanged.
+

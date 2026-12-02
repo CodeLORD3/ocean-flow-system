@@ -1,8 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import * as pdfjsLib from "pdfjs-dist";
 import { Loader2 } from "lucide-react";
+import { HAS_NATIVE_PROMISE_WITH_RESOLVERS, PROMISE_WITH_RESOLVERS_SOURCE } from "@/lib/legacyPolyfills";
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.9.155/pdf.worker.min.mjs`;
+const PDF_WORKER_URL = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.9.155/pdf.worker.min.mjs`;
+pdfjsLib.GlobalWorkerOptions.workerSrc = PDF_WORKER_URL;
+
+// Chrome < 119 lacks Promise.withResolvers, which the PDF worker calls. There
+// the same worker is started behind a tiny module that installs the polyfill
+// first; newer browsers keep loading the worker exactly as before.
+if (!HAS_NATIVE_PROMISE_WITH_RESOLVERS && typeof Worker === "function") {
+  try {
+    const polyfill = URL.createObjectURL(new Blob([PROMISE_WITH_RESOLVERS_SOURCE], { type: "text/javascript" }));
+    const entry = URL.createObjectURL(
+      new Blob([`import ${JSON.stringify(polyfill)};\nimport ${JSON.stringify(PDF_WORKER_URL)};\n`], { type: "text/javascript" }),
+    );
+    pdfjsLib.GlobalWorkerOptions.workerPort = new Worker(entry, { type: "module" });
+  } catch {
+    // Fall back to the normal worker URL.
+  }
+}
 
 interface PdfViewerProps {
   url: string;

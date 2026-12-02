@@ -86,6 +86,8 @@ export interface OutputLotInput {
   bestBefore?: string | null;
   /** Fast kod i partinumret, t.ex. "KOKT" vid omvandling. */
   lotCode?: string | null;
+  /** Tillverkningsdatum (YYYY-MM-DD). Sätts bara när anroparen skickar det. */
+  producedOn?: string | null;
 }
 
 
@@ -142,6 +144,7 @@ export async function createOutputLot(
       quantity_kg: Math.abs(Number(out.quantityKg) || 0),
       unit_cost: out.unitCost ?? null,
       best_before: out.bestBefore ?? source?.best_before ?? null,
+      ...(out.producedOn ? { produced_on: out.producedOn } : {}),
       status: "aktiv",
       traceability_required: true,
       catch_area: source?.catch_area ?? "Okänd härkomst — råvaruparti saknades vid tillverkning",

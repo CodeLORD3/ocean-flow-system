@@ -33,7 +33,7 @@ function CreatePanelShell({ children }: { children: React.ReactNode }) {
     <div
       data-kb={typing ? "true" : "false"}
       style={vh ? { height: vh, maxHeight: vh } : undefined}
-      className="group fixed inset-x-0 top-0 z-[70] flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] data-[kb=true]:pb-0"
+      className="group fixed inset-x-0 top-0 z-[70] flex h-[100vh] supports-[height:100dvh]:h-[100dvh] max-h-[100vh] supports-[height:100dvh]:max-h-[100dvh] flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] data-[kb=true]:pb-0"
     >
       {children}
     </div>,
@@ -1252,7 +1252,7 @@ export default function ShopOrders() {
                   />
                 </div>
                 {filteredProducts.length > 0 && (
-                  <div className="relative z-30 mt-1 w-full max-h-[38dvh] overflow-y-auto rounded-md border border-border bg-popover shadow-lg sm:absolute sm:max-h-60">
+                  <div className="relative z-30 mt-1 w-full max-h-[38vh] supports-[height:100dvh]:max-h-[38dvh] overflow-y-auto rounded-md border border-border bg-popover shadow-lg sm:absolute sm:max-h-60">
                     {groupedSearchResults.map(([cat, prods]) => (
                       <div key={cat}>
                         <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-muted-foreground bg-muted/50 sticky top-0">

@@ -1,0 +1,227 @@
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { gearCategoryForLot, lotIdsFromParam, lotQrImage } from "@/lib/foodLabelLot";
+import type { Json, TablesInsert } from "@/integrations/supabase/types";
+
+const targets = {
+  settings: { table: "label_settings", key: "key", fields: ["key", "value"] },
+  family_edits: { table: "label_family_edits", key: "family_id", fields: ["family_id", "data"] },
+  article_edits: { table: "label_article_edits", key: "article_id", fields: ["article_id", "data"] },
+  articles: { table: "label_articles", key: "id", fields: ["id", "family_id", "product_group", "name", "data"] },
+} as const;
+
+type Target = keyof typeof targets;
+
+function object(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function labelTarget(value: unknown, deleting = false): Target {
+  if (typeof value !== "string" || !Object.hasOwn(targets, value) || (deleting && value === "articles")) {
+    throw new Error("Otillåten tabell");
+  }
+  return value as Target;
+}
+
+export function labelRows(target: Target, value: unknown): Record<string, Json>[] {
+  if (!Array.isArray(value) || value.length > 200 || !value.every(object)) {
+    throw new Error("Begäran måste innehålla högst 200 rader");
+  }
+  const updated_at = new Date().toISOString();
+  return value.map(row => {
+    const clean: Record<string, Json> = { updated_at };
+    for (const field of targets[target].fields) {
+      if (Object.hasOwn(row, field)) clean[field] = row[field] as Json;
+    }
+    return clean;
+  });
+}
+
+export function labelIds(value: unknown): string[] {
+  if (!Array.isArray(value) || value.length > 200 || !value.every(id => typeof id === "string")) {
+    throw new Error("Begäran måste innehålla högst 200 strängar");
+  }
+  return value;
+}
+
+export function labelPrintRow(value: unknown) {
+  if (!object(value) || typeof value.article_id !== "string" ||
+    typeof value.copies !== "number" || !Number.isInteger(value.copies) || value.copies < 1 || value.copies > 200 ||
+    !(value.weight_g === null || (typeof value.weight_g === "number" && Number.isFinite(value.weight_g))) ||
+    !object(value.details)) {
+    throw new Error("Ogiltiga utskriftsuppgifter");
+  }
+  return { article_id: value.article_id, copies: value.copies, weight_g: value.weight_g as number | null,
+    details: value.details as Json };
+}
+
+export function isLabelMessage(event: Pick<MessageEvent, "source" | "data">, frame: Window | null | undefined) {
+  return Boolean(frame && event.source === frame && object(event.data) &&
+    event.data.kanal === "etiketter" && typeof event.data.id === "number");
+}
+
+async function readAll(target: "settings" | "family_edits" | "article_edits") {
+  const config = targets[target];
+  const rows = [];
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await supabase.from(config.table)
+      .select(target === "settings" ? "key,value" : `${config.key},data`)
+      .order(config.key).range(offset, offset + 999);
+    if (error) throw error;
+    rows.push(...(data ?? []));
+    if (!data || data.length < 1000) return rows;
+  }
+}
+
+/** Förifyllt parti som skickas till verktyget i svaret på "hamta". Bara etikettens uppgifter, inga priser. */
+export interface LabelLot {
+  id: string; nr: string; sku: string | null; produkt: string | null; kg: number; tillverkad: string | null;
+  omrade: string | null; redskapText: string | null; redskap: string; qr: { bild: string; mm: number };
+}
+
+async function loadLabelLot(lotId: string): Promise<LabelLot> {
+  const { data: lot, error } = await supabase.from("lots")
+    .select("id, lot_number, product_id, quantity_kg, produced_on, catch_area, fishing_gear, fishing_gear_code")
+    .eq("id", lotId).maybeSingle();
+  if (error) throw error;
+  if (!lot) throw new Error("Partiet finns inte.");
+  const { data: product, error: productError } = lot.product_id
+    ? await supabase.from("products").select("sku, name").eq("id", lot.product_id).maybeSingle()
+    : { data: null, error: null };
+  if (productError) throw productError;
+  const qr = await lotQrImage(lot.id);
+  return {
+    id: lot.id, nr: lot.lot_number, sku: product?.sku ?? null, produkt: product?.name ?? null,
+    kg: Number(lot.quantity_kg) || 0, tillverkad: lot.produced_on,
+    omrade: lot.catch_area, redskapText: [lot.fishing_gear, lot.fishing_gear_code].filter(Boolean).join(" ") || null,
+    redskap: gearCategoryForLot(lot.fishing_gear_code, lot.fishing_gear),
+    qr: { bild: qr.dataUrl, mm: qr.mm },
+  };
+}
+
+async function handleRequest(request: Record<string, unknown>, parti: LabelLot | null) {
+  switch (request.typ) {
+    case "hamta": {
+      const [settings, family_edits, article_edits, auth] = await Promise.all([
+        readAll("settings"), readAll("family_edits"), readAll("article_edits"), supabase.auth.getUser(),
+      ]);
+      if (auth.error) throw auth.error;
+      if (!auth.data.user) throw new Error("Du behöver vara inloggad");
+      return { settings, family_edits, article_edits, user: { id: auth.data.user.id }, parti };
+    }
+    case "upsert": {
+      const target = labelTarget(request.tabell);
+      const rows = labelRows(target, request.rader);
+      if (!rows.length) return null;
+      let result;
+      switch (target) {
+        case "settings": result = await supabase.from("label_settings").upsert(rows as TablesInsert<"label_settings">[], { onConflict: "key" }); break;
+        case "family_edits": result = await supabase.from("label_family_edits").upsert(rows as TablesInsert<"label_family_edits">[], { onConflict: "family_id" }); break;
+        case "article_edits": result = await supabase.from("label_article_edits").upsert(rows as TablesInsert<"label_article_edits">[], { onConflict: "article_id" }); break;
+        case "articles": result = await supabase.from("label_articles").upsert(rows as TablesInsert<"label_articles">[], { onConflict: "id" }); break;
+      }
+      if (result.error) throw result.error;
+      return null;
+    }
+    case "radera": {
+      const target = labelTarget(request.tabell, true);
+      const ids = labelIds(request.ids);
+      if (!ids.length) return null;
+      let result;
+      switch (target) {
+        case "settings": result = await supabase.from("label_settings").delete().in("key", ids); break;
+        case "family_edits": result = await supabase.from("label_family_edits").delete().in("family_id", ids); break;
+        case "article_edits": result = await supabase.from("label_article_edits").delete().in("article_id", ids); break;
+        default: throw new Error("Otillåten tabell");
+      }
+      if (result.error) throw result.error;
+      return null;
+    }
+    case "logga": {
+      const { error } = await supabase.from("label_print_log").insert(labelPrintRow(request.rad));
+      if (error) throw error;
+      return null;
+    }
+    default: throw new Error("Okänd begäran");
+  }
+}
+
+export const LABEL_FRAME_CLASS = "block h-[calc(100vh-10rem)] supports-[height:100dvh]:h-[calc(100dvh-10rem)] min-h-[40rem] w-full min-w-0 border-0 bg-card";
+
+export default function Etiketter() {
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Kokta partier i tur och ordning. Hålls i sidan så att kön finns kvar när man byter flik.
+  const [queue, setQueue] = useState<string[]>([]);
+  const [position, setPosition] = useState(0);
+  useEffect(() => {
+    if (location.pathname !== "/etiketter") return;
+    const ids = lotIdsFromParam(new URLSearchParams(location.search).get("partier"));
+    if (ids.length) { setQueue(ids); setPosition(0); }
+  }, [location.pathname, location.search]);
+  const lotId = queue[position] ?? null;
+  const lotQuery = useQuery({ queryKey: ["etikett-parti", lotId], queryFn: () => loadLabelLot(lotId!), enabled: !!lotId, staleTime: Infinity });
+  const partiRef = useRef<LabelLot | null>(null);
+  partiRef.current = lotId ? lotQuery.data ?? null : null;
+  const finish = () => { setQueue([]); setPosition(0); navigate("/etiketter", { replace: true }); };
+  const [html, setHtml] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/etiketter/etiketter-makrill.html", { signal: controller.signal })
+      .then(response => {
+        if (!response.ok) throw new Error("Etikettverktyget kunde inte hämtas. Ladda om sidan och försök igen.");
+        return response.text();
+      })
+      .then(setHtml)
+      .catch(() => {
+        if (!controller.signal.aborted) setError("Etikettverktyget kunde inte hämtas. Ladda om sidan och försök igen.");
+      });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    const listener = async (event: MessageEvent) => {
+      const frame = iframeRef.current?.contentWindow;
+      if (!frame || !isLabelMessage(event, frame)) return;
+      const request = event.data as Record<string, unknown>;
+      try {
+        const data = await handleRequest(request, partiRef.current);
+        if (iframeRef.current?.contentWindow === frame) {
+          frame.postMessage({ kanal: "etiketter", svarPa: request.id, ok: true, data }, "*");
+        }
+      } catch (failure) {
+        const detail = object(failure) && typeof failure.message === "string" ? failure.message : "Begäran kunde inte genomföras";
+        if (iframeRef.current?.contentWindow === frame) {
+          frame.postMessage({ kanal: "etiketter", svarPa: request.id, ok: false, fel: detail }, "*");
+        }
+      }
+    };
+    window.addEventListener("message", listener);
+    return () => window.removeEventListener("message", listener);
+  }, []);
+
+  if (error) return <p role="alert" className="text-destructive">{error}</p>;
+  if (html === null) return <p role="status" className="text-muted-foreground">Laddar etiketter …</p>;
+  const queueBar = lotId && (
+    <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+      <span>
+        Kokt parti {position + 1} av {queue.length}
+        {lotQuery.data ? `: ${lotQuery.data.nr}` : ""}
+      </span>
+      {position + 1 < queue.length
+        ? <Button size="sm" onClick={() => setPosition(position + 1)}>Nästa parti</Button>
+        : <Button size="sm" onClick={finish}>Klar</Button>}
+      {position + 1 < queue.length && <Button size="sm" variant="outline" onClick={finish}>Avsluta</Button>}
+    </div>
+  );
+  if (lotId && lotQuery.isError) return <>{queueBar}<p role="alert" className="text-destructive">Partiet kunde inte hämtas: {(lotQuery.error as Error).message}</p></>;
+  if (lotId && !lotQuery.data) return <>{queueBar}<p role="status" className="text-muted-foreground">Hämtar partiet …</p></>;
+  return <>{queueBar}<iframe key={lotId ?? "manuell"} ref={iframeRef} name="etiketter-inbyggd" sandbox="allow-scripts allow-modals"
+    title="Etiketter" srcDoc={html} className={LABEL_FRAME_CLASS} /></>;
+}

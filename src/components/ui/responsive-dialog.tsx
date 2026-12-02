@@ -46,7 +46,7 @@ export function ResponsiveDialog({
   if (isMobile) {
     return (
       <Drawer open={open} onOpenChange={onOpenChange}>
-        <DrawerContent className={cn("max-h-[92dvh]", className)}>
+        <DrawerContent className={cn("max-h-[92vh] supports-[height:100dvh]:max-h-[92dvh]", className)}>
           {(title || description) && (
             <DrawerHeader className="text-left">
               {title && <DrawerTitle className="text-base">{title}</DrawerTitle>}

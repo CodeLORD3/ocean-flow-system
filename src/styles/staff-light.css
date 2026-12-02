@@ -322,3 +322,11 @@
     overflow: visible !important;
   }
 }
+@media screen and (max-width: 767px) {
+  .staff-mobile-table, .staff-mobile-table tbody { display: block; width: 100%; }
+  .staff-mobile-table thead { display: none; }
+  .staff-mobile-table tbody tr { display: block; height: auto; margin: 8px; padding: 8px; border: 1px solid hsl(var(--border)); border-radius: 6px; background: hsl(var(--card)); }
+  .staff-mobile-table td:not(.hidden) { display: grid; grid-template-columns: 100px minmax(0,1fr); gap: 8px; padding: 6px !important; font-size: 14px; overflow-wrap: anywhere; white-space: normal; }
+  .staff-mobile-table td::before { content: attr(data-label); font-weight: 500; color: hsl(var(--muted-foreground)); }
+  .dialog-mobile-full button.absolute { min-width: 44px; }
+}

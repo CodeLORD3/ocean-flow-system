@@ -502,7 +502,7 @@ export function StockReportCard({
         </CardContent>
 
         <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
-          <DialogContent className="flex h-[100dvh] max-h-[100dvh] w-screen max-w-none flex-col gap-3 rounded-none p-4 sm:max-w-none">
+          <DialogContent className="flex h-[100vh] supports-[height:100dvh]:h-[100dvh] max-h-[100vh] supports-[height:100dvh]:max-h-[100dvh] w-screen max-w-none flex-col gap-3 rounded-none p-4 sm:max-w-none">
             <DialogHeader className="shrink-0 text-left">
               <DialogTitle className="text-base">Inventeringsrapport {todayStockholm()}</DialogTitle>
             </DialogHeader>

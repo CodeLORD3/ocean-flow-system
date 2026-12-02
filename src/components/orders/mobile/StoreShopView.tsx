@@ -437,7 +437,7 @@ export default function StoreShopView(p: Props) {
 
       {catOpen && (
         <div className="fixed inset-0 z-[90] flex flex-col justify-end bg-foreground/40" onClick={() => setCatOpen(false)}>
-          <div className="max-h-[80dvh] overflow-y-auto rounded-t-2xl bg-background px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3" onClick={(e) => e.stopPropagation()}>
+          <div className="max-h-[80vh] supports-[height:100dvh]:max-h-[80dvh] overflow-y-auto rounded-t-2xl bg-background px-4 pb-[calc(env(safe-area-inset-bottom)+12px)] pt-3" onClick={(e) => e.stopPropagation()}>
             <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-muted" />
             <h2 className="mb-2 font-heading text-lg font-bold text-foreground">Kategorier</h2>
             <div className="divide-y divide-border">

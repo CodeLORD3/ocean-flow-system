@@ -579,7 +579,7 @@ export default function LotTraceabilityView({
                   <p className="border-b border-border pb-2 text-[11px] text-muted-foreground">
                     {produktTraffar.length} produkter matchar — välj produkt för att se dess partier
                   </p>
-                  <div className="max-h-[calc(100dvh-20rem)] min-h-[240px] overflow-y-auto rounded-md border border-border">
+                  <div className="max-h-[calc(100vh-20rem)] supports-[height:100dvh]:max-h-[calc(100dvh-20rem)] min-h-[240px] overflow-y-auto rounded-md border border-border">
                     {produktTraffar.map((p) => (
                       <button
                         key={p.namn}
@@ -672,7 +672,7 @@ export default function LotTraceabilityView({
                   }
                 />
               ) : (
-                <div className="max-h-[calc(100dvh-20rem)] min-h-[240px] overflow-y-auto rounded-md border border-border">
+                <div className="max-h-[calc(100vh-20rem)] supports-[height:100dvh]:max-h-[calc(100dvh-20rem)] min-h-[240px] overflow-y-auto rounded-md border border-border">
                   {filtered.map((l, i) => {
                     const d = dagarKvar(l.best_before);
                     const kg = Number(l.quantity_kg || 0);
