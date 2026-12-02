@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { ALLERGENS } from "@/lib/catering";
 import { INGREDIENT_SOURCES, SOURCE_LABELS, type Declaration } from "@/lib/productDeclarations";
 
-export function DeclarationEditor({ product, onSaved }: { product: Declaration; onSaved: () => void }) {
+export function DeclarationEditor({ product, onSaved }: { product: Declaration; onSaved: (allergens: string[]) => void }) {
   const [text, setText] = useState(product.own_ingredients_text ?? "");
   const [source, setSource] = useState(product.own_ingredients_source || "manuell");
   const [allergens, setAllergens] = useState(product.own_allergens ?? []);
@@ -27,14 +27,14 @@ export function DeclarationEditor({ product, onSaved }: { product: Declaration; 
         ...(confirmed ? { ingredients_checked_at: new Date().toISOString(), allergens_checked: true } : {}),
       }).eq("id", product.id);
       if (failure) throw failure;
-      onSaved();
+      onSaved(allergens);
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Kunde inte spara."); }
     finally { setBusy(false); }
   };
   return <div className="space-y-3 min-w-0">
     {product.inherited_from && <p className="text-sm text-muted-foreground">Arv från förälder: {product.ingredients_text}</p>}
     <Label htmlFor={`ingr-${product.id}`}>Ingredienser i fallande ordning</Label>
-    <Textarea id={`ingr-${product.id}`} value={text} onChange={e => { setText(e.target.value); setConfirmed(false); }} className="min-h-28" />
+    <Textarea id={`ingr-${product.id}`} value={text} onChange={e => { setText(e.target.value); setSource("manuell"); setConfirmed(false); }} className="min-h-28" />
     <Label>Källa</Label>
     <Select value={source} onValueChange={setSource}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{INGREDIENT_SOURCES.map(s => <SelectItem key={s} value={s}>{SOURCE_LABELS[s]}</SelectItem>)}</SelectContent></Select>
     <Label>Allergener (EU 14)</Label>

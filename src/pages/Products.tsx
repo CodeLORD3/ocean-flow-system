@@ -1564,7 +1564,13 @@ export default function Products() {
             </div>
             {/* Allergener — används för varning vid kundbeställningar */}
             <div>
-              {editId && <Button variant="outline" className="mb-3" disabled={!declarations.data?.some(p => p.id === editId)} onClick={() => {
+              {editId && /^(sillar|såser)/i.test(form.category || "") && declarations.data?.some(p => p.id === editId) && (
+                <div className="mb-4 rounded-md border p-3">
+                  <p className="mb-2 text-sm font-medium">Innehållsförteckning</p>
+                  <DeclarationEditor key={`inline-${editId}`} product={declarations.data!.find(p => p.id === editId)!} onSaved={(al) => { setField("allergens", al as any); toast({ title: "Innehållsförteckning sparad" }); qc.invalidateQueries({ queryKey: ["product-declarations"] }); qc.invalidateQueries({ queryKey: ["products"] }); }} />
+                </div>
+              )}
+              {editId && !/^(sillar|såser)/i.test(form.category || "") && <Button variant="outline" className="mb-3" disabled={!declarations.data?.some(p => p.id === editId)} onClick={() => {
                 const declaration = declarations.data?.find(p => p.id === editId);
                 if (declaration) { setDialogOpen(false); setDeclarationProduct(declaration); }
               }}>Ingrediensförteckning och innehållsdeklaration</Button>}
