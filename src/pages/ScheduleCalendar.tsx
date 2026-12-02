@@ -1,4 +1,5 @@
 import { useState, useMemo, useRef, useEffect } from "react";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { EditableText } from "@/components/EditableText";
 import { format, getDaysInMonth, startOfMonth, getDay, isToday, parseISO, isBefore, eachDayOfInterval } from "date-fns";
 import { sv } from "date-fns/locale";
@@ -101,8 +102,9 @@ function isDatePast(year: number, month: number, day?: number): boolean {
 
 export default function ScheduleCalendar() {
   const { site, activeStoreId, activeStoreName } = useSite();
+  const isMobile = useIsMobile();
   const [year, setYear] = useState(new Date().getFullYear());
-  const [expandedMonth, setExpandedMonth] = useState<number | null>(null);
+  const [expandedMonth, setExpandedMonth] = useState<number | null>(() => isMobile ? new Date().getMonth() : null);
   const [showAddPanel, setShowAddPanel] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   // Intervallmarkering: dra över dagarna eller skift-klicka på slutdagen.
@@ -458,7 +460,7 @@ export default function ScheduleCalendar() {
 
   // ── YEAR VIEW ──
   const renderYearView = () => (
-    <div className="grid grid-cols-3 md:grid-cols-4 gap-2">
+    <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
       {MONTHS.map((monthName, monthIdx) => {
         const daysInMonth = getDaysInMonth(new Date(year, monthIdx));
         const firstDay = (getDay(startOfMonth(new Date(year, monthIdx))) + 6) % 7;
@@ -473,7 +475,7 @@ export default function ScheduleCalendar() {
             onClick={() => setExpandedMonth(monthIdx)}
           >
             <div className="text-[10px] font-bold text-foreground mb-1 tracking-wide">{monthName.toUpperCase()}</div>
-            <div className="grid grid-cols-7 gap-px">
+            <div className="hidden md:grid grid-cols-7 gap-px">
               {WEEKDAYS_SHORT.map(d => (
                 <div key={d} className="text-[7px] text-muted-foreground text-center">{d[0]}</div>
               ))}
@@ -531,7 +533,7 @@ export default function ScheduleCalendar() {
 
     return (
       <div>
-        <div className="flex items-center gap-2 mb-3">
+        <div className="flex items-center gap-2 mb-3 max-md:sticky max-md:top-0 max-md:z-20 max-md:flex-wrap max-md:border-b max-md:border-border max-md:bg-card max-md:py-2">
           <Button variant="outline" size="sm" onClick={() => { setExpandedMonth(null); setSelectedDate(null); }} className="text-[10px] h-7 px-2">
             <ChevronLeft className="h-3 w-3 mr-1" /> Årsvy
           </Button>
@@ -582,17 +584,17 @@ export default function ScheduleCalendar() {
           return (
             <div className="border border-border">
               {/* Weekday headers */}
-              <div className="grid grid-cols-7">
+              <div className="hidden md:grid grid-cols-7">
                 {WEEKDAYS_SHORT.map(d => (
                   <div key={d} className="text-[9px] font-bold text-muted-foreground text-center py-1 bg-muted/50 border-b border-border">{d}</div>
                 ))}
               </div>
               {rows.map((row, rowIdx) => (
                 <div key={rowIdx}>
-                  <div className="grid grid-cols-7">
+                  <div className="grid grid-cols-1 md:grid-cols-7">
                     {row.map((cell, cellIdx) => {
                       if (cell.day === 0) {
-                        return <div key={`e${cellIdx}`} className="min-h-[80px] border-b border-r border-border bg-muted/20" />;
+                        return <div key={`e${cellIdx}`} className="hidden md:block min-h-[80px] border-b border-r border-border bg-muted/20" />;
                       }
                       const dayEvents = eventsByDate[cell.dateStr] || [];
                       const holidayKey = cell.dateStr.slice(5);
@@ -608,7 +610,7 @@ export default function ScheduleCalendar() {
                         <div
                           key={cell.day}
                           className={cn(
-                            "min-h-[80px] overflow-hidden border-b border-r border-border p-1 cursor-pointer hover:bg-muted/30 transition-colors relative select-none",
+                            "min-h-[80px] overflow-hidden border-b border-r border-border p-1 max-md:p-3 cursor-pointer hover:bg-muted/30 transition-colors relative select-none",
                             dayPast && "bg-muted/20",
                             today && "ring-1 ring-inset ring-primary",
                             isSelected && "ring-2 ring-inset ring-primary bg-primary/5",
@@ -666,7 +668,7 @@ export default function ScheduleCalendar() {
                               "text-[10px] font-medium",
                               today && "text-primary font-bold",
                               dayPast && !today && "text-muted-foreground/60",
-                            )}>{cell.day}</span>
+                            )} aria-label={format(new Date(year, monthIdx, cell.day), "EEEE d MMMM", { locale: sv })}>{isMobile ? format(new Date(year, monthIdx, cell.day), "EEEE d MMMM", { locale: sv }) : cell.day}</span>
                             {dayEvents.length > 0 && (
                               <span className="text-[8px] text-muted-foreground">{dayEvents.length}</span>
                             )}
@@ -674,7 +676,7 @@ export default function ScheduleCalendar() {
                           {holiday && (
                             <div className="text-[8px] text-pink-500 truncate mt-0.5">{holiday}</div>
                           )}
-                          {(staffMarks?.get(cell.dateStr) ?? []).slice(0, 3).map((m) => (
+                          {(staffMarks?.get(cell.dateStr) ?? []).slice(0, isMobile ? undefined : 3).map((m) => (
                             <div
                               key={m.key}
                               title={`${m.name}: ${m.label}${m.note ? ` – ${m.note}` : ""}`}
@@ -683,13 +685,13 @@ export default function ScheduleCalendar() {
                                 m.kind === "absence" ? "border-orange-500 text-orange-700 bg-orange-500/10" : "border-muted-foreground text-muted-foreground bg-muted/40",
                               )}
                             >
-                              {m.name.split(" ")[0]} · {m.label}
+                              {isMobile ? m.name : m.name.split(" ")[0]} · {m.label}
                             </div>
                           ))}
                           {(staffMarks?.get(cell.dateStr) ?? []).length > 3 && (
-                            <div className="text-[7px] text-muted-foreground mt-0.5">+{(staffMarks?.get(cell.dateStr) ?? []).length - 3} borta</div>
+                            <div className="hidden md:block text-[7px] text-muted-foreground mt-0.5">+{(staffMarks?.get(cell.dateStr) ?? []).length - 3} borta</div>
                           )}
-                          {dayEvents.slice(0, 3).map(evt => (
+                          {dayEvents.slice(0, isMobile ? undefined : 3).map(evt => (
                             <div
                               key={evt.id}
                               draggable
@@ -706,13 +708,14 @@ export default function ScheduleCalendar() {
                               )}
                             >
                               {evt.event_type === "task" && evt.is_done && <Check className="h-2 w-2 shrink-0" />}
-                              <span className="min-w-0 flex-1 truncate">{compactEventTitle(evt.title)}</span>
+                              <span className="min-w-0 flex-1 truncate max-md:whitespace-normal max-md:py-2">{compactEventTitle(evt.title)}</span>
                               <div className={cn("h-1.5 w-1.5 rounded-full shrink-0", getSeverityDotColor(evt.severity))} />
                             </div>
                           ))}
                           {dayEvents.length > 3 && (
-                            <div className="text-[7px] text-muted-foreground mt-0.5">+{dayEvents.length - 3} till</div>
+                            <div className="hidden md:block text-[7px] text-muted-foreground mt-0.5">+{dayEvents.length - 3} till</div>
                           )}
+                          {isMobile && dayEvents.length === 0 && !(staffMarks?.get(cell.dateStr) ?? []).length && <p className="mt-2 text-sm text-muted-foreground">Inga händelser</p>}
                           {/* Meeting protocol indicator */}
                           {hasMeeting && (
                             <div className="absolute bottom-0 left-0 right-0 h-[3px] bg-muted-foreground/30 rounded-b-sm" title="Mötesprotokoll" />
@@ -1233,7 +1236,7 @@ export default function ScheduleCalendar() {
       {renderLegend()}
 
       {/* Inline add panel */}
-      <Collapsible open={showAddPanel} onOpenChange={setShowAddPanel}>
+      <Collapsible open={!isMobile && showAddPanel} onOpenChange={setShowAddPanel}>
         <CollapsibleContent>
           <div className="border border-border bg-card px-3 py-2 rounded-sm space-y-1.5">
             {formEndDate && formEndDate > formDate && (
@@ -1255,12 +1258,15 @@ export default function ScheduleCalendar() {
         </CollapsibleContent>
       </Collapsible>
 
+      {isMobile && <Dialog open={showAddPanel} onOpenChange={setShowAddPanel}>
+        <DialogContent className="dialog-mobile-full"><DialogHeader><DialogTitle>Ny händelse</DialogTitle></DialogHeader>{renderAddForm()}</DialogContent>
+      </Dialog>}
       {/* Main calendar */}
       {expandedMonth === null ? renderYearView() : renderMonthView(expandedMonth)}
 
       {/* Drop-create dialog for protocol items dragged to a day */}
       <Dialog open={!!dropCreateDialog} onOpenChange={(open) => { if (!open) setDropCreateDialog(null); }}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-sm dialog-mobile-full">
           <DialogHeader>
             <DialogTitle className="text-sm">Skapa händelse från mötespunkt</DialogTitle>
           </DialogHeader>

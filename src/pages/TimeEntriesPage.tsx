@@ -277,7 +277,7 @@ export default function TimeEntriesPage() {
         </div>
 
         <SectionLabel className="mb-2">Närvaro</SectionLabel>
-        <table>
+        <table className="staff-mobile-table">
           <thead>
             <tr>
               <th>Datum</th>
@@ -292,20 +292,20 @@ export default function TimeEntriesPage() {
           <tbody>
             {ledgerRows.map((r) => (
               <tr key={`${r.employee_id}-${r.day}`}>
-                <td className="ind-mono">{r.day}</td>
-                <td>{employeeName.get(r.employee_id) ?? r.employee_id}</td>
-                <td className="ind-mono">{hhmm(r.first_in)}</td>
-                <td className="ind-mono">{hhmm(r.last_out)}</td>
-                <td className="ind-mono">{durationLabel(r.break_seconds)}</td>
-                <td className="ind-mono">{durationLabel(r.work_seconds)}</td>
-                <td>{r.sources.map((s) => SOURCE_LABEL[s as TimeEntry["source"]]).join(", ")}</td>
+                <td className="ind-mono" data-label="Datum">{r.day}</td>
+                <td data-label="Person">{employeeName.get(r.employee_id) ?? r.employee_id}</td>
+                <td className="ind-mono" data-label="Start">{hhmm(r.first_in)}</td>
+                <td className="ind-mono" data-label="Slut">{hhmm(r.last_out)}</td>
+                <td className="ind-mono" data-label="Rast">{durationLabel(r.break_seconds)}</td>
+                <td className="ind-mono" data-label="Arbetad tid">{durationLabel(r.work_seconds)}</td>
+                <td data-label="Källa">{r.sources.map((s) => SOURCE_LABEL[s as TimeEntry["source"]]).join(", ")}</td>
               </tr>
             ))}
           </tbody>
         </table>
 
         <SectionLabel className="mt-8 mb-2">Korrigeringshistorik</SectionLabel>
-        <table>
+        <table className="staff-mobile-table">
           <thead>
             <tr>
               <th>Tidpunkt</th>
@@ -320,13 +320,13 @@ export default function TimeEntriesPage() {
           <tbody>
             {journal.map((e) => (
               <tr key={e.id}>
-                <td className="ind-mono">{`${svenskDatum(e.occurred_at)} ${svenskTid(e.occurred_at)}`}</td>
-                <td>{employeeName.get(e.employee_id) ?? e.employee_id}</td>
-                <td>{TYPE_LABEL[e.type]}</td>
-                <td>{SOURCE_LABEL[e.source]}</td>
-                <td className="ind-mono">{e.corrects_entry_id ? `${e.correction_kind} ${e.corrects_entry_id.slice(0, 8)}` : "–"}</td>
-                <td className="ind-mono">{`${svenskDatum(e.registered_at)} ${svenskTid(e.registered_at)}`}</td>
-                <td>{e.note ?? ""}</td>
+                <td className="ind-mono" data-label="Tidpunkt">{`${svenskDatum(e.occurred_at)} ${svenskTid(e.occurred_at)}`}</td>
+                <td data-label="Person">{employeeName.get(e.employee_id) ?? e.employee_id}</td>
+                <td data-label="Typ">{TYPE_LABEL[e.type]}</td>
+                <td data-label="Källa">{SOURCE_LABEL[e.source]}</td>
+                <td className="ind-mono" data-label="Rättar">{e.corrects_entry_id ? `${e.correction_kind} ${e.corrects_entry_id.slice(0, 8)}` : "–"}</td>
+                <td className="ind-mono" data-label="Registrerad">{`${svenskDatum(e.registered_at)} ${svenskTid(e.registered_at)}`}</td>
+                <td data-label="Anteckning">{e.note ?? ""}</td>
               </tr>
             ))}
           </tbody>

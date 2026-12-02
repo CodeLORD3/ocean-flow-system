@@ -26,3 +26,7 @@
 - [ ] Veckovyer: sju dagar lodrätt, fäst veckoväxlare, passkort och passdialoger.
 - [ ] Personalhub, tidrapport, instämpling och personallistor: läsbarhet och tryckytor utan sidledsöverhäng.
 - [ ] Tester och mobilkontroll 375×812 / 390×844; inga pass- eller behörighetsändringar.
+
+## Etiketter: kokt krabba
+- [ ] Lägg till Kokt krabba och kontrollera krabbklor i samma kokta lista, mall och Brother-utskrift.
+- [ ] Testa Cancer pagurus, ändringsbart dagens kokdatum och bäst före +4 dagar; visa testetikett och mobil/datorlista.

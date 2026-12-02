@@ -127,7 +127,7 @@ export function StaffActivityPanel({ staffId, userId, staffName }: Props) {
                 <div className="p-6 text-center text-xs text-muted-foreground">Inga sessioner registrerade ännu.</div>
               ) : (
                 <ScrollArea className="h-[360px]">
-                  <table className="w-full text-xs">
+                  <table className="staff-mobile-table w-full text-xs">
                     <thead className="bg-muted/50 sticky top-0">
                       <tr className="text-left text-muted-foreground">
                         <th className="px-3 py-2 font-medium">Inloggad</th>
@@ -144,17 +144,17 @@ export function StaffActivityPanel({ staffId, userId, staffName }: Props) {
                           ?? Math.max(0, Math.round((new Date(s.last_seen_at).getTime() - new Date(s.login_at).getTime()) / 1000));
                         return (
                           <tr key={s.id} className="border-t border-border/60">
-                            <td className="px-3 py-2">
+                            <td className="px-3 py-2" data-label="Inloggad">
                               {format(new Date(s.login_at), "d MMM yyyy HH:mm", { locale: sv })}
                             </td>
-                            <td className="px-3 py-2 font-medium">{formatDuration(dur)}</td>
-                            <td className="px-3 py-2">
+                            <td className="px-3 py-2 font-medium" data-label="Längd">{formatDuration(dur)}</td>
+                            <td className="px-3 py-2" data-label="Portal">
                               {s.portal && <Badge variant="outline" className="text-[10px]">{s.portal}</Badge>}
                             </td>
-                            <td className="px-3 py-2 hidden md:table-cell text-muted-foreground truncate max-w-[200px]">
+                            <td className="px-3 py-2 hidden md:table-cell text-muted-foreground truncate max-w-[200px]" data-label="Webbläsare">
                               {s.user_agent?.split(") ").pop() || "—"}
                             </td>
-                            <td className="px-3 py-2">
+                            <td className="px-3 py-2" data-label="Status">
                               {online ? (
                                 <Badge className="bg-success/15 text-success border-success/30 text-[10px]">Online</Badge>
                               ) : (
@@ -183,7 +183,7 @@ export function StaffActivityPanel({ staffId, userId, staffName }: Props) {
                 <div className="p-6 text-center text-xs text-muted-foreground">Inga sidvisningar registrerade.</div>
               ) : (
                 <ScrollArea className="h-[360px]">
-                  <table className="w-full text-xs">
+                  <table className="staff-mobile-table w-full text-xs">
                     <thead className="bg-muted/50 sticky top-0">
                       <tr className="text-left text-muted-foreground">
                         <th className="px-3 py-2 font-medium">Tid</th>
@@ -194,17 +194,17 @@ export function StaffActivityPanel({ staffId, userId, staffName }: Props) {
                     <tbody>
                       {visits.map((v) => (
                         <tr key={v.id} className="border-t border-border/60">
-                          <td className="px-3 py-2 text-muted-foreground whitespace-nowrap">
+                          <td className="px-3 py-2 text-muted-foreground whitespace-nowrap" data-label="Tid">
                             {format(new Date(v.visited_at), "d MMM HH:mm", { locale: sv })}
                           </td>
-                          <td className="px-3 py-2">
+                          <td className="px-3 py-2" data-label="Sida">
                             <div className="flex items-center gap-1.5">
                               <Globe className="h-3 w-3 text-primary/60" />
                               <span className="font-medium text-foreground">{v.page_title || v.path}</span>
                               <span className="text-muted-foreground text-[10px]">{v.path}</span>
                             </div>
                           </td>
-                          <td className="px-3 py-2 hidden sm:table-cell">
+                          <td className="px-3 py-2 hidden sm:table-cell" data-label="Portal">
                             {v.portal && <Badge variant="outline" className="text-[10px]">{v.portal}</Badge>}
                           </td>
                         </tr>
@@ -230,7 +230,7 @@ export function StaffActivityPanel({ staffId, userId, staffName }: Props) {
                 </div>
               ) : (
                 <ScrollArea className="h-[360px]">
-                  <table className="w-full text-xs">
+                  <table className="staff-mobile-table w-full text-xs">
                     <thead className="bg-muted/50 sticky top-0">
                       <tr className="text-left text-muted-foreground">
                         <th className="px-3 py-2 font-medium">Tid</th>
@@ -241,13 +241,13 @@ export function StaffActivityPanel({ staffId, userId, staffName }: Props) {
                     <tbody>
                       {actions.map((a: any) => (
                         <tr key={a.id} className="border-t border-border/60">
-                          <td className="px-3 py-2 text-muted-foreground whitespace-nowrap">
+                          <td className="px-3 py-2 text-muted-foreground whitespace-nowrap" data-label="Tid">
                             {format(new Date(a.created_at), "d MMM HH:mm", { locale: sv })}
                           </td>
-                          <td className="px-3 py-2">
+                          <td className="px-3 py-2" data-label="Typ">
                             <Badge variant="outline" className="text-[10px] capitalize">{a.action_type}</Badge>
                           </td>
-                          <td className="px-3 py-2 text-foreground">
+                          <td className="px-3 py-2 text-foreground" data-label="Beskrivning">
                             <div className="flex items-start gap-1.5">
                               <MousePointerClick className="h-3 w-3 text-primary/60 mt-0.5 shrink-0" />
                               <span>{a.description}</span>
