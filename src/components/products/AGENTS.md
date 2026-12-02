@@ -1,0 +1,1 @@
+- Declarations use the RLS-preserving effective_product_declarations view for empty-field inheritance; imports fill empty SKU matches only and database triggers audit changes, so existing data cannot be silently overwritten.

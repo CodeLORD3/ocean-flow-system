@@ -533,6 +533,27 @@
       "when": 1796034478910,
       "tag": "0075_haccp_h1b_branschriktlinjer",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1796215256853,
+      "tag": "0076_product_ingredients_and_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1796215864584,
+      "tag": "0077_declaration_review_validation",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1796216038120,
+      "tag": "0078_declaration_audit_actor_snapshot",
+      "breakpoints": true
     }
   ]
 }

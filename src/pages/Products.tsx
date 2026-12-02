@@ -69,6 +69,10 @@ import { usePriceHistory, useLatestPriceChanges } from "@/hooks/usePriceHistory"
 import { SenastePrisandringar } from "@/components/ai/PrisUtkastPanel";
 import { supabase } from "@/integrations/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import ContentDeclarations from "@/components/products/ContentDeclarations";
+import { DeclarationEditor } from "@/components/products/DeclarationEditor";
+import { readDeclarations, type Declaration } from "@/lib/productDeclarations";
 import BarcodeDisplay from "@/components/barcode/BarcodeDisplay";
 import { generateEAN13 } from "@/lib/barcode";
 import { format } from "date-fns";
@@ -239,6 +243,11 @@ export default function Products() {
   const [filterCategory, setFilterCategory] = useState<string>("all");
   /** Kommer man från en bild markeras varans rad en stund. */
   const [searchParams] = useSearchParams();
+  const [contentView, setContentView] = useState(false);
+  const [declarationProduct, setDeclarationProduct] = useState<Declaration | null>(null);
+  const [allergenConfirmation, setAllergenConfirmation] = useState(false);
+  const declarations = useQuery({ queryKey: ["product-declarations"], queryFn: readDeclarations });
+  useEffect(() => { if (searchParams.get("vy") === "innehall") setContentView(true); }, [searchParams]);
   const [markedId, setMarkedId] = useState<string | null>(null);
   useEffect(() => {
     const id = searchParams.get("markera");
@@ -476,6 +485,7 @@ export default function Products() {
   };
 
   const openAdd = () => {
+    setAllergenConfirmation(false);
     setEditId(null);
     setFormState({
       name: "",
@@ -507,6 +517,7 @@ export default function Products() {
   };
 
   const openEdit = (p: any) => {
+    setAllergenConfirmation(false);
     setEditId(p.id);
     setFormState({
       name: p.name,
@@ -594,7 +605,8 @@ export default function Products() {
       purchase_lead_days: Math.max(0, Number(form.purchase_lead_days) || 0),
       allergens: form.allergens || [],
       may_contain: form.may_contain || [],
-      allergens_checked: true,
+      allergens_checked: allergenConfirmation ? true : form.allergens_checked,
+      ...(allergenConfirmation ? { ingredients_checked_at: new Date().toISOString() } : {}),
 
     };
 
@@ -1166,6 +1178,8 @@ export default function Products() {
     );
   };
 
+  if (contentView) return <ContentDeclarations onBack={() => setContentView(false)} />;
+
   return (
     <div className="p-4 md:p-6 space-y-4">
       {/* Header */}
@@ -1181,6 +1195,7 @@ export default function Products() {
           </p>
         </div>
         <div className="flex gap-2 flex-wrap">
+          <Button variant="outline" size="sm" onClick={() => setContentView(true)}>Innehållsdeklaration</Button>
           {productsWithout > 0 && (
             <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={generateAllBarcodes}>
               <Tag className="h-3.5 w-3.5" /> Generera alla streckkoder ({productsWithout})
@@ -1214,6 +1229,12 @@ export default function Products() {
       />
 
       <ProductImportDialog open={importOpen} onOpenChange={setImportOpen} />
+      <Dialog open={Boolean(declarationProduct)} onOpenChange={v => { if (!v) setDeclarationProduct(null); }}>
+        <DialogContent className="max-h-[90vh] supports-[height:100dvh]:max-h-[90dvh] overflow-y-auto">
+          <DialogHeader><DialogTitle>Innehållsdeklaration: {declarationProduct?.name}</DialogTitle></DialogHeader>
+          {declarationProduct && <DeclarationEditor key={declarationProduct.id} product={declarationProduct} onSaved={() => { setDeclarationProduct(null); qc.invalidateQueries({ queryKey: ["product-declarations"] }); qc.invalidateQueries({ queryKey: ["products"] }); }} />}
+        </DialogContent>
+      </Dialog>
 
       <ProductImageBulkUpload open={imageUploadOpen} onOpenChange={setImageUploadOpen} />
 
@@ -1543,6 +1564,10 @@ export default function Products() {
             </div>
             {/* Allergener — används för varning vid kundbeställningar */}
             <div>
+              {editId && <Button variant="outline" className="mb-3" disabled={!declarations.data?.some(p => p.id === editId)} onClick={() => {
+                const declaration = declarations.data?.find(p => p.id === editId);
+                if (declaration) { setDialogOpen(false); setDeclarationProduct(declaration); }
+              }}>Ingrediensförteckning och innehållsdeklaration</Button>}
               <Label className="text-xs">Allergener i varan</Label>
               <div className="mt-1 flex flex-wrap gap-1">
                 {ALLERGENS.map((a) => {
@@ -1601,10 +1626,10 @@ export default function Products() {
                   );
                 })}
               </div>
-              <p className="mt-1 text-[10px] text-muted-foreground">
-                Spårmärkning visas separat från deklarerade allergener. Sparar du produkten räknas allergenerna som
-                kontrollerade.
-              </p>
+              <label className="mt-3 flex min-h-11 items-start gap-2 text-sm">
+                <Checkbox checked={allergenConfirmation} onCheckedChange={v => setAllergenConfirmation(Boolean(v))} />
+                Jag bekräftar allergener och spårmärkning mot ingredienserna eller leverantörsspecifikationen.
+              </label>
             </div>
 
 

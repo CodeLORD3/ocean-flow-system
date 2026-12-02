@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { gearCategoryForLot, lotIdsFromParam, lotQrImage } from "@/lib/foodLabelLot";
 import type { Json, TablesInsert } from "@/integrations/supabase/types";
+import { markIngredientAllergens, readDeclarations } from "@/lib/productDeclarations";
 
 const targets = {
   settings: { table: "label_settings", key: "key", fields: ["key", "value"] },
@@ -105,12 +106,17 @@ async function loadLabelLot(lotId: string): Promise<LabelLot> {
 async function handleRequest(request: Record<string, unknown>, parti: LabelLot | null) {
   switch (request.typ) {
     case "hamta": {
-      const [settings, family_edits, article_edits, auth] = await Promise.all([
-        readAll("settings"), readAll("family_edits"), readAll("article_edits"), supabase.auth.getUser(),
+      const [settings, family_edits, article_edits, auth, declarations] = await Promise.all([
+        readAll("settings"), readAll("family_edits"), readAll("article_edits"), supabase.auth.getUser(), readDeclarations(),
       ]);
       if (auth.error) throw auth.error;
       if (!auth.data.user) throw new Error("Du behöver vara inloggad");
-      return { settings, family_edits, article_edits, user: { id: auth.data.user.id }, parti };
+      return { settings, family_edits, article_edits, user: { id: auth.data.user.id }, parti,
+        declarations: declarations.filter(p => p.active).map(p => ({ id: p.id, sku: p.sku, name: p.name, category: p.category,
+          ingredients_text: p.ingredients_text, marked_ingredients: markIngredientAllergens(p.ingredients_text || "", p.allergens || []),
+          allergens: p.allergens, may_contain: p.may_contain, source: p.effective_source,
+          sub_ingredients_missing: p.sub_ingredients_missing, declaration_not_required: p.declaration_not_required,
+          checked_at: p.ingredients_checked_at, shelf_life_days: p.shelf_life_days })) };
     }
     case "upsert": {
       const target = labelTarget(request.tabell);
@@ -164,12 +170,14 @@ export default function Etiketter() {
     if (ids.length) { setQueue(ids); setPosition(0); }
   }, [location.pathname, location.search]);
   const lotId = queue[position] ?? null;
-  const lotQuery = useQuery({ queryKey: ["etikett-parti", lotId], queryFn: () => loadLabelLot(lotId!), enabled: !!lotId, staleTime: Infinity });
+  const lotQuery = useQuery({ queryKey: ["etikett-parti", lotId], queryFn: () => { if (!lotId) throw new Error("Inget parti valt"); return loadLabelLot(lotId); }, enabled: !!lotId, staleTime: Infinity });
   const partiRef = useRef<LabelLot | null>(null);
   partiRef.current = lotId ? lotQuery.data ?? null : null;
   const finish = () => { setQueue([]); setPosition(0); navigate("/etiketter", { replace: true }); };
   const [html, setHtml] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [frameVersion, setFrameVersion] = useState(0);
+  useEffect(() => { if (location.pathname === "/etiketter") setFrameVersion(v => v + 1); }, [location.pathname, location.key]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -191,6 +199,13 @@ export default function Etiketter() {
       if (!frame || !isLabelMessage(event, frame)) return;
       const request = event.data as Record<string, unknown>;
       try {
+        if (request.typ === "oppna_produkt") {
+          const id = request.product_id;
+          if (id !== null && (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id))) throw new Error("Ogiltig produkt");
+          navigate(typeof id === "string" ? `/products?markera=${encodeURIComponent(id)}` : "/products?vy=innehall");
+          frame.postMessage({ kanal: "etiketter", svarPa: request.id, ok: true, data: null }, "*");
+          return;
+        }
         const data = await handleRequest(request, partiRef.current);
         if (iframeRef.current?.contentWindow === frame) {
           frame.postMessage({ kanal: "etiketter", svarPa: request.id, ok: true, data }, "*");
@@ -204,7 +219,7 @@ export default function Etiketter() {
     };
     window.addEventListener("message", listener);
     return () => window.removeEventListener("message", listener);
-  }, []);
+  }, [navigate]);
 
   if (error) return <p role="alert" className="text-destructive">{error}</p>;
   if (html === null) return <p role="status" className="text-muted-foreground">Laddar etiketter …</p>;
@@ -222,6 +237,6 @@ export default function Etiketter() {
   );
   if (lotId && lotQuery.isError) return <>{queueBar}<p role="alert" className="text-destructive">Partiet kunde inte hämtas: {(lotQuery.error as Error).message}</p></>;
   if (lotId && !lotQuery.data) return <>{queueBar}<p role="status" className="text-muted-foreground">Hämtar partiet …</p></>;
-  return <>{queueBar}<iframe key={lotId ?? "manuell"} ref={iframeRef} name="etiketter-inbyggd" sandbox="allow-scripts allow-modals"
+  return <>{queueBar}<iframe key={`${lotId ?? "manuell"}-${frameVersion}`} ref={iframeRef} name="etiketter-inbyggd" sandbox="allow-scripts allow-modals"
     title="Etiketter" srcDoc={html} className={LABEL_FRAME_CLASS} /></>;
 }

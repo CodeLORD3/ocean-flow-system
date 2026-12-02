@@ -248,7 +248,10 @@ export default function ProductImportDialog({ open, onOpenChange }: Props) {
         const importedCost = Number((payload as any).cost_price ?? 0);
         const sourcePatch = importedCost > 1 ? { cost_price_source: "import" } : {};
 
-        return { ...payload, ...sourcePatch, supplier_id: supplierId, parent_product_id: parentId };
+        // Accepting this reviewed import is explicit manual confirmation of any supplied allergen fields.
+        const confirmation = d.row.allergens !== null || d.row.may_contain !== null
+          ? { ingredients_checked_at: new Date().toISOString() } : {};
+        return { ...payload, ...sourcePatch, ...confirmation, supplier_id: supplierId, parent_product_id: parentId };
       };
 
 

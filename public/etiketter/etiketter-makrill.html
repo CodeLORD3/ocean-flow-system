@@ -699,6 +699,7 @@ const BRO = (() => {
     sparaSnart() { status("Sparar …"); clearTimeout(timer); timer = setTimeout(() => { ko = ko.then(sparaNu); }, 500); },
     async hamta() {
       const d = await anropa("hamta");
+      kopplaDeklarationer(d.declarations || []);
       (d.settings || []).forEach(r => { if (r.key === "foretag" && r.value) Object.assign(S, { nr: r.value.nr || S.nr, fork: r.value.fork || S.fork, ejMarke: !!r.value.ejMarke, undantagNV: !!r.value.undantagNV }); });
       (d.family_edits || []).forEach(r => { if (r.data) S.fam[r.family_id] = r.data; });
       (d.article_edits || []).forEach(r => { if (r.data) S.art[r.article_id] = r.data; });
@@ -711,7 +712,8 @@ const BRO = (() => {
       for (let i = 0; i < lista.length; i += 100) await anropa("upsert", { tabell: "articles", rader: lista.slice(i, i + 100) });
       await anropa("upsert", { tabell: "settings", rader: [{ key: "register_version", value: version }] });
     },
-    logga(rad) { anropa("logga", { rad }).catch(e => status("Utskriften loggades inte: " + e.message, true)); }
+    logga(rad) { anropa("logga", { rad }).catch(e => status("Utskriften loggades inte: " + e.message, true)); },
+    oppnaProdukt(id) { anropa("oppna_produkt", { product_id: id || null }).catch(e => status(e.message, true)); }
   };
 })();
 const spara = () => { if (INBYGGD) BRO.sparaSnart(); else { try { localStorage.setItem(NYCKEL, JSON.stringify(S)); } catch (e) {} } };
@@ -760,7 +762,21 @@ const viktText = g => g >= 1000 ? (g / 1000).toLocaleString("sv-SE", { maximumFr
 const sifferhojd = g => g <= 50 ? 2 : g <= 200 ? 3 : g <= 1000 ? 4 : 6;
 const famAv = p => S.fam[p.fam] || {};
 const artAv = p => S.art[p.id] || {};
-const ingrAv = p => { const f = famAv(p); return typeof f.ingr === "string" ? f.ingr : (p.ingr || ""); };
+const ingrAv = p => { if (INBYGGD) return p.deklaration ? (p.deklaration.marked_ingredients || "") : ""; const f = famAv(p); return typeof f.ingr === "string" ? f.ingr : (p.ingr || ""); };
+function kopplaDeklarationer(rows) {
+  const grupper = { "Sillar": "sill", "Såser & Röror": "sas", "Såser, Röror & Sylt": "sas", "Varmkök": "mat", "Skaldjur": "skaldjur", "Färsk Fisk": "fisk", "Fisk": "fisk" };
+  rows.forEach(d => {
+    let p = P.find(x => x.id === d.sku);
+    if (!p && !d.declaration_not_required) {
+      const grp = grupper[d.category] || "mat";
+      p = { id: d.sku, fam: d.sku, grp, namn: d.name, vikt: null, hb: d.shelf_life_days || null, erp: d.allergens || [], alg: d.allergens || [], kan: d.may_contain || [], ingr: null, anm: [] };
+      P.push(p);
+    }
+    if (p) { p.deklaration = d; p.erp = d.allergens || []; p.alg = d.allergens || []; p.kan = d.may_contain || []; }
+  });
+  P.sort((a,b) => ORDNING.indexOf(a.grp)-ORDNING.indexOf(b.grp) || a.namn.localeCompare(b.namn,"sv") || a.id.localeCompare(b.id));
+}
+const deklarationSaknas = p => !!GRP[p.grp].ingr && !ingrAv(p).trim();
 const betAv = p => { const f = famAv(p); return (typeof f.bet === "string" ? f.bet : (p.bet || "")).trim(); };
 const hbAv = p => artAv(p).hb || p.hb || null;                 /* hållbarhet rättas per artikel, inte per familj */
 const oppenAv = p => famAv(p).oppen || p.hbOppen || null;
@@ -818,17 +834,18 @@ function nvVarningar(p) {
 function brister(p) {
   const b = [], g = GRP[p.grp], f = famAv(p), ingr = ingrAv(p).trim(), hb = hbAv(p);
   if (!utanMarke(p) && !String(S.nr || "").trim()) b.push("Godkännandenummer för identifieringsmärket saknas.");
-  if (g.ingr && !ingr) b.push("Innehållsförteckning saknas.");
+  if (g.ingr && !ingr) b.push("Ingrediensförteckning saknas i produktregistret. Deklarationsetiketten kan inte skrivas ut.");
+  if (g.ingr && p.deklaration && p.deklaration.sub_ingredients_missing) b.push("Underingredienser från leverantörsspecifikation saknas. Förteckningen är ofullständig.");
   if (g.ingr && ingr) {
     if ((ingr.match(/\*/g) || []).length % 2 || /\*\*/.test(ingr)) b.push("Stjärnorna i innehållsförteckningen går inte ihop. Varje allergen ska stå mellan två enkla stjärnor, till exempel *ägg*.");
     else if (((p.alg || p.erp || []).length || (p.saknarAlg || []).length) && !framhavda(ingr).length) b.push("Ingen allergen är framhävd i innehållsförteckningen, trots att varan har allergener.");
   }
-  if (STOPP[p.fam] && typeof f.ingr !== "string") b.push(STOPP[p.fam]);
+  if (STOPP[p.fam] && typeof f.ingr !== "string" && !(INBYGGD && ingr)) b.push(STOPP[p.fam]);
   if (!hb) b.push("Hållbarhet saknas.");
   if (hb && g.datum === "sfd" && hb > 60) b.push("Sista förbrukningsdag om " + hb + " dagar i kyl är orimligt. Varan är troligen fryst och ska märkas på annat sätt.");
   if (KRAV_BET.includes(p.fam) && !betAv(p)) b.push("Beskrivande beteckning saknas. Namnet är ett fantasinamn och säger inte vad varan är.");
   if (g.ingr && !nvAv(p) && !S.undantagNV) b.push("Näringsdeklaration saknas. Fyll i värdena, eller bekräfta undantaget under Företag om det gäller er.");
-  if (!f.ok) b.push("Uppgifterna är inte markerade som kontrollerade.");
+  if (!f.ok || (INBYGGD && g.ingr && !p.deklaration?.checked_at)) b.push("Uppgifterna är inte markerade som kontrollerade.");
   return b;
 }
 function farg(p) {
@@ -946,6 +963,7 @@ const val = () => ({ pack: franIso(F.pack || isoIdag()), ord: F.ord, vikt: parti
   upptinad: F.upptinad, metod: F.metod, omrade: String(F.omrade || "") });
 /* Vad som måste fyllas i för partiet innan utskrift. Tom sträng betyder att inget hindrar. */
 function hinder(p) {
+  if (deklarationSaknas(p)) return "Ingrediensförteckning saknas i produktregistret. Deklarationsetiketten kan inte skrivas ut. Öppna produkten och fyll i förteckningen.";
   const o = val();
   if (partiAktiv()) {
     const v = vikterAv();
@@ -1027,7 +1045,8 @@ function ritaRatta() {
   if (g.ingr) r += '<label for="r-sot">Sötningsmedel</label><select id="r-sot">' + alt(["", "innehåller sötningsmedel", "innehåller socker och sötningsmedel"], f.sot || "") + "</select>";
   r += "</div>";
   if (g.ingr) {
-    r += '<label for="r-ingr" style="display:block;margin:10px 0 4px">Innehållsförteckning i fallande viktordning. Skriv allergener mellan *stjärnor*, och mängd i procent för det som nämns i namnet.</label><textarea id="r-ingr">' + esc(ingrAv(p)) + "</textarea>";
+    if (INBYGGD) r += '<p>Ingrediensförteckning från produktregistret. Källa: ' + esc(p.deklaration?.source || "saknas") + '.</p><p>' + esc(p.deklaration?.ingredients_text || "Ingrediensförteckning saknas") + '</p><button type="button" class="knapp lj" id="r-produkt">Öppna produkten</button>';
+    else r += '<label for="r-ingr" style="display:block;margin:10px 0 4px">Innehållsförteckning i fallande viktordning. Skriv allergener mellan *stjärnor*, och mängd i procent för det som nämns i namnet.</label><textarea id="r-ingr">' + esc(ingrAv(p)) + "</textarea>";
     const n = f.nv || p.nvFor || {};
     r += '<p style="margin:12px 0 0">Näringsvärde per 100 g. Trycks när alla åtta fält är ifyllda, och avrundas enligt reglerna.</p><div class="nvfalt">' +
       NV.map(([k, t]) => '<div><label for="nv-' + k + '">' + t + '</label><input type="text" inputmode="decimal" id="nv-' + k + '" value="' + esc(n[k] == null ? "" : n[k]) + '"></div>').join("") + "</div>";
@@ -1088,7 +1107,7 @@ $("#ratta").addEventListener("input", e => {
   /* Bara listan över anmärkningar ritas om här: formuläret får inte byggas om medan man skriver i det. */
   spara(); ritaLista(); ritaForhand(); ritaAnm();
 });
-$("#ratta").addEventListener("click", e => { if (e.target.id === "r-noll") { const p = valtP(); delete S.fam[p.fam]; delete S.art[p.id]; spara(); ritaLista(); ritaKontroll(); ritaForhand(); } });
+$("#ratta").addEventListener("click", e => { if (e.target.id === "r-produkt") BRO.oppnaProdukt(valtP()?.deklaration?.id); if (e.target.id === "r-noll") { const p = valtP(); delete S.fam[p.fam]; delete S.art[p.id]; spara(); ritaLista(); ritaKontroll(); ritaForhand(); } });
 $("#nr").value = S.nr; $("#ejm").checked = !!S.ejMarke; $("#unv").checked = !!S.undantagNV; $("#fork").value = S.fork || KONFIG.egForkortning;
 $("#ftg").textContent = KONFIG.foretag + ", " + KONFIG.adress;
 const omStat = () => { spara(); ritaLista(); ritaAnm(); ritaForhand(); };
@@ -1117,6 +1136,7 @@ $("#impfil").addEventListener("change", e => {
 /* Lägger valt antal etiketter i utskriftsytan och sätter sidstorleken till etikettens mått. */
 function forbered() {
   const p = valtP(), u = $("#utskrift");
+  if (!p || deklarationSaknas(p)) { u.innerHTML = ""; return 0; }
   /* Förifyllt parti: en etikett per förpackning med just den förpackningens vikt. */
   const lista = partiAktiv() ? vikterAv().ut.map(g => Object.assign(val(), { vikt: g })) : Array.from({ length: Math.max(1, Math.min(200, heltal(F.antal, 1, 200) || 1)) }, () => val());
   const h = Math.max(...lista.map(o => hojdMm(etikett(p, o)))) + 1;
