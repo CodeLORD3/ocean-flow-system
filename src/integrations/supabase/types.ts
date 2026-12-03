@@ -23169,6 +23169,7 @@ export type Database = {
       temporary_product_archive: {
         Row: {
           archived_at: string
+          prev_bookable_online: boolean | null
           product_id: string
           reason: string | null
           restore_on: string
@@ -23177,6 +23178,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           archived_at?: string
+          prev_bookable_online?: boolean | null
           product_id: string
           reason?: string | null
           restore_on: string
@@ -23184,6 +23186,7 @@ export type Database = {
         }
         Update: {
           archived_at?: string
+          prev_bookable_online?: boolean | null
           product_id?: string
           reason?: string | null
           restore_on?: string
