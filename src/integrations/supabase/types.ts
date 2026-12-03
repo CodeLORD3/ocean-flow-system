@@ -27488,6 +27488,10 @@ export type Database = {
         Args: { _day?: string; _store_id: string }
         Returns: Json
       }
+      haccp_dispatch_breach: {
+        Args: { _chill: number; _frozen: number }
+        Returns: boolean
+      }
       haccp_dokument_lista: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -27495,6 +27499,10 @@ export type Database = {
           sokvag: string
           version: string
         }[]
+      }
+      haccp_instrument_create: {
+        Args: { _name: string; _placement: string; _store_id: string }
+        Returns: string
       }
       haccp_store_roles_set: {
         Args: {
@@ -27516,6 +27524,10 @@ export type Database = {
         Returns: Json
       }
       haccp_week_can_sign: { Args: { _store_id: string }; Returns: boolean }
+      haccp_week_check_missing: {
+        Args: { _approved_count: number; _day: string }
+        Returns: boolean
+      }
       haccp_week_get: {
         Args: { _store_id: string; _week_start: string }
         Returns: Json

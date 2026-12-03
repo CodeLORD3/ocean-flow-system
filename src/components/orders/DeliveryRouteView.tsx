@@ -12,6 +12,7 @@ import { CustomerOrder, ORDER_STATUS_LABELS } from "@/lib/customerOrders";
 import { printPackList } from "@/lib/customerOrderPackListPdf";
 import { CurrencyAmount } from "@/components/orders/CurrencyAmount";
 import { getStoreCurrency } from "@/lib/currency";
+import DispatchTempButton from "@/components/foodsafety/DispatchTempButton";
 
 const nf = (v: unknown, d = 2) =>
   Number(v ?? 0).toLocaleString("sv-SE", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -143,6 +144,7 @@ export function DeliveryRouteView({
                       />
                     </p>
                   </div>
+                  {!readOnly && <DispatchTempButton kind="kundorder" orderId={o.id} />}
                   {!readOnly && !done && (
                     <Button className="h-12" onClick={() => markDelivered(o)}>
                       <CheckCircle2 className="mr-2 h-4 w-4" /> Levererad

@@ -12,6 +12,7 @@ import { NumberField } from "@/components/ui/number-field";
 import { Label } from "@/components/ui/label";
 import { ProductThumb } from "@/components/products/ProductThumb";
 import { useActiveUser } from "@/contexts/ActiveUserContext";
+import DispatchTempButton from "@/components/foodsafety/DispatchTempButton";
 import {
   usePackOrderLine,
   useUnpackOrderLine,
@@ -495,6 +496,7 @@ export function InlineOrderPacking({
       </ul>
 
       <div className="flex flex-wrap gap-2">
+        {["leverans", "postas"].includes(order.order_type) && <DispatchTempButton kind="kundorder" orderId={order.id} />}
         <SendToStoreButton order={order} />
         {allPacked && !internalStore && !["levererad", "avhamtad"].includes(order.status) && (
           <Button className="h-11" onClick={handOver}>

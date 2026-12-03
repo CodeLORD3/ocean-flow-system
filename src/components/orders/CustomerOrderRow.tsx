@@ -903,7 +903,7 @@ export function CustomerOrderRow({
                         : "Markera hämtad"}
                   </Button>
                 )}
-                {handedOver && !cancelled && (order.order_type === "leverans" || order.order_type === "postas") && <DispatchTempButton kind="kundorder" orderId={order.id} />}
+                {!readOnly && canEdit && !cancelled && (order.order_type === "leverans" || order.order_type === "postas") && <DispatchTempButton kind="kundorder" orderId={order.id} />}
                 {!readOnly && canEdit && !cancelled && handedOver && !paid && (
                   <Button
                     size="sm"

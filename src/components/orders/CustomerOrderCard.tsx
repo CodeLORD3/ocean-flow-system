@@ -53,6 +53,7 @@ import { OrderAuditLine, OrderApprovedBy } from "./OrderAuditLine";
 import { CurrencyAmount, useSekRate } from "@/components/orders/CurrencyAmount";
 import { getStoreCurrency } from "@/lib/currency";
 import { TransferOrderBox } from "./OrderTransfer";
+import DispatchTempButton from "@/components/foodsafety/DispatchTempButton";
 
 
 const nf = (v: any, d = 2) =>
@@ -450,6 +451,7 @@ export function CustomerOrderCard({
 
             {!readOnly && (
               <div className="flex flex-wrap gap-2">
+                {["leverans", "postas"].includes(order.order_type) && <DispatchTempButton kind="kundorder" orderId={order.id} />}
                 <Button variant="outline" className="h-12" onClick={printLabels}>
                   <Printer className="mr-2 h-4 w-4" /> Skriv etiketter
                 </Button>

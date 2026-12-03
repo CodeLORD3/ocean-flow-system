@@ -31,9 +31,9 @@ export default function HaccpThermometers({ storeId, today, staffName }: { store
   const add = async () => {
     if (!name.trim()) return toast.error("Ange namn eller nummer");
     setBusy(true);
-    const { error } = await db.from("instruments").insert({ name: name.trim(), placement: placement.trim() || null, store_id: storeId, instrument_type: "termometer", active: true });
+    const { error } = await db.rpc("haccp_instrument_create", { _name: name.trim(), _placement: placement.trim() || null, _store_id: storeId });
     setBusy(false);
-    if (error) return toast.error(error.message.includes("row-level") ? "Bara chef kan lägga upp termometrar" : error.message);
+    if (error) return toast.error(error.message);
     setName(""); setPlacement(""); toast.success("Termometern är upplagd"); refresh();
   };
   const saveTest = async (id: string) => {
