@@ -1,4 +1,4 @@
 - Reuse access-checked HACCP RPCs; never call service-only `haccp_day_build` from the client, so week/day permissions remain server-enforced.
 - Dispatch temperatures are entered beside shipping controls and stored by `order_dispatch_temp_register`; missing readings remain visible in the day journal rather than blocking existing fulfillment flows.
 - Weekly cleaning uses `control_records` across Monday through the journal date and becomes missing on Saturday; signed day snapshots remain unchanged.
-- Ice tests are manually approved, without an automatic tolerance; expiry is one calendar month after the latest test.
+- Ice tests are manually approved, without an automatic tolerance; expiry is one calendar month after the latest test.- Cooking from a raw lot goes only through `haccp_cook_from_raw` with a client `submission_id`, so a retried save never creates two cooked lots; lot holds are shown from `haccp_lot_holds` and DB block messages via `lotHoldMessage`.

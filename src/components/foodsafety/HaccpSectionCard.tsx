@@ -5,11 +5,13 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { haccpCommentRequired, haccpTime, type HaccpSection } from "@/lib/haccp";
+import { Link } from "react-router-dom";
 import { HaccpRegistration } from "./HaccpRegistration";
+import { HaccpCookFromRaw } from "./HaccpCookFromRaw";
 
 const statusLabels = { ok: "OK", saknas: "Saknas", avvikelse: "Avvikelse", inget_idag: "Inget i dag" };
 const markingText = "Första etiketten i varje sats är kontrollerad mot receptet (allergener, datum, sats).";
-export default function HaccpSectionCard({ section, readonly, busy, review, refresh }: { section: HaccpSection; readonly: boolean; busy: boolean; review: (comment: string) => void; refresh: () => void }) {
+export default function HaccpSectionCard({ section, storeId, readonly, busy, review, refresh }: { section: HaccpSection; storeId: string; readonly: boolean; busy: boolean; review: (comment: string) => void; refresh: () => void }) {
   const [comment, setComment] = useState(section.comment ?? "");
   const needsComment = haccpCommentRequired(section);
   return <section aria-label={section.rubrik} className={`rounded-md border border-border border-l-4 bg-card p-4 space-y-3 min-w-0 ${section.auto_status === "avvikelse" ? "border-l-destructive" : section.auto_status === "saknas" ? "border-l-warning" : section.auto_status === "ok" ? "border-l-success" : "border-l-border"}`}>
@@ -23,11 +25,16 @@ export default function HaccpSectionCard({ section, readonly, busy, review, refr
     {section.nyckel === "utlastning" && <p className="text-sm">Kylvaror högst 4 °C, frysvaror högst −18 °C. Varje skickad order ska ha temperatur.</p>}
     {section.nyckel === "nedkylning" && <p className="text-sm">Kokta skaldjur ska kylas till högst 4 °C inom fyra timmar (240 minuter).</p>}
     {section.nyckel === "avvikelser" && <p className="text-sm">Öppna avvikelser: <span className="font-mono tabular-nums">{section.auto_rader.length}</span></p>}
+    {section.nyckel === "kokning" && !readonly && !section.reviewed && <HaccpCookFromRaw storeId={storeId} onSaved={refresh} />}
     {section.auto_rader.length === 0 && <p className="text-sm text-muted-foreground">{section.auto_status === "saknas" ? "Underlag saknas för dagens kontroll." : "Inga registreringar i dag."}</p>}
     <div className="divide-y divide-border">{section.auto_rader.map((row, i) => <div className="py-3 space-y-1 break-words" key={row.lot_id ?? row.control_point_id ?? row.order_id ?? row.id ?? i}>
       <p className="font-medium text-sm">{row.namn ?? row.vara ?? row.rubrik ?? (row.stadning ? `Städning signerad av ${row.stadning}` : "Kontroll")}</p>
       {row.parti && <p className="font-mono text-sm">Parti {row.parti}</p>}
       {"leverantor" in row && <p className="text-sm">Leverantör: {row.leverantor || "Saknas"}. Temperatur: <span className="font-mono">{row.temperatur ?? "Saknas"}</span> °C</p>}
+      {row.sparr && <div role="alert" className="rounded-md border border-destructive bg-destructive/10 p-2 text-sm text-destructive">
+        <p className="font-medium">Spärrat: får inte säljas, plockas, flyttas eller märkas</p>
+        {(row.sparr_avvikelser ?? []).map((d: any) => <Link key={d.id} className="block underline min-h-11 py-2" to={`/food-safety?avvikelse=${d.id}`}>Avvikelse: {d.title}</Link>)}
+      </div>}
       {row.bast_fore && <p className="text-sm">Bäst före <span className="font-mono">{row.bast_fore}</span></p>}
       {row.control_point_id && (row.period === "vecka"
         ? <p className="text-sm">Veckokontroll från <span className="font-mono">{row.vecka_fran}</span>: {row.antal > 0 ? "signerad denna vecka" : "inte signerad denna vecka, senast lördag"}</p>

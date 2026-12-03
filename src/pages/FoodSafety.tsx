@@ -1,5 +1,8 @@
 import { useUnsavedChanges } from "@/lib/unsavedChanges";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import {
   AlertTriangle,
@@ -65,6 +68,12 @@ import {
   type Deviation,
 } from "@/hooks/useFoodSafety";
 
+export const closeMissing = (d: Partial<Deviation>) => [
+  !d.root_cause?.trim() && "rotorsak",
+  !d.corrective_action?.trim() && "korrigerande åtgärd",
+  !d.verification?.trim() && "verifiering",
+].filter(Boolean) as string[];
+
 const dateFmt = (v: string | null) => (v ? new Date(v).toLocaleDateString("sv-SE") : "—");
 
 export default function FoodSafety() {
@@ -85,6 +94,15 @@ export default function FoodSafety() {
   const [values, setValues] = useState<Record<string, string>>({});
   const [pointForm, setPointForm] = useState<Partial<ControlPoint> | null>(null);
   const [devForm, setDevForm] = useState<(Partial<Deviation> & { close?: boolean }) | null>(null);
+  const [closeTried, setCloseTried] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [tab, setTab] = useState(searchParams.get("avvikelse") ? "deviations" : "today");
+  const linkedId = searchParams.get("avvikelse");
+  const { data: linkedDeviation } = useQuery({
+    queryKey: ["deviation_link", linkedId], enabled: !!linkedId,
+    queryFn: async () => { const { data, error } = await supabase.from("deviations").select("*").eq("id", linkedId!).maybeSingle(); if (error) throw error; return data as Deviation | null; },
+  });
+  useEffect(() => { if (linkedDeviation) { setDevForm(linkedDeviation); setTab("deviations"); setSearchParams({}, { replace: true }); } }, [linkedDeviation, setSearchParams]);
   const [reqForm, setReqForm] = useState<any>(null);
   const [instForm, setInstForm] = useState<any>(null);
   const [trendPoint, setTrendPoint] = useState<ControlPoint | null>(null);
@@ -133,13 +151,19 @@ export default function FoodSafety() {
       toast.error("Avvikelsen behöver en beskrivning.");
       return;
     }
+    if (close) {
+      const missing = closeMissing(devForm);
+      if (missing.length) { setCloseTried(true); toast.error(`Avvikelsen kan inte stängas. Fyll i ${missing.join(", ")}.`); return; }
+    }
     try {
       const form = { ...devForm, close: close || !!devForm.close };
       await saveDeviation.mutateAsync(form);
       toast.success(form.close ? "Avvikelsen är stängd." : "Avvikelsen är sparad.");
       setDevForm(null);
+      setCloseTried(false);
     } catch (e: any) {
       toast.error(e.message || "Avvikelsen kunde inte sparas.");
+      return;
     }
   };
 
@@ -195,7 +219,7 @@ export default function FoodSafety() {
         </div>
       </div>
 
-      <Tabs defaultValue="today">
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="h-9">
           <TabsTrigger value="today" className="text-xs">
             Att göra idag
@@ -591,7 +615,7 @@ export default function FoodSafety() {
       </Dialog>
 
       {/* Avvikelse */}
-      <Dialog open={!!devForm} onOpenChange={(o) => !o && setDevForm(null)}>
+      <Dialog open={!!devForm} onOpenChange={(o) => { if (!o) { setDevForm(null); setCloseTried(false); } }}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="text-sm">
@@ -625,12 +649,14 @@ export default function FoodSafety() {
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs">Korrigerande åtgärd</Label>
+                <Label className="text-xs">Korrigerande åtgärd (krävs för att stänga)</Label>
                 <Input
                   value={devForm.corrective_action ?? ""}
                   onChange={(e) => setDevForm({ ...devForm, corrective_action: e.target.value })}
                   className="h-8 text-xs"
+                  aria-invalid={closeTried && !devForm.closed_at && !devForm.corrective_action?.trim()}
                 />
+                {closeTried && !devForm.closed_at && !devForm.corrective_action?.trim() && <p className="text-xs text-destructive">Skriv vilken korrigerande åtgärd som gjorts innan avvikelsen stängs.</p>}
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
                 <div className="space-y-1">

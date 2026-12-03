@@ -1,3 +1,4 @@
+import { lotHoldMessage } from "@/lib/lotHold";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -149,7 +150,7 @@ async function handleRequest(request: Record<string, unknown>, parti: LabelLot |
     }
     case "logga": {
       const { error } = await supabase.from("label_print_log").insert(labelPrintRow(request.rad));
-      if (error) throw error;
+      if (error) throw new Error(lotHoldMessage(error));
       return null;
     }
     default: throw new Error("Okänd begäran");

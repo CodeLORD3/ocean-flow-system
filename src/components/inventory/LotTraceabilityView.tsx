@@ -29,6 +29,7 @@ import LineageGraphView from "@/components/inventory/LineageGraphView";
 import { ProductThumb } from "@/components/products/ProductThumb";
 import { EmptyState } from "@/components/EmptyState";
 import LotDocumentsPanel from "@/components/inventory/LotDocumentsPanel";
+import LotHoldNotice from "@/components/inventory/LotHoldNotice";
 import ParasiteFreezePanel from "@/components/inventory/ParasiteFreezePanel";
 import BivalvePanel from "@/components/inventory/BivalvePanel";
 import LotPricePanel from "@/components/inventory/LotPricePanel";
@@ -1059,6 +1060,7 @@ export default function LotTraceabilityView({
                         />
                       </Sektion>
                     )}
+                    <LotHoldNotice lotId={lot.id} />
                     <Sektion title="Frysbehandling (parasiter)">
                       <ParasiteFreezePanel lotId={lot.id} />
                     </Sektion>
