@@ -51,9 +51,9 @@ export default function DispatchTempButton({ kind, orderId }: { kind: DispatchKi
     return data as { chill_temp_c: number; frozen_temp_c: number | null; status: string; recorded_by_name: string; recorded_at: string } | null;
   } });
   if (isLoading) return null;
-  if (data) return <span className={`inline-flex items-center gap-1 text-[11px] ${data.status === "avvikelse" ? "text-destructive" : "text-muted-foreground"}`}><Thermometer className="h-3.5 w-3.5 shrink-0" /><span className="font-mono">{data.chill_temp_c} °C{data.frozen_temp_c !== null ? ` / ${data.frozen_temp_c} °C` : ""}</span> {data.recorded_by_name}, {haccpTime(data.recorded_at)}</span>;
+  if (data) return <span className={`inline-flex min-w-0 flex-wrap items-center gap-1 break-words text-sm sm:text-[11px] ${data.status === "avvikelse" ? "text-destructive" : "text-muted-foreground"}`}><Thermometer className="h-3.5 w-3.5 shrink-0" /><span className="font-mono">{data.chill_temp_c} °C{data.frozen_temp_c !== null ? ` / ${data.frozen_temp_c} °C` : ""}</span> {data.recorded_by_name}, {haccpTime(data.recorded_at)}</span>;
   return <>
-    <Button variant="outline" size="sm" className="h-7 text-[11px]" onClick={() => setOpen(true)}><Thermometer className="mr-1 h-3.5 w-3.5" />Temperatur vid utlastning</Button>
+    <Button variant="outline" size="sm" className="min-h-11 whitespace-normal text-sm sm:min-h-7 sm:text-[11px]" onClick={() => setOpen(true)}><Thermometer className="mr-1 h-3.5 w-3.5 shrink-0" />Temperatur vid utlastning</Button>
     <Dialog open={open} onOpenChange={setOpen}><DialogContent><DialogHeader><DialogTitle>Temperatur vid utlastning</DialogTitle></DialogHeader>
       <DispatchTempForm kind={kind} orderId={orderId} onSaved={() => { setOpen(false); for (const k of ["order_dispatch_temp", "haccp_day", "deviations"]) qc.invalidateQueries({ queryKey: [k] }); }} />
       <DialogFooter />

@@ -47,5 +47,5 @@
 ## HACCP omgång 1
 - [x] Två veckokontroller, veckogenomgång och butikens ansvarig/ersättare.
 - [x] Termometerregister, isvattentest och lag per kokt sats.
-- [ ] Temperatur vid utlastning i orderflöden samt dagsjournal.
-- [ ] Verifiera regler, befintliga tester och inloggad HACCP-vy; publicera inte.
+- [x] Temperatur vid utlastning i orderflöden samt dagsjournal; äldre skickade order ger inte Saknas bakåt.
+- [x] Regelprov med återställning, inloggad kontroll för Mensur/Maebel/Meja, termometerflöde och mobilkontroll; 30 berörda tester passerade. Hela sviten: 323 godkända, tre fel i orörda tester och en testfil som inte kunde laddas, 11 överhoppade. Ej publicerat.

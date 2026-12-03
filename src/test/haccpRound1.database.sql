@@ -2,7 +2,7 @@
 -- Existing lots are referenced, never updated. All temporary measurements/deviations are rolled back.
 BEGIN;
 DO $tests$
-DECLARE l uuid; cr record; term uuid; t record; store uuid:='1426d0bb-dd09-46be-9d11-bc96d203eede';
+DECLARE l uuid; cr record; term uuid; t record; shop uuid; cust uuid; stamp timestamptz; store uuid:='1426d0bb-dd09-46be-9d11-bc96d203eede';
 BEGIN
 IF public.haccp_dispatch_breach(4,-18) THEN RAISE EXCEPTION 'Exact dispatch limits must pass'; END IF;
 IF NOT public.haccp_dispatch_breach(4.1,NULL) THEN RAISE EXCEPTION 'Chilled above 4 must deviate'; END IF;
@@ -26,5 +26,15 @@ INSERT INTO instrument_ice_tests(instrument_id,tested_on,reading_c,approved,meas
 IF NOT t.approved OR t.reading_c<>10 THEN RAISE EXCEPTION 'Ice test must respect explicit approval without a tolerance'; END IF;
 INSERT INTO instrument_ice_tests(instrument_id,tested_on,reading_c,approved,measured_by_name) VALUES(term,'2026-12-03',0,false,'Rollback test') RETURNING * INTO t;
 IF t.approved THEN RAISE EXCEPTION 'Zero reading must remain manually rejected'; END IF;
+INSERT INTO shop_orders(store_id,order_week,status,notes) VALUES(store,'ROLLBACK ONLY','Packad','ROLLBACK ONLY dispatch test') RETURNING id INTO shop;
+UPDATE shop_orders SET status='Skickad' WHERE id=shop RETURNING dispatched_at INTO stamp;
+IF stamp IS NULL THEN RAISE EXCEPTION 'Newly shipped shop order must get a dispatch time'; END IF;
+IF EXISTS(SELECT 1 FROM order_dispatch_temps WHERE shop_order_id=shop) THEN RAISE EXCEPTION 'Shipment must not invent temperature readings'; END IF;
+INSERT INTO shop_orders(store_id,order_week,status,notes) VALUES(store,'ROLLBACK ONLY OLD','Skickad','ROLLBACK ONLY dispatch test') RETURNING id INTO shop;
+UPDATE shop_orders SET status='Levererad' WHERE id=shop RETURNING dispatched_at INTO stamp;
+IF stamp IS NOT NULL THEN RAISE EXCEPTION 'Already shipped legacy order must not become missing retrospectively'; END IF;
+INSERT INTO customer_orders(store_id,order_number,wanted_date,order_type,status) VALUES(store,'ROLLBACK-ONLY-DISPATCH',date '2026-12-03','postas','packad') RETURNING id INTO cust;
+UPDATE customer_orders SET handed_over_at=now(),status='levererad' WHERE id=cust RETURNING dispatched_at INTO stamp;
+IF stamp IS NULL THEN RAISE EXCEPTION 'Dispatched postal customer order must get a dispatch time'; END IF;
 END $tests$;
 ROLLBACK;
