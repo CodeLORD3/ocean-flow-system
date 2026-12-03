@@ -1571,7 +1571,7 @@ export default function Products() {
               {editId && /^(sillar|såser)/i.test(form.category || "") && declarations.data?.some(p => p.id === editId) && (
                 <div className="mb-4 rounded-md border p-3">
                   <p className="mb-2 text-sm font-medium">Innehållsförteckning</p>
-                  <DeclarationEditor key={`inline-${editId}`} product={declarations.data!.find(p => p.id === editId)!} onSaved={(al) => { setField("allergens", al as any); toast({ title: "Innehållsförteckning sparad" }); qc.invalidateQueries({ queryKey: ["product-declarations"] }); qc.invalidateQueries({ queryKey: ["products"] }); }} />
+                  <DeclarationEditor key={`inline-${editId}`} product={declarations.data!.find(p => p.id === editId)!} onSaved={(al, ok) => { setField("allergens", al as any); if (ok) setField("allergens_checked" as any, true as any); toast({ title: "Innehållsförteckning sparad" }); qc.invalidateQueries({ queryKey: ["product-declarations"] }); qc.invalidateQueries({ queryKey: ["products"] }); }} />
                 </div>
               )}
               {editId && !/^(sillar|såser)/i.test(form.category || "") && <Button variant="outline" className="mb-3" disabled={!declarations.data?.some(p => p.id === editId)} onClick={() => {

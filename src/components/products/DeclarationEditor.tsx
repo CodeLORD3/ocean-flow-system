@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { ALLERGENS } from "@/lib/catering";
 import { INGREDIENT_SOURCES, SOURCE_LABELS, type Declaration } from "@/lib/productDeclarations";
 
-export function DeclarationEditor({ product, onSaved }: { product: Declaration; onSaved: (allergens: string[]) => void }) {
+export function DeclarationEditor({ product, onSaved }: { product: Declaration; onSaved: (allergens: string[], confirmed: boolean) => void }) {
   const [text, setText] = useState(product.own_ingredients_text ?? "");
   const [source, setSource] = useState(product.own_ingredients_source || "manuell");
   const [allergens, setAllergens] = useState(product.own_allergens ?? []);
@@ -27,7 +27,7 @@ export function DeclarationEditor({ product, onSaved }: { product: Declaration; 
         ...(confirmed ? { ingredients_checked_at: new Date().toISOString(), allergens_checked: true } : {}),
       }).eq("id", product.id);
       if (failure) throw failure;
-      onSaved(allergens);
+      onSaved(allergens, confirmed);
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Kunde inte spara."); }
     finally { setBusy(false); }
   };
