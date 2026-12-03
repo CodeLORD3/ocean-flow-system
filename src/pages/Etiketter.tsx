@@ -4,7 +4,8 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { gearCategoryForLot, lotIdsFromParam, lotQrImage } from "@/lib/foodLabelLot";
+import { labelOriginFromLot, lotIdsFromParam, lotQrImage } from "@/lib/foodLabelLot";
+import { useSite } from "@/contexts/SiteContext";
 import type { Json, TablesInsert } from "@/integrations/supabase/types";
 import { labelDeclarations, markIngredientAllergens, readDeclarations } from "@/lib/productDeclarations";
 
@@ -82,11 +83,28 @@ async function readAll(target: "settings" | "family_edits" | "article_edits") {
 export interface LabelLot {
   id: string; nr: string; sku: string | null; produkt: string | null; kg: number; tillverkad: string | null;
   omrade: string | null; redskapText: string | null; redskap: string; qr: { bild: string; mm: number };
+  /** Låsta ursprungsuppgifter från partiet och stoppskäl (null = inget hindrar). */
+  metod: "Fångad" | "Odlad" | null; metodText: string | null; stopp: string | null; stoppUtanRedskap: string | null; test: boolean;
+}
+
+type LotRow = { id: string; lot_number: string; catch_area: string | null; fishing_gear: string | null; fishing_gear_code: string | null;
+  production_method: string | null; produced_on: string | null; quantity_kg: number | null; is_test?: boolean | null };
+
+async function toLabelLot(lot: LotRow, product: { sku: string | null; name: string | null } | null): Promise<LabelLot> {
+  const qr = await lotQrImage(lot.id);
+  const origin = labelOriginFromLot(lot);
+  return {
+    id: lot.id, nr: lot.lot_number, sku: product?.sku ?? null, produkt: product?.name ?? null,
+    kg: Number(lot.quantity_kg) || 0, tillverkad: lot.produced_on,
+    omrade: origin.omrade || null, redskapText: [lot.fishing_gear, lot.fishing_gear_code].filter(Boolean).join(" ") || null,
+    redskap: origin.redskap, metod: origin.metod, metodText: lot.production_method, stopp: origin.stopp, stoppUtanRedskap: labelOriginFromLot(lot, false).stopp, test: !!lot.is_test,
+    qr: { bild: qr.dataUrl, mm: qr.mm },
+  };
 }
 
 async function loadLabelLot(lotId: string): Promise<LabelLot> {
   const { data: lot, error } = await supabase.from("lots")
-    .select("id, lot_number, product_id, quantity_kg, produced_on, catch_area, fishing_gear, fishing_gear_code")
+    .select("id, lot_number, product_id, quantity_kg, produced_on, catch_area, fishing_gear, fishing_gear_code, production_method, is_test")
     .eq("id", lotId).maybeSingle();
   if (error) throw error;
   if (!lot) throw new Error("Partiet finns inte.");
@@ -94,17 +112,39 @@ async function loadLabelLot(lotId: string): Promise<LabelLot> {
     ? await supabase.from("products").select("sku, name").eq("id", lot.product_id).maybeSingle()
     : { data: null, error: null };
   if (productError) throw productError;
-  const qr = await lotQrImage(lot.id);
-  return {
-    id: lot.id, nr: lot.lot_number, sku: product?.sku ?? null, produkt: product?.name ?? null,
-    kg: Number(lot.quantity_kg) || 0, tillverkad: lot.produced_on,
-    omrade: lot.catch_area, redskapText: [lot.fishing_gear, lot.fishing_gear_code].filter(Boolean).join(" ") || null,
-    redskap: gearCategoryForLot(lot.fishing_gear_code, lot.fishing_gear),
-    qr: { bild: qr.dataUrl, mm: qr.mm },
-  };
+  return toLabelLot(lot as LotRow, product);
 }
 
-async function handleRequest(request: Record<string, unknown>, parti: LabelLot | null) {
+const text = (v: unknown, max = 80) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+/** Partiväljaren: partier i butikens och täckta butikers lager, sökbara på partinummer, artikel och leverantör. */
+async function searchLabelLots(storeId: string | null, request: Record<string, unknown>) {
+  if (!storeId) throw new Error("Välj butik för att se partierna i lagret.");
+  const { data, error } = await supabase.rpc("label_lot_choices", { _store_id: storeId, _q: text(request.q) || null, _latin: text(request.latin) || null, _art: text(request.art) || null });
+  if (error) throw error;
+  return (data ?? []).map((r) => ({ id: r.id, nr: r.lot_number, produkt: r.product_name, sku: r.sku, leverantor: r.supplier_name,
+    saldo: r.saldo_kg, mottagen: r.senast_mottagen, bastFore: r.best_before, sammaArt: r.samma_art, test: r.is_test }));
+}
+
+async function pickLabelLot(storeId: string | null, id: unknown): Promise<LabelLot> {
+  if (!storeId) throw new Error("Välj butik för att se partierna i lagret.");
+  if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) throw new Error("Ogiltigt parti");
+  const { data, error } = await supabase.rpc("label_lot_choices", { _store_id: storeId, _q: null, _latin: null, _art: null });
+  if (error) throw error;
+  let row = (data ?? []).find((r) => r.id === id);
+  if (!row) {
+    // Fler än 60 träffar: sök på partiets nummer.
+    const { data: lot } = await supabase.from("lots").select("lot_number").eq("id", id).maybeSingle();
+    if (lot?.lot_number) {
+      const res = await supabase.rpc("label_lot_choices", { _store_id: storeId, _q: lot.lot_number, _latin: null, _art: null });
+      row = (res.data ?? []).find((r) => r.id === id);
+    }
+  }
+  if (!row) throw new Error("Partiet finns inte i butikens lager.");
+  return toLabelLot({ ...row, quantity_kg: Number(row.quantity_kg) }, { sku: row.sku, name: row.product_name });
+}
+
+async function handleRequest(request: Record<string, unknown>, parti: LabelLot | null, storeId: string | null) {
   switch (request.typ) {
     case "hamta": {
       const [settings, family_edits, article_edits, auth, declarations] = await Promise.all([
@@ -148,6 +188,8 @@ async function handleRequest(request: Record<string, unknown>, parti: LabelLot |
       if (result.error) throw result.error;
       return null;
     }
+    case "partier": return searchLabelLots(storeId, request);
+    case "parti": return pickLabelLot(storeId, request.id);
     case "logga": {
       const { error } = await supabase.from("label_print_log").insert(labelPrintRow(request.rad));
       if (error) throw new Error(lotHoldMessage(error));
@@ -163,6 +205,9 @@ export default function Etiketter() {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
+  const { activeStoreId } = useSite();
+  const storeRef = useRef<string | null>(null);
+  storeRef.current = activeStoreId ?? null;
   // Kokta partier i tur och ordning. Hålls i sidan så att kön finns kvar när man byter flik.
   const [queue, setQueue] = useState<string[]>([]);
   const [position, setPosition] = useState(0);
@@ -208,7 +253,14 @@ export default function Etiketter() {
           frame.postMessage({ kanal: "etiketter", svarPa: request.id, ok: true, data: null }, "*");
           return;
         }
-        const data = await handleRequest(request, partiRef.current);
+        if (request.typ === "oppna_parti") {
+          const id = request.lot_id;
+          if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) throw new Error("Ogiltigt parti");
+          navigate(`/lot/${id}`);
+          frame.postMessage({ kanal: "etiketter", svarPa: request.id, ok: true, data: null }, "*");
+          return;
+        }
+        const data = await handleRequest(request, partiRef.current, storeRef.current);
         if (iframeRef.current?.contentWindow === frame) {
           frame.postMessage({ kanal: "etiketter", svarPa: request.id, ok: true, data }, "*");
         }

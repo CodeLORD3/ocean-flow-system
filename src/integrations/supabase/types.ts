@@ -9749,8 +9749,12 @@ export type Database = {
           copies: number
           details: NonNullable<Json>
           id: string
+          is_test: boolean
           printed_at: string
           printed_by: string | null
+          test_marked_at: string | null
+          test_marked_by: string | null
+          test_reason: string | null
           weight_g: number | null
         }
         ComputedFields: never
@@ -9759,8 +9763,12 @@ export type Database = {
           copies?: number
           details?: NonNullable<Json>
           id?: string
+          is_test?: boolean
           printed_at?: string
           printed_by?: string | null
+          test_marked_at?: string | null
+          test_marked_by?: string | null
+          test_reason?: string | null
           weight_g?: number | null
         }
         Update: {
@@ -9768,8 +9776,12 @@ export type Database = {
           copies?: number
           details?: NonNullable<Json>
           id?: string
+          is_test?: boolean
           printed_at?: string
           printed_by?: string | null
+          test_marked_at?: string | null
+          test_marked_by?: string | null
+          test_reason?: string | null
           weight_g?: number | null
         }
         Relationships: []
@@ -10162,6 +10174,7 @@ export type Database = {
           invoice_date: string | null
           invoice_number: string | null
           is_bivalve: boolean
+          is_test: boolean
           is_thawed: boolean
           latin_name: string | null
           legal_entity_id: string | null
@@ -10183,6 +10196,10 @@ export type Database = {
           quantity_kg: number
           receiving_temp_c: number | null
           receiving_temp_deviation_reason: string | null
+          receiving_temp_measured_at: string | null
+          receiving_temp_recorded_at: string | null
+          receiving_temp_recorded_by: string | null
+          receiving_temp_source: string | null
           ring_reference: string | null
           seal_number: string | null
           source_currency: string | null
@@ -10193,6 +10210,9 @@ export type Database = {
           supplier_id: string | null
           supplier_lot_id: string | null
           terminated_reason: string | null
+          test_marked_at: string | null
+          test_marked_by: string | null
+          test_reason: string | null
           traceability_required: boolean
           unit_cost: number | null
           unit_cost_source: number | null
@@ -10244,6 +10264,7 @@ export type Database = {
           invoice_date?: string | null
           invoice_number?: string | null
           is_bivalve?: boolean
+          is_test?: boolean
           is_thawed?: boolean
           latin_name?: string | null
           legal_entity_id?: string | null
@@ -10265,6 +10286,10 @@ export type Database = {
           quantity_kg?: number
           receiving_temp_c?: number | null
           receiving_temp_deviation_reason?: string | null
+          receiving_temp_measured_at?: string | null
+          receiving_temp_recorded_at?: string | null
+          receiving_temp_recorded_by?: string | null
+          receiving_temp_source?: string | null
           ring_reference?: string | null
           seal_number?: string | null
           source_currency?: string | null
@@ -10275,6 +10300,9 @@ export type Database = {
           supplier_id?: string | null
           supplier_lot_id?: string | null
           terminated_reason?: string | null
+          test_marked_at?: string | null
+          test_marked_by?: string | null
+          test_reason?: string | null
           traceability_required?: boolean
           unit_cost?: number | null
           unit_cost_source?: number | null
@@ -10325,6 +10353,7 @@ export type Database = {
           invoice_date?: string | null
           invoice_number?: string | null
           is_bivalve?: boolean
+          is_test?: boolean
           is_thawed?: boolean
           latin_name?: string | null
           legal_entity_id?: string | null
@@ -10346,6 +10375,10 @@ export type Database = {
           quantity_kg?: number
           receiving_temp_c?: number | null
           receiving_temp_deviation_reason?: string | null
+          receiving_temp_measured_at?: string | null
+          receiving_temp_recorded_at?: string | null
+          receiving_temp_recorded_by?: string | null
+          receiving_temp_source?: string | null
           ring_reference?: string | null
           seal_number?: string | null
           source_currency?: string | null
@@ -10356,6 +10389,9 @@ export type Database = {
           supplier_id?: string | null
           supplier_lot_id?: string | null
           terminated_reason?: string | null
+          test_marked_at?: string | null
+          test_marked_by?: string | null
+          test_reason?: string | null
           traceability_required?: boolean
           unit_cost?: number | null
           unit_cost_source?: number | null
@@ -27096,6 +27132,7 @@ export type Database = {
         Args: { _legal_entity_id: string; _store_id: string }
         Returns: boolean
       }
+      can_mark_test: { Args: { _user_id: string }; Returns: boolean }
       can_see_clock_store: {
         Args: { _legal_entity_id?: string; _store_id: string }
         Returns: boolean
@@ -27549,10 +27586,12 @@ export type Database = {
           version: string
         }[]
       }
+      haccp_flag_sections: { Args: { _snap: Json }; Returns: Json }
       haccp_instrument_create: {
         Args: { _name: string; _placement: string; _store_id: string }
         Returns: string
       }
+      haccp_lot_flags: { Args: { _lot_id: string }; Returns: Json }
       haccp_lot_holds: { Args: { _lot_id: string }; Returns: Json }
       haccp_store_roles_set: {
         Args: {
@@ -27637,6 +27676,29 @@ export type Database = {
       is_staff_manager: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_store_scoped: { Args: { _user_id: string }; Returns: boolean }
       is_telegram_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      label_lot_choices: {
+        Args: { _art?: string; _latin?: string; _q?: string; _store_id: string }
+        Returns: {
+          best_before: string
+          catch_area: string
+          commercial_name: string
+          fishing_gear: string
+          fishing_gear_code: string
+          id: string
+          is_test: boolean
+          latin_name: string
+          lot_number: string
+          produced_on: string
+          product_name: string
+          production_method: string
+          quantity_kg: number
+          saldo_kg: number
+          samma_art: boolean
+          senast_mottagen: string
+          sku: string
+          supplier_name: string
+        }[]
+      }
       last_name_key: { Args: { v: string }; Returns: string }
       latin_norm: { Args: { v: string }; Returns: string }
       ledger_zero_empty_costs: {
@@ -28131,6 +28193,10 @@ export type Database = {
         }
         Returns: Json
       }
+      receiving_temp_late: {
+        Args: { _measured: string; _recorded: string }
+        Returns: boolean
+      }
       reclassify_lot_product: {
         Args: { _lot_id: string; _new_product_id: string }
         Returns: Json
@@ -28234,6 +28300,10 @@ export type Database = {
       }
       set_store_membership: {
         Args: { _member: boolean; _staff_id: string; _store_id: string }
+        Returns: undefined
+      }
+      set_test_mark: {
+        Args: { _id: string; _is_test: boolean; _kind: string; _reason: string }
         Returns: undefined
       }
       set_user_access: {

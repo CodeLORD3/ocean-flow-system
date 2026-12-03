@@ -30,8 +30,11 @@ import { createWasteReport, WASTE_REASON_LABEL, type WasteReason } from "@/lib/w
 import { grossistStoreId, inkopslagerId } from "@/lib/locations";
 import { openLotLabels } from "@/lib/lotLabelPdf";
 import { useSenderMark } from "@/hooks/useEstablishments";
+import { haccpStockholmIso } from "@/lib/haccp";
 import {
+  nowLocalInput,
   parseTemp,
+  RECEIVING_TEMP_SOURCES,
   saveReceivingTemperature,
   tempLimitText,
   tempOutOfRange,
@@ -60,6 +63,8 @@ interface DraftLine {
   tempC: string;
   tempMode: TempMode;
   tempReason: string;
+  /** Värdet som redan fanns på partiet; oförändrat värde sparas inte om. */
+  tempOrig: string;
 }
 
 
@@ -80,6 +85,8 @@ export default function Arrivals() {
   const [loadingLines, setLoadingLines] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [handled, setHandled] = useState<string[]>([]);
+  const [tempMeasuredAt, setTempMeasuredAt] = useState(nowLocalInput());
+  const [tempSource, setTempSource] = useState<string>(RECEIVING_TEMP_SOURCES[0]);
 
   const { data: reports = [], isLoading } = useQuery({
     queryKey: ["pending_arrivals"],
@@ -177,6 +184,7 @@ export default function Arrivals() {
             tempC: meta?.receiving_temp_c != null ? String(meta.receiving_temp_c) : "",
             tempMode: "fersk" as TempMode,
             tempReason: meta?.receiving_temp_deviation_reason ?? "",
+            tempOrig: meta?.receiving_temp_c != null ? String(meta.receiving_temp_c) : "",
           };
         }),
       );
@@ -241,7 +249,7 @@ export default function Arrivals() {
       let tempDeviations = 0;
       for (const l of draft) {
         const t = parseTemp(l.tempC);
-        if (t === null || !l.lotId) continue;
+        if (t === null || !l.lotId || t === parseTemp(l.tempOrig)) continue;
         try {
           const res = await saveReceivingTemperature({
             lotId: l.lotId,
@@ -250,6 +258,8 @@ export default function Arrivals() {
             tempC: t,
             mode: l.tempMode,
             reason: l.tempReason.trim() || null,
+            measuredAt: haccpStockholmIso(tempMeasuredAt),
+            source: tempSource,
           });
           if (res.deviation) tempDeviations += 1;
         } catch (e: any) {
@@ -463,6 +473,20 @@ export default function Arrivals() {
             )}
           </div>
 
+          {draft.length > 0 && (
+            <div className="grid gap-2 text-xs sm:grid-cols-2">
+              <Label className="space-y-1">
+                Mottagningstemperaturen mättes
+                <Input type="datetime-local" className="h-11 text-sm" value={tempMeasuredAt} onChange={(e) => setTempMeasuredAt(e.target.value)} />
+              </Label>
+              <Label className="space-y-1">
+                Källa för temperaturen
+                <select value={tempSource} onChange={(e) => setTempSource(e.target.value)} className="h-11 w-full rounded-md border border-input bg-background px-2 text-sm">
+                  {RECEIVING_TEMP_SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </Label>
+            </div>
+          )}
           {draft.length > 0 && (
             <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
               <span>

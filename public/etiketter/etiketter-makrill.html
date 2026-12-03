@@ -711,7 +711,10 @@ const BRO = (() => {
       await anropa("upsert", { tabell: "settings", rader: [{ key: "register_version", value: version }] });
     },
     logga(rad) { anropa("logga", { rad }).catch(e => status("Utskriften loggades inte: " + e.message, true)); },
-    oppnaProdukt(id) { anropa("oppna_produkt", { product_id: id || null }).catch(e => status(e.message, true)); }
+    oppnaProdukt(id) { anropa("oppna_produkt", { product_id: id || null }).catch(e => status(e.message, true)); },
+    partier(o) { return anropa("partier", o); },
+    parti(id) { return anropa("parti", { id }); },
+    oppnaParti(id) { anropa("oppna_parti", { lot_id: id }).catch(e => status(e.message, true)); }
   };
 })();
 const spara = () => { if (INBYGGD) BRO.sparaSnart(); else { try { localStorage.setItem(NYCKEL, JSON.stringify(S)); } catch (e) {} } };
@@ -938,6 +941,33 @@ let F = {};
 /* Förifyllt parti från kokningen i Makrill ERP. null = manuellt läge, som tidigare. */
 let PARTI = null;
 const partiAktiv = () => !!PARTI && !!valt && (valt === PARTI.sku || (valtP()?.alias || []).includes(PARTI.sku));
+/* Fisk och skaldjur, råa och kokta, skrivs i Makrill ERP alltid ut från ett parti. Egen tillverkning berörs inte. */
+const kraverParti = p => INBYGGD && !!p && !!p.art && (p.grp === "fisk" || p.grp === "skaldjur");
+/* Parti som valts i partiväljaren för vald artikel. */
+let VALDPARTI = null, PARTILISTA = { nyckel: null, rader: null, fel: "" }, sokTimer = null;
+const lotAv = () => partiAktiv() ? PARTI : (kraverParti(valtP()) ? VALDPARTI : null);
+function lasFranParti(p) {
+  const L = lotAv(); if (!L || !kraverParti(p)) return;
+  Object.assign(F, { lot: L.nr, metod: L.metod || F.metod, omrade: L.omrade || "", redskap: vild(p, L.metod || F.metod) ? (L.redskap || "") : "", redskap2: "", omrok: false });
+}
+function sokPartier(tvinga) {
+  const p = valtP(); if (!kraverParti(p) || partiAktiv()) return;
+  const nyckel = p.id + "|" + String(F.partisok || "").trim();
+  if (!tvinga && PARTILISTA.nyckel === nyckel) return;
+  PARTILISTA = { nyckel, rader: null, fel: "" }; ritaPartilista();
+  BRO.partier({ q: String(F.partisok || "").trim(), latin: p.latin || "", art: p.art || "" })
+    .then(r => { if (PARTILISTA.nyckel === nyckel) { PARTILISTA.rader = r || []; ritaPartilista(); } })
+    .catch(e => { if (PARTILISTA.nyckel === nyckel) { PARTILISTA.fel = e.message; ritaPartilista(); } });
+}
+function ritaPartilista() {
+  const el = $("#f-partilista"); if (!el) return;
+  if (PARTILISTA.fel) { el.innerHTML = '<p class="partisaknas" style="margin:0">' + esc(PARTILISTA.fel) + "</p>"; return; }
+  if (!PARTILISTA.rader) { el.innerHTML = '<p class="hj" style="margin:0">Hämtar partier …</p>'; return; }
+  if (!PARTILISTA.rader.length) { el.innerHTML = '<p class="hj" style="margin:0">Inga partier i lagret matchar.</p>'; return; }
+  el.innerHTML = PARTILISTA.rader.map(r => '<button type="button" class="knapp lj" style="display:block;width:100%;text-align:left;margin:0 0 4px;white-space:normal" data-parti="' + esc(r.id) + '"><b>' + esc(r.nr) + "</b> · " + esc(r.produkt || "") +
+    (r.leverantor ? " · " + esc(r.leverantor) : "") + " · saldo " + esc(r.saldo == null ? "0" : String(r.saldo).replace(".", ",")) + " kg" + (r.bastFore ? " · bäst före " + esc(r.bastFore) : "") +
+    (r.sammaArt ? " · samma art" : "") + (r.test ? ' · <span class="partivarn">Testregistrering</span>' : "") + "</button>").join("");
+}
 /* Vikter i gram, en per förpackning, ur fältet. Det som inte går att läsa returneras separat. */
 function vikterAv() {
   const ut = [], fel = [];
@@ -964,8 +994,9 @@ function nollstall(p) {
   F = { pack: isoIdag(), ord: p.kokdatum ? "Kokt" : "Förpackad", vikt: "", lot: "", antal: 1, redskap: "", redskap2: "", upptinad: "", omrok: false, metod: d.metod, omrade: p.grp === "sill" ? "" : d.omrade };
   /* Partiet fyller i datum, ord, batch och entydigt redskap. Bekräftelsen och områdets text lämnas åt personalen. */
   if (partiAktiv()) Object.assign(F, { pack: PARTI.tillverkad || isoIdag(), ord: "Kokt", lot: PARTI.nr, redskap: vild(p, d.metod) ? (PARTI.redskap || "") : "", vikter: "" });
+  lasFranParti(p);
 }
-const val = () => ({ pack: franIso(F.pack || isoIdag()), ord: F.ord, vikt: partiAktiv() ? (vikterAv().ut[0] || null) : (talNum(F.vikt) || null), qr: partiAktiv() ? PARTI.qr : null, lot: String(F.lot || "").trim(), redskap: F.redskap, redskap2: F.redskap2,
+const val = () => ({ pack: franIso(F.pack || isoIdag()), ord: F.ord, vikt: partiAktiv() ? (vikterAv().ut[0] || null) : (talNum(F.vikt) || null), qr: lotAv() ? lotAv().qr : null, lot: String(F.lot || "").trim(), redskap: F.redskap, redskap2: F.redskap2,
   upptinad: F.upptinad, metod: F.metod, omrade: String(F.omrade || "") });
 /* Vad som måste fyllas i för partiet innan utskrift. Tom sträng betyder att inget hindrar. */
 function hinder(p) {
@@ -976,6 +1007,14 @@ function hinder(p) {
     if (!v.ut.length) return "Fyll i vikten i gram för varje förpackning, en per rad.";
     if (v.ut.length > 200) return "Högst 200 förpackningar per utskrift.";
   } else if (!o.vikt) return "Fyll i vägd nettovikt i gram.";
+  if (kraverParti(p)) {
+    const L = lotAv();
+    if (!L) return "Välj parti före utskrift.";
+    const stopp = vild(p, L.metod || F.metod) ? L.stopp : L.stoppUtanRedskap;
+    if (stopp) return stopp;
+    if (!F.omrok) return "Bekräfta att art, område och redskap stämmer med följesedeln för partiet.";
+    return "";
+  }
   if (p.art && (p.grp === "fisk" || p.grp === "skaldjur" || p.grp === "gravat")) {
     if (!o.omrade.trim()) return "Fyll i fångst- eller odlingsområde för partiet.";
     if (o.metod === "Fångad i sötvatten" && !sotvattenOk(o.omrade)) return "Sötvattensfisk ska märkas med vattnets namn och land, till exempel ”Vänern, Sverige”.";
@@ -1006,7 +1045,21 @@ function ritaForm() {
   h += '<label for="f-pack">' + (p.kokdatum ? "Kokdatum" : "Tillverkad eller förpackad") + '</label><div class="par"><input type="date" id="f-pack" value="' + F.pack + '"><select id="f-ord" aria-label="Ord på etiketten">' + alt(["Förpackad", "Tillverkad", "Kokt"], F.ord) + "</select></div>";
   if (partiAktiv()) h += '<label for="f-vikter">Vikt per förpackning (gram)</label><textarea id="f-vikter" style="min-height:90px" placeholder="en vikt per rad, t.ex.\n512\n498">' + esc(F.vikter || "") + '</textarea><span></span><p class="hj" id="f-summa" style="margin:0"></p>';
   else h += '<label for="f-vikt">Nettovikt (gram)</label><input type="number" id="f-vikt" min="1" step="1" value="' + esc(F.vikt) + '" placeholder="vägd vikt, krävs">';
-  if (p.art && p.grp === "sill") h += '<label for="f-omrade">Fångstområde (frivilligt)</label><input type="text" id="f-omrade" value="' + esc(F.omrade) + '" placeholder="t.ex. Norska havet, enligt följesedeln">';
+  const L = kraverParti(p) ? lotAv() : null;
+  if (kraverParti(p) && !partiAktiv()) {
+    h += '<label for="f-partisok">Parti</label><div><input type="search" id="f-partisok" value="' + esc(F.partisok || "") + '" placeholder="Sök partinummer, artikel eller leverantör">' +
+      (L ? '<div class="partiruta" style="margin:6px 0 0">Valt parti: <b>' + esc(L.nr) + "</b> · " + esc(L.produkt || "") + (L.test ? ' · <span class="partivarn">Testregistrering</span>' : "") + "</div>" : '<p class="partisaknas" style="margin:6px 0 0">Välj parti före utskrift.</p>') +
+      '<div id="f-partilista" style="margin-top:6px;max-height:220px;overflow-y:auto"></div></div>';
+  }
+  if (kraverParti(p)) {
+    const vildL = vild(p, F.metod);
+    h += '<label>Ursprung</label><div class="partiruta">' + (L ? "Från partiet " + esc(L.nr) + ", kan inte ändras vid utskrift.<br>Produktionsmetod: " + esc(L.metodText || "saknas") +
+      "<br>" + (F.metod === "Odlad" ? "Odlingsland: " : "Fångstområde: ") + esc(L.omrade || "saknas") + (vildL && L.metod !== "Odlad" ? "<br>Redskap: " + esc(L.redskap || ("saknas" + (L.redskapText ? " (" + L.redskapText + ")" : ""))) : "") : "Välj parti så hämtas produktionsmetod, område och redskap från partiet.") + "</div>";
+    const stopp = L ? (vild(p, L.metod || F.metod) ? L.stopp : L.stoppUtanRedskap) : null;
+    if (stopp) h += '<span></span><div><p class="partisaknas" style="margin:0">' + esc(stopp) + '</p><button type="button" class="knapp lj" data-oppna-parti="' + esc(L.id) + '" style="margin-top:4px">Öppna partiet</button></div>';
+    h += '<label for="f-omrok">Partiet</label><label style="color:inherit"><input type="checkbox" id="f-omrok"' + (F.omrok ? " checked" : "") + "> Art, område och redskap stämmer med följesedeln</label>";
+  }
+  else if (p.art && p.grp === "sill") h += '<label for="f-omrade">Fångstområde (frivilligt)</label><input type="text" id="f-omrade" value="' + esc(F.omrade) + '" placeholder="t.ex. Norska havet, enligt följesedeln">';
   else if (p.art) {
     h += '<label for="f-metod">Produktionsmetod</label><select id="f-metod">' + alt(["Fångad", "Fångad i sötvatten", "Odlad"], F.metod) + "</select>";
     h += '<label for="f-omrade">' + (F.metod === "Odlad" ? "Odlingsland" : F.metod === "Fångad i sötvatten" ? "Vatten och land" : "Fångstområde") + '</label><input type="text" id="f-omrade" value="' + esc(F.omrade) + '" placeholder="' +
@@ -1016,10 +1069,12 @@ function ritaForm() {
       (partiAktiv() ? '<span></span><p class="hj" style="margin:0">Partiet i Makrill ERP: fångstområde ' + esc(PARTI.omrade || "saknas") + ", redskap " + esc(PARTI.redskapText || "saknas") + ". Jämför med följesedeln.</p>" : "");
   }
   if (["fisk", "skaldjur", "gravat"].includes(p.grp)) h += '<label for="f-upptinad">Märks som upptinad</label><select id="f-upptinad">' + alt(["", "upptinad", "upptinat", "upptinade"], F.upptinad) + "</select>";
-  h += '<label for="f-lot">Batch</label><input type="text" id="f-lot" value="' + esc(F.lot) + '" placeholder="tomt = L + datum; helst partinumret">';
+  if (kraverParti(p)) h += '<label>Batch</label><div class="partiruta">' + (L ? esc(L.nr) : "Partinumret, när partiet är valt") + "</div>";
+  else h += '<label for="f-lot">Batch</label><input type="text" id="f-lot" value="' + esc(F.lot) + '" placeholder="tomt = L + datum; helst partinumret">';
   if (!partiAktiv()) h += '<label for="f-antal">Antal etiketter</label><input type="number" id="f-antal" min="1" max="200" value="' + F.antal + '">';
   $("#form").innerHTML = h;
   ritaSumma();
+  if (kraverParti(p) && !partiAktiv()) { ritaPartilista(); sokPartier(false); }
 }
 function ritaKontroll() { ritaAnm(); ritaRatta(); }
 function ritaAnm() {
@@ -1078,13 +1133,25 @@ function ritaForhand() {
   $("#forhand").innerHTML = ""; $("#forhand").appendChild(etikett(p, val()));
   $("#matt").textContent = "Etikettens mått: 62 × " + h + " mm. Brödtext 7,5 pt Arial ger x-höjd 1,37 mm (kravet är minst 1,2 mm). Skala inte ned utskriften.";
 }
-function valj(id) { valt = id; if ($("#skriv").disabled) { $("#skriv").disabled = false; $("#skriv").textContent = "Skriv ut"; } nollstall(valtP()); $("#utskrift").innerHTML = ""; ritaLista(); ritaForm(); ritaKontroll(); ritaForhand(); }
+function valj(id) { if (id !== valt) { VALDPARTI = null; F.partisok = ""; } valt = id; if ($("#skriv").disabled) { $("#skriv").disabled = false; $("#skriv").textContent = "Skriv ut"; } nollstall(valtP()); $("#utskrift").innerHTML = ""; ritaLista(); ritaForm(); ritaKontroll(); ritaForhand(); }
 
 $("#flikar").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { grupp = b.dataset.g; ritaFlikar(); ritaLista(); } });
 $("#sok").addEventListener("input", e => { sok = e.target.value; ritaLista(); });
 $("#lista").addEventListener("click", e => { const b = e.target.closest("button"); if (b) valj(b.dataset.id); });
+$("#form").addEventListener("click", e => {
+  const b = e.target.closest("[data-parti],[data-oppna-parti]"); if (!b) return;
+  if (b.dataset.oppnaParti) { BRO.oppnaParti(b.dataset.oppnaParti); return; }
+  const p = valtP(); b.disabled = true;
+  BRO.parti(b.dataset.parti).then(L => {
+    if (valtP() !== p) return;
+    VALDPARTI = L; const sok = F.partisok, vikt = F.vikt, antal = F.antal, pack = F.pack, ord = F.ord, upptinad = F.upptinad;
+    nollstall(p); Object.assign(F, { partisok: sok, vikt, antal, pack, ord, upptinad });
+    ritaForm(); ritaForhand(); ritaAnm();
+  }).catch(err => { b.disabled = false; alert("Partiet kunde inte hämtas: " + err.message); });
+});
 $("#form").addEventListener("input", e => {
   const k = e.target.id.replace("f-", "");
+  if (k === "partisok") { F.partisok = e.target.value; clearTimeout(sokTimer); sokTimer = setTimeout(() => sokPartier(false), 300); return; }
   F[k] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
   /* Ändras område eller redskap gäller inte den tidigare bekräftelsen längre. */
   if (["omrade", "metod", "redskap", "redskap2"].includes(k) && F.omrok) { F.omrok = false; const c = $("#f-omrok"); if (c) c.checked = false; }
@@ -1167,7 +1234,8 @@ $("#skriv").addEventListener("click", () => {
   if ((heltal(F.antal, 1, 200) || 1) > 1 && !confirm("Alla " + F.antal + " etiketter får samma vikt. Stämmer det?")) return;
   forbered();
   /* I Makrill ERP loggas varje utskrift: artikel, antal, vikt och de uppgifter som valdes. */
-  if (INBYGGD) BRO.logga({ article_id: p.id, copies: Math.max(1, Math.min(200, heltal(F.antal, 1, 200) || 1)), weight_g: v || null, details: JSON.parse(JSON.stringify(val())) });
+  const L = lotAv();
+  if (INBYGGD) BRO.logga({ article_id: p.id, copies: Math.max(1, Math.min(200, heltal(F.antal, 1, 200) || 1)), weight_g: v || null, details: JSON.parse(JSON.stringify(Object.assign(val(), L ? { qr: null, parti_id: L.id, parti: L.nr } : {}))) });
   window.print();
 });
 /* Utskrift via webbläsarens meny eller Cmd+P ska ge den valda produkten, aldrig en gammal etikett. */

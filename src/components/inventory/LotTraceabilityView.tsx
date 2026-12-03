@@ -31,6 +31,7 @@ import { EmptyState } from "@/components/EmptyState";
 import LotDocumentsPanel from "@/components/inventory/LotDocumentsPanel";
 import LotHoldNotice from "@/components/inventory/LotHoldNotice";
 import ParasiteFreezePanel from "@/components/inventory/ParasiteFreezePanel";
+import LotHaccpMarks from "@/components/inventory/LotHaccpMarks";
 import BivalvePanel from "@/components/inventory/BivalvePanel";
 import LotPricePanel from "@/components/inventory/LotPricePanel";
 import LotHistoryView from "@/components/inventory/LotHistoryView";
@@ -1061,6 +1062,7 @@ export default function LotTraceabilityView({
                       </Sektion>
                     )}
                     <LotHoldNotice lotId={lot.id} />
+                    <LotHaccpMarks lotId={lot.id} allowComplete={!storeId} />
                     <Sektion title="Frysbehandling (parasiter)">
                       <ParasiteFreezePanel lotId={lot.id} />
                     </Sektion>

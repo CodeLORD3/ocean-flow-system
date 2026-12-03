@@ -27,6 +27,27 @@ export function tempLimitText(mode: TempMode): string {
   return `${FRESH_TEMP_MIN} till ${FRESH_TEMP_MAX} grader`;
 }
 
+/** Varifrån mottagningstemperaturen kommer. "Inte dokumenterad" används bara för äldre, efterregistrerade värden. */
+export const RECEIVING_TEMP_SOURCES = ["Termometer vid mottagning", "Följesedel", "Pappersjournal"] as const;
+
+const stockholmDay = (iso: string) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm" }).format(new Date(iso));
+
+/**
+ * Efterregistrerad: mättiden är okänd, eller temperaturen registrerades i systemet en senare dag
+ * (svensk tid) än den mättes. Samma regel som databasens receiving_temp_late.
+ */
+export function receivingTempLate(measuredAt: string | null | undefined, recordedAt: string | null | undefined): boolean {
+  if (!measuredAt) return true;
+  if (!recordedAt) return false;
+  return stockholmDay(recordedAt) > stockholmDay(measuredAt);
+}
+
+/** Nu som värde för ett datetime-local-fält i svensk tid. */
+export function nowLocalInput(): string {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .format(new Date()).replace(" ", "T");
+}
+
 export function parseTemp(raw: string): number | null {
   const t = raw.trim().replace(",", ".");
   if (t === "") return null;
@@ -46,13 +67,20 @@ export async function saveReceivingTemperature(input: {
   tempC: number;
   mode: TempMode;
   reason?: string | null;
+  /** När temperaturen mättes (ISO). Krävs. */
+  measuredAt: string;
+  /** Varifrån värdet kommer, t.ex. termometer vid mottagning. Krävs. */
+  source: string;
 }): Promise<{ deviation: boolean }> {
   const breach = tempOutOfRange(input.tempC, input.mode);
+  if (!input.measuredAt || !input.source?.trim()) throw new Error("Ange mättid och källa för mottagningstemperaturen.");
 
   const { error } = await supabase
     .from("lots")
     .update({
       receiving_temp_c: input.tempC,
+      receiving_temp_measured_at: input.measuredAt,
+      receiving_temp_source: input.source,
       receiving_temp_deviation_reason: breach ? (input.reason || null) : null,
     })
     .eq("id", input.lotId);

@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "@/hooks/use-toast";
 import { Printer, MoveRight, Shuffle, Trash2, ClipboardCheck } from "lucide-react";
 import { printLotLabelById } from "@/lib/lotQrLabelPdf";
+import LotHaccpMarks from "@/components/inventory/LotHaccpMarks";
 import { ToastAction } from "@/components/ui/toast";
 import { recordMovement, transferStock, lotUnitCost } from "@/lib/stockLedger";
 import { performTransformation, suggestTransformKind } from "@/lib/stockTransform";
@@ -251,6 +252,8 @@ export default function LotPage({ lotId }: { lotId: string }) {
           <Printer className="h-4 w-4 mr-1" />Skriv ut etikett igen
         </Button>
       </div>
+
+      <LotHaccpMarks lotId={lotId} />
 
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-base">Uppgifter</CardTitle></CardHeader>

@@ -30,6 +30,8 @@ export default function HaccpSectionCard({ section, storeId, readonly, busy, rev
     <div className="divide-y divide-border">{section.auto_rader.map((row, i) => <div className="py-3 space-y-1 break-words" key={row.lot_id ?? row.control_point_id ?? row.order_id ?? row.id ?? i}>
       <p className="font-medium text-sm">{row.namn ?? row.vara ?? row.rubrik ?? (row.stadning ? `Städning signerad av ${row.stadning}` : "Kontroll")}</p>
       {row.parti && <p className="font-mono text-sm">Parti {row.parti}</p>}
+      {row.test && <p className="text-sm"><span className="rounded border border-warning bg-warning/10 px-1.5 py-0.5 font-medium">Testregistrering</span>{row.test_orsak ? ` ${row.test_orsak}` : ""}</p>}
+      {"leverantor" in row && row.temperatur != null && row.efterregistrerad && <p className="text-sm"><span className="rounded border border-border bg-muted px-1.5 py-0.5 font-medium">Efterregistrerad</span> Mättid {row.temperatur_mattid ? haccpTime(row.temperatur_mattid) : "okänd"} · källa {row.temperatur_kalla || "okänd"}{row.temperatur_registrerad ? ` · registrerad ${haccpTime(row.temperatur_registrerad)}` : ""}</p>}
       {"leverantor" in row && <p className="text-sm">Leverantör: {row.leverantor || "Saknas"}. Temperatur: <span className="font-mono">{row.temperatur ?? "Saknas"}</span> °C</p>}
       {row.sparr && <div role="alert" className="rounded-md border border-destructive bg-destructive/10 p-2 text-sm text-destructive">
         <p className="font-medium">Spärrat: får inte säljas, plockas, flyttas eller märkas</p>
