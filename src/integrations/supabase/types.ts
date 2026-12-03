@@ -3738,6 +3738,8 @@ export type Database = {
           lot_id: string
           recorded_by: string | null
           status: string
+          stock_transformation_id: string | null
+          submission_id: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -3756,6 +3758,8 @@ export type Database = {
           lot_id: string
           recorded_by?: string | null
           status?: string
+          stock_transformation_id?: string | null
+          submission_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -3773,6 +3777,8 @@ export type Database = {
           lot_id?: string
           recorded_by?: string | null
           status?: string
+          stock_transformation_id?: string | null
+          submission_id?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -3809,6 +3815,13 @@ export type Database = {
             columns: ["recorded_by"]
             isOneToOne: false
             referencedRelation: "staff_access"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cooking_records_stock_transformation_id_fkey"
+            columns: ["stock_transformation_id"]
+            isOneToOne: false
+            referencedRelation: "stock_transformations"
             referencedColumns: ["id"]
           },
         ]
@@ -5868,6 +5881,7 @@ export type Database = {
           description: string
           due_date: string | null
           establishment_id: string | null
+          held_lot_id: string | null
           id: string
           immediate_action: string | null
           responsible: string | null
@@ -5890,6 +5904,7 @@ export type Database = {
           description: string
           due_date?: string | null
           establishment_id?: string | null
+          held_lot_id?: string | null
           id?: string
           immediate_action?: string | null
           responsible?: string | null
@@ -5911,6 +5926,7 @@ export type Database = {
           description?: string
           due_date?: string | null
           establishment_id?: string | null
+          held_lot_id?: string | null
           id?: string
           immediate_action?: string | null
           responsible?: string | null
@@ -5957,6 +5973,20 @@ export type Database = {
             columns: ["establishment_id"]
             isOneToOne: false
             referencedRelation: "establishments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "deviations_held_lot_id_fkey"
+            columns: ["held_lot_id"]
+            isOneToOne: false
+            referencedRelation: "lot_remaining"
+            referencedColumns: ["lot_id"]
+          },
+          {
+            foreignKeyName: "deviations_held_lot_id_fkey"
+            columns: ["held_lot_id"]
+            isOneToOne: false
+            referencedRelation: "lots"
             referencedColumns: ["id"]
           },
           {
@@ -27455,6 +27485,25 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      haccp_cook_from_raw: {
+        Args: {
+          _brine_ph: number
+          _brine_temp_c: number
+          _comment: string
+          _cook_end: string
+          _cook_start: string
+          _cooked_weight: number
+          _core_temp_c: number
+          _location_id: string
+          _raw_weight: number
+          _source_lot_id: string
+          _store_id: string
+          _submission_id: string
+          _target_product_id: string
+        }
+        Returns: Json
+      }
+      haccp_cooking_options: { Args: { _store_id: string }; Returns: Json }
       haccp_day_build: {
         Args: { _day: string; _store_id: string }
         Returns: Json
@@ -27504,6 +27553,7 @@ export type Database = {
         Args: { _name: string; _placement: string; _store_id: string }
         Returns: string
       }
+      haccp_lot_holds: { Args: { _lot_id: string }; Returns: Json }
       haccp_store_roles_set: {
         Args: {
           _deputy: string
@@ -27614,6 +27664,7 @@ export type Database = {
           pnr_masked: string
         }[]
       }
+      lot_haccp_block_reason: { Args: { _lot_id: string }; Returns: string }
       lot_parasite_block_reason: { Args: { _lot_id: string }; Returns: string }
       mail_intake_watch: { Args: Record<PropertyKey, never>; Returns: Json }
       mark_image_feature_day: {
