@@ -596,6 +596,13 @@
       "when": 1796311299315,
       "tag": "0084_haccp_dokument_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1796313004403,
+      "tag": "0085_haccp_dokument_logg",
+      "breakpoints": true
     }
   ]
 }

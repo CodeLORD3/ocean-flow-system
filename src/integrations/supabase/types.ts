@@ -8044,6 +8044,43 @@ export type Database = {
           },
         ]
       }
+      haccp_dokument_logg: {
+        Row: {
+          andrad_at: string | null
+          borttagen_at: string | null
+          created_at: string
+          filnamn: string
+          id: string
+          notifierad_at: string | null
+          sokvag: string
+          store_id: string
+          version: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          andrad_at?: string | null
+          borttagen_at?: string | null
+          created_at?: string
+          filnamn: string
+          id?: string
+          notifierad_at?: string | null
+          sokvag: string
+          store_id: string
+          version?: string | null
+        }
+        Update: {
+          andrad_at?: string | null
+          borttagen_at?: string | null
+          created_at?: string
+          filnamn?: string
+          id?: string
+          notifierad_at?: string | null
+          sokvag?: string
+          store_id?: string
+          version?: string | null
+        }
+        Relationships: []
+      }
       haccp_history_access: {
         Row: {
           created_at: string
@@ -27267,6 +27304,14 @@ export type Database = {
       haccp_day_status: {
         Args: { _day?: string; _store_id: string }
         Returns: Json
+      }
+      haccp_dokument_lista: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          andrad_at: string
+          sokvag: string
+          version: string
+        }[]
       }
       haccp_store_settings_set: {
         Args: {
