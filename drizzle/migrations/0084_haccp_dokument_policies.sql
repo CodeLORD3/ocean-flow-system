@@ -1,0 +1,4 @@
+create policy "Personal läser haccp-dokument" on storage.objects for select to authenticated using (bucket_id = 'haccp-dokument' and public.is_staff());
+create policy "Chefer lägger till haccp-dokument" on storage.objects for insert to authenticated with check (bucket_id = 'haccp-dokument' and public.is_staff_manager());
+create policy "Chefer ändrar haccp-dokument" on storage.objects for update to authenticated using (bucket_id = 'haccp-dokument' and public.is_staff_manager());
+create policy "Chefer tar bort haccp-dokument" on storage.objects for delete to authenticated using (bucket_id = 'haccp-dokument' and public.is_staff_manager());

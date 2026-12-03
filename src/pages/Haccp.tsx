@@ -13,6 +13,7 @@ import { useHaccpAction, useHaccpDay, useHaccpHistory } from "@/hooks/useHaccpDa
 import { haccpRemaining, haccpTime, haccpToday } from "@/lib/haccp";
 import HaccpSectionCard from "@/components/foodsafety/HaccpSectionCard";
 import HaccpSettings from "@/components/foodsafety/HaccpSettings";
+import HaccpDocuments from "@/components/foodsafety/HaccpDocuments";
 
 export default function Haccp() {
   const { activeStoreId, activeStoreName } = useSite();
@@ -47,6 +48,7 @@ export default function Haccp() {
         </>}
       </div>
     </>}
+    <HaccpDocuments storeId={activeStoreId} />
     {canManageSettings && date === today && <HaccpSettings key={`${activeStoreId}-${JSON.stringify(day.settings)}`} day={day} />}
     <Dialog open={reopen} onOpenChange={setReopen}><DialogContent><DialogHeader><DialogTitle>Öppna journalen igen</DialogTitle></DialogHeader><Label className="space-y-2">Anledning, minst 10 tecken<Textarea aria-label="Anledning" value={reason} onChange={e => setReason(e.target.value)} /></Label><DialogFooter><Button className="min-h-11" disabled={reason.trim().length < 10 || action.isPending} onClick={() => run("haccp_day_reopen", { _reason: reason }, () => { setReopen(false); setReason(""); setEditingHistory(true); toast.success("Dagen är återöppnad"); })}>Öppna igen</Button></DialogFooter></DialogContent></Dialog>
   </main>;

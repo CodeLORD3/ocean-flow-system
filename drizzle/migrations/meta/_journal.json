@@ -589,6 +589,13 @@
       "when": 1796306175775,
       "tag": "0083_store_order_blocks_staff_read",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1796311299315,
+      "tag": "0084_haccp_dokument_policies",
+      "breakpoints": true
     }
   ]
 }
