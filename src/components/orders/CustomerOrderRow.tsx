@@ -1,3 +1,4 @@
+import DispatchTempButton from "@/components/foodsafety/DispatchTempButton";
 import { sortLinesByCategory } from "@/lib/productCategories";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -902,6 +903,7 @@ export function CustomerOrderRow({
                         : "Markera hämtad"}
                   </Button>
                 )}
+                {handedOver && !cancelled && (order.order_type === "leverans" || order.order_type === "postas") && <DispatchTempButton kind="kundorder" orderId={order.id} />}
                 {!readOnly && canEdit && !cancelled && handedOver && !paid && (
                   <Button
                     size="sm"

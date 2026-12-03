@@ -1,3 +1,4 @@
+import DispatchTempButton from "@/components/foodsafety/DispatchTempButton";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import React, { useState, useMemo } from "react";
 import { fetchPurchaseLeadDays, purchaseDateFor } from "@/lib/purchaseLead";
@@ -280,7 +281,8 @@ function WholesaleOrderAccordionRow({
         <div className="space-y-3 border-t border-primary/20 px-3 pb-3 pt-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs text-muted-foreground"><span className="font-semibold text-foreground">Order {displayOrderWeek(order)} — {order.stores?.name || "Okänd butik"}</span><span>Skapad {new Date(order.created_at).toLocaleString("sv-SE")}</span></div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {["Packad", "Skickad", "Levererad"].includes(order.status) && <DispatchTempButton kind="butiksorder" orderId={order.id} />}
               <Select value={order.status} onValueChange={(value) => onStatusChange(order.id, value)}>
                 <SelectTrigger className="h-8 w-[118px] text-xs sm:hidden"><SelectValue /></SelectTrigger>
                 <SelectContent>{["Ny", "Pågående", "Packad", "Skickad", "Levererad", "Avbruten"].map((status) => <SelectItem key={status} value={status}>{status}</SelectItem>)}</SelectContent>

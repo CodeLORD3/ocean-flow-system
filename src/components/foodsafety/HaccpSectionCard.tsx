@@ -19,23 +19,27 @@ export default function HaccpSectionCard({ section, readonly, busy, review, refr
     </div>
     {section.nyckel === "markning" && <p className="text-sm">{markingText}</p>}
     {section.nyckel === "mottagning" && <p className="text-sm">Färsk fisk högst 2 °C, övriga kylvaror högst 4 °C.</p>}
-    {section.nyckel === "kokning" && <p className="text-sm">Kärntemperatur minst 75 °C.</p>}
+    {section.nyckel === "kokning" && <p className="text-sm">Kärntemperatur minst 75 °C. Lagens temperatur högst 4 °C, pH sparas per sats.</p>}
+    {section.nyckel === "utlastning" && <p className="text-sm">Kylvaror högst 4 °C, frysvaror högst −18 °C. Varje skickad order ska ha temperatur.</p>}
     {section.nyckel === "nedkylning" && <p className="text-sm">Kokta skaldjur ska kylas till högst 4 °C inom fyra timmar (240 minuter).</p>}
     {section.nyckel === "avvikelser" && <p className="text-sm">Öppna avvikelser: <span className="font-mono tabular-nums">{section.auto_rader.length}</span></p>}
     {section.auto_rader.length === 0 && <p className="text-sm text-muted-foreground">{section.auto_status === "saknas" ? "Underlag saknas för dagens kontroll." : "Inga registreringar i dag."}</p>}
-    <div className="divide-y divide-border">{section.auto_rader.map((row, i) => <div className="py-3 space-y-1 break-words" key={row.lot_id ?? row.control_point_id ?? row.id ?? i}>
+    <div className="divide-y divide-border">{section.auto_rader.map((row, i) => <div className="py-3 space-y-1 break-words" key={row.lot_id ?? row.control_point_id ?? row.order_id ?? row.id ?? i}>
       <p className="font-medium text-sm">{row.namn ?? row.vara ?? row.rubrik ?? (row.stadning ? `Städning signerad av ${row.stadning}` : "Kontroll")}</p>
       {row.parti && <p className="font-mono text-sm">Parti {row.parti}</p>}
       {"leverantor" in row && <p className="text-sm">Leverantör: {row.leverantor || "Saknas"}. Temperatur: <span className="font-mono">{row.temperatur ?? "Saknas"}</span> °C</p>}
       {row.bast_fore && <p className="text-sm">Bäst före <span className="font-mono">{row.bast_fore}</span></p>}
-      {row.control_point_id && <p className="text-sm"><span className="font-mono">{row.antal} av {row.krav}</span> mätningar</p>}
+      {row.control_point_id && (row.period === "vecka"
+        ? <p className="text-sm">Veckokontroll från <span className="font-mono">{row.vecka_fran}</span>: {row.antal > 0 ? "signerad denna vecka" : "inte signerad denna vecka, senast lördag"}</p>
+        : <p className="text-sm"><span className="font-mono">{row.antal} av {row.krav}</span> mätningar</p>)}
+      {row.order_id && <p className="text-sm">Skickad <span className="font-mono">{haccpTime(row.skickad)}</span>. {row.kyl == null ? "Temperatur saknas" : <>Kyl <span className="font-mono">{row.kyl} °C</span>{row.frys != null && <> · Frys <span className="font-mono">{row.frys} °C</span></>} · {row.utlastning_status === "avvikelse" ? "Avvikelse" : "Godkänd"} · {row.registrerad_av}, {haccpTime(row.registrerad)}</>}</p>}
       {row.signerad && <p className="text-sm font-mono">{haccpTime(row.signerad)}</p>}
       {row.beskrivning && <p className="text-sm">{row.beskrivning}</p>}
       {"atgard" in row && <p className="text-sm">Omedelbar åtgärd: {row.atgard || "Saknas"}</p>}
       {(row.matningar ?? row.journaler ?? []).map((m: any, index: number) => <p className="text-sm text-muted-foreground" key={index}>
-        <span className="font-mono">{haccpTime(m.tid ?? m.start)} {m.slut ? `till ${haccpTime(m.slut)}` : ""}</span> · {m.varde === "true" ? "Ja" : m.varde === "false" ? "Nej" : m.varde ?? `${m.temperatur} °C`} · {m.status === "godkand" ? "Godkänd" : "Avvikelse"}
+        <span className="font-mono">{haccpTime(m.tid ?? m.start)} {m.slut ? `till ${haccpTime(m.slut)}` : ""}</span> · {m.varde === "true" ? "Ja" : m.varde === "false" ? "Nej" : m.varde ?? `${m.temperatur} °C`} · {m.status === "godkand" ? "Godkänd" : "Avvikelse"}{m.lag_temperatur != null || m.lag_ph != null ? <> · Lag <span className="font-mono">{m.lag_temperatur ?? "–"} °C, pH {m.lag_ph ?? "–"}</span> · {m.lag_status === "avvikelse" ? "Avvikelse" : "Godkänd"}</> : null}
       </p>)}
-      {!readonly && !section.reviewed && (row.control_point_id || (["mottagning", "kokning", "nedkylning"].includes(section.nyckel) && row.lot_id)) && <HaccpRegistration section={section.nyckel} row={row} onSaved={refresh} />}
+      {!readonly && !section.reviewed && (row.control_point_id || (["mottagning", "kokning", "nedkylning"].includes(section.nyckel) && row.lot_id) || (section.nyckel === "utlastning" && row.order_id && row.kyl == null)) && <HaccpRegistration section={section.nyckel} row={row} onSaved={refresh} />}
     </div>)}</div>
     {section.reviewed ? <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-success">
       <p className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 shrink-0" />Genomgånget av {section.reviewed_by_name}, {haccpTime(section.reviewed_at)}</p>

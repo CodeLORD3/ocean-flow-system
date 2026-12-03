@@ -610,6 +610,20 @@
       "when": 1796317318630,
       "tag": "0086_restrict_temporary_product_archive_read",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1796325345791,
+      "tag": "0087_haccp_round1_week_brine_ice_dispatch",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1796325494777,
+      "tag": "0088_customer_order_dispatch_postas",
+      "breakpoints": true
     }
   ]
 }

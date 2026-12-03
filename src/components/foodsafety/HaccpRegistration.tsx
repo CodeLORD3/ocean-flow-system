@@ -9,6 +9,8 @@ import { useRegisterMeasurement } from "@/hooks/useFoodSafety";
 import { useRegisterChilling } from "@/hooks/useRegisterChilling";
 import { useRegisterCooking } from "@/hooks/useRegisterCooking";
 import { haccpStockholmIso } from "@/lib/haccp";
+import { parseTemp } from "@/lib/haccpWeek";
+import { DispatchTempForm } from "./DispatchTempButton";
 
 export function HaccpRegistration({ section, row, onSaved }: { section: string; row: Record<string, any>; onSaved: () => void }) {
   const [value, setValue] = useState("");
@@ -16,6 +18,8 @@ export function HaccpRegistration({ section, row, onSaved }: { section: string; 
   const [end, setEnd] = useState("");
   const [startTemp, setStartTemp] = useState("");
   const [comment, setComment] = useState("");
+  const [brineTemp, setBrineTemp] = useState("");
+  const [brinePh, setBrinePh] = useState("");
   const [busy, setBusy] = useState(false);
   const measurement = useRegisterMeasurement();
   const chilling = useRegisterChilling();
@@ -34,7 +38,13 @@ export function HaccpRegistration({ section, row, onSaved }: { section: string; 
         if (error) throw error;
       } else {
         if (!start || !end || !value.trim() || !Number.isFinite(numeric(value))) throw new Error("Ange start, slut och temperatur");
-        if (section === "kokning") await cooking.mutateAsync({ lot_id: row.lot_id, cook_start: haccpStockholmIso(start), cook_end: haccpStockholmIso(end), core_temp_c: numeric(value), comment: comment || null });
+        if (section === "kokning") {
+          const bt = parseTemp(brineTemp), bp = parseTemp(brinePh);
+          if (brineTemp.trim() && bt === null) throw new Error("Ange en giltig temperatur för lagen");
+          if (brinePh.trim() && bp === null) throw new Error("Ange ett giltigt pH för lagen");
+          await cooking.mutateAsync({ lot_id: row.lot_id, cook_start: haccpStockholmIso(start), cook_end: haccpStockholmIso(end), core_temp_c: numeric(value), comment: comment || null, brine_temp_c: bt, brine_ph: bp });
+          setBrineTemp(""); setBrinePh("");
+        }
         else await chilling.mutateAsync({ lot_id: row.lot_id, start_at: haccpStockholmIso(start), end_at: haccpStockholmIso(end), start_temp_c: startTemp ? numeric(startTemp) : null, end_temp_c: numeric(value), comment: comment || null });
       }
       qc.invalidateQueries({ queryKey: ["haccp_day"] });
@@ -42,7 +52,9 @@ export function HaccpRegistration({ section, row, onSaved }: { section: string; 
     } catch (e: any) { toast.error(e.message || "Kunde inte registrera"); }
     finally { setBusy(false); }
   };
+  if (section === "utlastning") return <div className="mt-3"><DispatchTempForm kind={row.order_typ} orderId={row.order_id} onSaved={() => { qc.invalidateQueries({ queryKey: ["haccp_day"] }); onSaved(); }} /></div>;
   const yesNo = row.control_point_id && row.unit === "ja/nej";
+  const weekly = row.period === "vecka";
   const journal = section === "kokning" || section === "nedkylning";
   return <div className="mt-3 space-y-3">
     {journal && <div className="grid gap-3 sm:grid-cols-2">
@@ -52,8 +64,12 @@ export function HaccpRegistration({ section, row, onSaved }: { section: string; 
     </div>}
     {!yesNo && <Label className="block space-y-1">{section === "kokning" ? "Kärntemperatur °C" : section === "nedkylning" ? "Sluttemperatur °C" : "Temperatur °C"}
       <Input aria-label="Temperatur" className="min-h-11 font-mono" inputMode="decimal" value={value} onChange={e => setValue(e.target.value)} /></Label>}
+    {section === "kokning" && <div className="grid gap-3 sm:grid-cols-2">
+      <Label className="space-y-1">Lagens temperatur °C (högst 4)<Input aria-label="Lagens temperatur" className="min-h-11 font-mono" inputMode="decimal" value={brineTemp} onChange={e => setBrineTemp(e.target.value)} /></Label>
+      <Label className="space-y-1">Lagens pH<Input aria-label="Lagens pH" className="min-h-11 font-mono" inputMode="decimal" value={brinePh} onChange={e => setBrinePh(e.target.value)} /></Label>
+    </div>}
     {journal && <Label className="block">Kommentar<Input aria-label="Registreringskommentar" className="min-h-11" value={comment} onChange={e => setComment(e.target.value)} /></Label>}
-    <div className="flex flex-wrap gap-2">{yesNo ? <><Button className="min-h-11" variant="outline" disabled={busy} onClick={() => save(true)}>Ja</Button><Button className="min-h-11" variant="outline" disabled={busy} onClick={() => save(false)}>Nej</Button></> :
+    <div className="flex flex-wrap gap-2">{yesNo ? <><Button className="min-h-11" variant="outline" disabled={busy} onClick={() => save(true)}>{weekly ? "Signera: utfört" : "Ja"}</Button><Button className="min-h-11" variant="outline" disabled={busy} onClick={() => save(false)}>{weekly ? "Inte godkänt" : "Nej"}</Button></> :
       <Button variant="outline" className="min-h-11" disabled={busy} onClick={() => save()}>{section === "kokning" ? "Registrera kokning" : section === "nedkylning" ? "Registrera nedkylning" : "Registrera temperatur"}</Button>}</div>
   </div>;
 }

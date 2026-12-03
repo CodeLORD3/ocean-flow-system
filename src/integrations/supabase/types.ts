@@ -3724,6 +3724,10 @@ export type Database = {
       }
       cooking_records: {
         Row: {
+          brine_deviation_id: string | null
+          brine_ph: number | null
+          brine_status: string | null
+          brine_temp_c: number | null
           comment: string | null
           cook_end: string
           cook_start: string
@@ -3738,6 +3742,10 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          brine_deviation_id?: string | null
+          brine_ph?: number | null
+          brine_status?: string | null
+          brine_temp_c?: number | null
           comment?: string | null
           cook_end: string
           cook_start: string
@@ -3751,6 +3759,10 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          brine_deviation_id?: string | null
+          brine_ph?: number | null
+          brine_status?: string | null
+          brine_temp_c?: number | null
           comment?: string | null
           cook_end?: string
           cook_start?: string
@@ -4219,6 +4231,7 @@ export type Database = {
           delivery_run_at: string | null
           delivery_run_note: string | null
           delivery_street: string | null
+          dispatched_at: string | null
           estimated_total: number
           excluded_allergens: string[]
           fx_rate_at: string | null
@@ -4287,6 +4300,7 @@ export type Database = {
           delivery_run_at?: string | null
           delivery_run_note?: string | null
           delivery_street?: string | null
+          dispatched_at?: string | null
           estimated_total?: number
           excluded_allergens?: string[]
           fx_rate_at?: string | null
@@ -4354,6 +4368,7 @@ export type Database = {
           delivery_run_at?: string | null
           delivery_run_note?: string | null
           delivery_street?: string | null
+          dispatched_at?: string | null
           estimated_total?: number
           excluded_allergens?: string[]
           fx_rate_at?: string | null
@@ -8100,6 +8115,43 @@ export type Database = {
         }
         Relationships: []
       }
+      haccp_week_reviews: {
+        Row: {
+          comment: string
+          id: string
+          signed_at: string
+          signed_by_name: string
+          signed_by_staff_id: string | null
+          signed_by_user: string
+          snapshot: NonNullable<Json>
+          store_id: string
+          week_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          comment: string
+          id?: string
+          signed_at?: string
+          signed_by_name: string
+          signed_by_staff_id?: string | null
+          signed_by_user: string
+          snapshot?: NonNullable<Json>
+          store_id: string
+          week_start: string
+        }
+        Update: {
+          comment?: string
+          id?: string
+          signed_at?: string
+          signed_by_name?: string
+          signed_by_staff_id?: string | null
+          signed_by_user?: string
+          snapshot?: NonNullable<Json>
+          store_id?: string
+          week_start?: string
+        }
+        Relationships: []
+      }
       holiday_calendar: {
         Row: {
           country_code: string
@@ -9069,6 +9121,54 @@ export type Database = {
             columns: ["work_site_id"]
             isOneToOne: false
             referencedRelation: "work_sites"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      instrument_ice_tests: {
+        Row: {
+          action: string | null
+          approved: boolean
+          created_at: string
+          created_by: string | null
+          id: string
+          instrument_id: string
+          measured_by_name: string
+          reading_c: number
+          store_id: string
+          tested_on: string
+        }
+        ComputedFields: never
+        Insert: {
+          action?: string | null
+          approved: boolean
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          instrument_id: string
+          measured_by_name: string
+          reading_c: number
+          store_id: string
+          tested_on: string
+        }
+        Update: {
+          action?: string | null
+          approved?: boolean
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          instrument_id?: string
+          measured_by_name?: string
+          reading_c?: number
+          store_id?: string
+          tested_on?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "instrument_ice_tests_instrument_id_fkey"
+            columns: ["instrument_id"]
+            isOneToOne: false
+            referencedRelation: "instruments"
             referencedColumns: ["id"]
           },
         ]
@@ -12175,6 +12275,70 @@ export type Database = {
             columns: ["offer_id"]
             isOneToOne: false
             referencedRelation: "trade_offers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      order_dispatch_temps: {
+        Row: {
+          chill_temp_c: number
+          customer_order_id: string | null
+          deviation_id: string | null
+          frozen_temp_c: number | null
+          id: string
+          order_kind: string
+          recorded_at: string
+          recorded_by_name: string
+          recorded_by_staff_id: string | null
+          recorded_by_user: string | null
+          shop_order_id: string | null
+          status: string
+          store_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          chill_temp_c: number
+          customer_order_id?: string | null
+          deviation_id?: string | null
+          frozen_temp_c?: number | null
+          id?: string
+          order_kind: string
+          recorded_at?: string
+          recorded_by_name: string
+          recorded_by_staff_id?: string | null
+          recorded_by_user?: string | null
+          shop_order_id?: string | null
+          status: string
+          store_id: string
+        }
+        Update: {
+          chill_temp_c?: number
+          customer_order_id?: string | null
+          deviation_id?: string | null
+          frozen_temp_c?: number | null
+          id?: string
+          order_kind?: string
+          recorded_at?: string
+          recorded_by_name?: string
+          recorded_by_staff_id?: string | null
+          recorded_by_user?: string | null
+          shop_order_id?: string | null
+          status?: string
+          store_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_dispatch_temps_customer_order_id_fkey"
+            columns: ["customer_order_id"]
+            isOneToOne: false
+            referencedRelation: "customer_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_dispatch_temps_shop_order_id_fkey"
+            columns: ["shop_order_id"]
+            isOneToOne: false
+            referencedRelation: "shop_orders"
             referencedColumns: ["id"]
           },
         ]
@@ -18081,6 +18245,7 @@ export type Database = {
           created_by: string | null
           created_by_user: string | null
           desired_delivery_date: string | null
+          dispatched_at: string | null
           id: string
           invoice_status: string | null
           legal_entity_id: string | null
@@ -18106,6 +18271,7 @@ export type Database = {
           created_by?: string | null
           created_by_user?: string | null
           desired_delivery_date?: string | null
+          dispatched_at?: string | null
           id?: string
           invoice_status?: string | null
           legal_entity_id?: string | null
@@ -18130,6 +18296,7 @@ export type Database = {
           created_by?: string | null
           created_by_user?: string | null
           desired_delivery_date?: string | null
+          dispatched_at?: string | null
           id?: string
           invoice_status?: string | null
           legal_entity_id?: string | null
@@ -21408,7 +21575,11 @@ export type Database = {
           fortnox_cost_center: string | null
           fortnox_customer_number: string | null
           geocoded_at: string | null
+          haccp_brine_ph_max: number | null
+          haccp_brine_ph_min: number | null
           haccp_covers_store_ids: string[]
+          haccp_deputy_staff_id: string | null
+          haccp_responsible_staff_id: string | null
           haccp_signoff_from: string | null
           haccp_signoff_required: boolean
           hours: string | null
@@ -21453,7 +21624,11 @@ export type Database = {
           fortnox_cost_center?: string | null
           fortnox_customer_number?: string | null
           geocoded_at?: string | null
+          haccp_brine_ph_max?: number | null
+          haccp_brine_ph_min?: number | null
           haccp_covers_store_ids?: string[]
+          haccp_deputy_staff_id?: string | null
+          haccp_responsible_staff_id?: string | null
           haccp_signoff_from?: string | null
           haccp_signoff_required?: boolean
           hours?: string | null
@@ -21497,7 +21672,11 @@ export type Database = {
           fortnox_cost_center?: string | null
           fortnox_customer_number?: string | null
           geocoded_at?: string | null
+          haccp_brine_ph_max?: number | null
+          haccp_brine_ph_min?: number | null
           haccp_covers_store_ids?: string[]
+          haccp_deputy_staff_id?: string | null
+          haccp_responsible_staff_id?: string | null
           haccp_signoff_from?: string | null
           haccp_signoff_required?: boolean
           hours?: string | null
@@ -27276,6 +27455,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      haccp_day_build: {
+        Args: { _day: string; _store_id: string }
+        Returns: Json
+      }
       haccp_day_get: {
         Args: { _day?: string; _store_id: string }
         Returns: Json
@@ -27313,6 +27496,16 @@ export type Database = {
           version: string
         }[]
       }
+      haccp_store_roles_set: {
+        Args: {
+          _deputy: string
+          _ph_max: number
+          _ph_min: number
+          _responsible: string
+          _store_id: string
+        }
+        Returns: undefined
+      }
       haccp_store_settings_set: {
         Args: {
           _covers: string[]
@@ -27320,6 +27513,15 @@ export type Database = {
           _required: boolean
           _store_id: string
         }
+        Returns: Json
+      }
+      haccp_week_can_sign: { Args: { _store_id: string }; Returns: boolean }
+      haccp_week_get: {
+        Args: { _store_id: string; _week_start: string }
+        Returns: Json
+      }
+      haccp_week_sign: {
+        Args: { _comment: string; _store_id: string; _week_start: string }
         Returns: Json
       }
       has_company_access: {
@@ -27461,6 +27663,15 @@ export type Database = {
       ny_butik_steg: {
         Args: { _p: Json; _step: string; _store_id: string }
         Returns: Json
+      }
+      order_dispatch_temp_register: {
+        Args: {
+          _chill: number
+          _frozen?: number
+          _kind: string
+          _order_id: string
+        }
+        Returns: string
       }
       order_line_batches: {
         Args: { _reference_id: string; _reference_type: string }
