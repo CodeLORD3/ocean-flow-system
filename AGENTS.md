@@ -48,3 +48,4 @@
 - Temporary store-order bans: `store_order_blocks` (until a Stockholm date), hidden via `storeOrderBlocks.ts` and rejected by a shop_order_lines trigger, so they expire without touching active/purchasable.
 - HACCP docs: private bucket `haccp-dokument/<store_id>/`, ASCII names, listed on /haccp — no extra table.
 - HACCP doc notices: hourly `haccp-doc-notify` diffs bucket vs `haccp_dokument_logg`, mails report recipients; log updated only after send.
+- HACCP PDF export: only `src/lib/haccpExport.ts`, live paginated reads at click, real Stockholm export time.
