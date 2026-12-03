@@ -43,3 +43,9 @@
 ## Etiketter: kokt krabba
 - [x] Lägg till Kokt krabba och kontrollera krabbklor i samma kokta lista, mall och Brother-utskrift.
 - [x] Testa Cancer pagurus, ändringsbart dagens kokdatum och bäst före +4 dagar; visa testetikett och mobil/datorlista.
+
+## HACCP omgång 1
+- [x] Två veckokontroller, veckogenomgång och butikens ansvarig/ersättare.
+- [x] Termometerregister, isvattentest och lag per kokt sats.
+- [ ] Temperatur vid utlastning i orderflöden samt dagsjournal.
+- [ ] Verifiera regler, befintliga tester och inloggad HACCP-vy; publicera inte.

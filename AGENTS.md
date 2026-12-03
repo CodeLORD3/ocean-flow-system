@@ -49,8 +49,4 @@
 - HACCP docs: private bucket `haccp-dokument/<store_id>/`, ASCII names, listed on /haccp — no extra table.
 - HACCP doc notices: hourly `haccp-doc-notify` diffs bucket vs `haccp_dokument_logg`, mails report recipients; log updated only after send.
 - HACCP PDF export: only `src/lib/haccpExport.ts`, live paginated reads at click, real Stockholm export time.
-- HACCP day journal logic lives in `haccp_day_build` (no access check, service-only); `haccp_day_get` = `haccp_assert_access` + build, and `haccp_week_get` reuses build — so the week review shows exactly the day statuses without granting history access.
-- Weekly HACCP checks: control points with `frequency='veckovis'` count in their section across Monday–day and show Saknas only from Saturday (isodow ≥ 6); daily cleaning status still comes from the store cleaning signature.
-- Week sign-off (`haccp_week_reviews`) only via `haccp_week_sign`: allowed for `stores.haccp_responsible_staff_id`/`haccp_deputy_staff_id`, owner role or platform admin (`haccp_week_can_sign`).
-- Dispatch temperature: `shop_orders.dispatched_at`/`customer_orders.dispatched_at` are stamped by triggers on the transition to sent (only forward, so old orders never show Saknas); temps are written only by `order_dispatch_temp_register` (one per order, deviation at >4 °C chilled or >−18 °C frozen) into `order_dispatch_temps`.
-- Brine (OPRP 7) is per cooking record (`cooking_records.brine_*`); >4 °C creates a deviation in `evaluate_cooking_record`, pH only when `stores.haccp_brine_ph_min/max` is set.
+- HACCP RPCs enforce rules server-side.
