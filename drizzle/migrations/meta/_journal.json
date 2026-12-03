@@ -603,6 +603,13 @@
       "when": 1796313004403,
       "tag": "0085_haccp_dokument_logg",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1796317318630,
+      "tag": "0086_restrict_temporary_product_archive_read",
+      "breakpoints": true
     }
   ]
 }
