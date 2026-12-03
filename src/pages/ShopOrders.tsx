@@ -1,3 +1,4 @@
+import { activeBlockedIds, type StoreOrderBlock } from "@/lib/storeOrderBlocks";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { fetchPurchaseLeadDays, purchaseDateFor } from "@/lib/purchaseLead";
 import { useCustomerDemand } from "@/hooks/useCustomerDemand";
@@ -514,7 +515,20 @@ export default function ShopOrders() {
   const { activeUser } = useActiveUser();
   const { data: currentStaff } = useCurrentStaff();
   const loggedInName = staffFullName(currentStaff);
-  const { data: products = [] } = useProducts();
+  const { data: allProducts = [] } = useProducts();
+  /** Tillfälliga spärrar (t.ex. sill bara 2hg/3hg) – släpps av sig själva efter slutdatum. */
+  const { data: orderBlocks = [] } = useQuery({
+    queryKey: ["store_order_blocks"],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).from("store_order_blocks").select("product_id, blocked_until");
+      if (error) throw error;
+      return (data ?? []) as StoreOrderBlock[];
+    },
+  });
+  const products = useMemo(() => {
+    const blocked = activeBlockedIds(orderBlocks);
+    return blocked.size ? allProducts.filter((p: any) => !blocked.has(p.id)) : allProducts;
+  }, [allProducts, orderBlocks]);
   /** Butikens gällande inköpspriser: låsta priser eller cirkapriser från tidigare inleveranser. */
   const { data: tierPrices } = useStoreTierPrices(activeStoreId);
 

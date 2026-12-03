@@ -20603,6 +20603,43 @@ export type Database = {
           },
         ]
       }
+      store_order_blocks: {
+        Row: {
+          blocked_until: string
+          created_at: string
+          product_id: string
+          reason: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          blocked_until: string
+          created_at?: string
+          product_id: string
+          reason?: string | null
+        }
+        Update: {
+          blocked_until?: string
+          created_at?: string
+          product_id?: string
+          reason?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_order_blocks_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "effective_product_declarations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_order_blocks_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       store_order_invoice_basis: {
         Row: {
           amount_ex_vat: number
