@@ -23166,6 +23166,46 @@ export type Database = {
           },
         ]
       }
+      temporary_product_archive: {
+        Row: {
+          archived_at: string
+          product_id: string
+          reason: string | null
+          restore_on: string
+          was_active: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          archived_at?: string
+          product_id: string
+          reason?: string | null
+          restore_on: string
+          was_active: boolean
+        }
+        Update: {
+          archived_at?: string
+          product_id?: string
+          reason?: string | null
+          restore_on?: string
+          was_active?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "temporary_product_archive_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "effective_product_declarations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "temporary_product_archive_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tenants: {
         Row: {
           active: boolean
@@ -27800,6 +27840,10 @@ export type Database = {
       request_customer_order_transfer: {
         Args: { _message: string; _order_id: string; _to_store_id: string }
         Returns: string
+      }
+      restore_temporary_product_archive: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
       }
       resultat_bokfort: {
         Args: { _from: string; _to: string }
