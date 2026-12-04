@@ -666,6 +666,13 @@
       "when": 1796369639671,
       "tag": "0094_manual_clock_in_allowlist",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1796370324433,
+      "tag": "0095_time_entries_manual_insert_allowlist",
+      "breakpoints": true
     }
   ]
 }

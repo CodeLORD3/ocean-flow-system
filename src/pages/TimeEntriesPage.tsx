@@ -56,7 +56,7 @@ import {
 } from "@/lib/timeEntries";
 import { svenskDatum, svenskTid, svenskTidpunkt } from "@/lib/swedishTime";
 import { StatusPill } from "@/components/staff/ui";
-import { StampEditButton } from "@/components/staff/StampEdit";
+import { StampEditButton, useCanEditStamps } from "@/components/staff/StampEdit";
 import { ManualClockInPanel } from "@/components/staff/ManualClockIn";
 import { ForgottenClockOutList } from "@/components/staff/ForgottenClockOut";
 
@@ -75,6 +75,7 @@ export default function TimeEntriesPage() {
   const [failure, setFailure] = useState<ClockSyncFailure | null>(null);
   const [failureForm, setFailureForm] = useState({ employee_id: "", note: "" });
 
+  const canEdit = useCanEditStamps();
   const { data: stores = [] } = useStores();
   const { data: employees = [] } = useEmployees(true);
   const { data: entries = [], isLoading } = useTimeEntries(from, to, storeId || null);
@@ -364,9 +365,11 @@ export default function TimeEntriesPage() {
             <p className="mt-1 text-[14px] sl-muted">Stämplingar från klockan, manuella efterregistreringar och rättelser.</p>
           </div>
           <div className="flex flex-wrap gap-2">
+{canEdit && (
             <button type="button" className="sl-btn" onClick={() => setManualOpen(true)}>
               <Plus className="h-4 w-4" /> Efterregistrera
             </button>
+)}
             <button type="button" className="sl-btn sl-btn--primary" onClick={() => void openInspector()}>
               <ShieldCheck className="h-4 w-4" /> Visa för Skatteverket
             </button>
@@ -393,9 +396,11 @@ export default function TimeEntriesPage() {
                 <p className="text-[14px] font-semibold">{item.identifier_masked ?? "Offlinepost"} · {TYPE_LABEL[item.punch_type]}</p>
                 <p className="text-[12.5px] sl-muted">{svenskDatum(item.occurred_at)} {svenskTid(item.occurred_at)} · {item.reason}</p>
               </div>
+{canEdit && (
               <button type="button" className="sl-btn ml-auto" onClick={() => { setFailure(item); setFailureForm({ employee_id: "", note: "" }); }}>
                 Hantera
               </button>
+)}
             </div>
           ))}
         </section>
@@ -481,9 +486,11 @@ export default function TimeEntriesPage() {
                 );
               })()}
               {e.note && <span className="text-[13px] sl-muted max-md:w-full max-md:break-words">{e.note}</span>}
+{canEdit && (
               <button type="button" className="sl-btn ml-auto" onClick={() => openCorrection(e)}>
                 <Pencil className="h-3.5 w-3.5" /> Rätta
               </button>
+)}
             </div>
           );
         })}

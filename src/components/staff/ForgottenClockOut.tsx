@@ -69,7 +69,7 @@ function ClockOutDialog({ row, onClose }: { row: Row; onClose: () => void }) {
     onError: (e: any) => toast.error(e.message || "Utstämplingen kunde inte sparas"),
   });
   return <Dialog open onOpenChange={(o) => !o && onClose()}>
-    <DialogContent className="max-md:h-[100dvh] max-md:max-w-none max-md:rounded-none max-md:overflow-y-auto">
+    <DialogContent className="max-md:h-screen max-md:supports-[height:100dvh]:h-[100dvh] max-md:max-w-none max-md:rounded-none max-md:overflow-y-auto">
       <DialogHeader><DialogTitle>Stämpla ut {row.employee_name}</DialogTitle></DialogHeader>
       <p className="text-sm">Instämplad {svenskDatum(row.in_at)} <span className="font-mono">{svenskTid(row.in_at)}</span>{row.shift_start ? ` · pass ${row.shift_start.slice(0, 5)}–${row.shift_end?.slice(0, 5)}` : " · inget schemalagt pass"}</p>
       <Label className="block space-y-1">Utstämplingstid<Input aria-label="Utstämplingstid" type="datetime-local" className="min-h-11" value={out} min={toLocalInput(row.in_at)}
