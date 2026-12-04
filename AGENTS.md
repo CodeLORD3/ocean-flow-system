@@ -50,5 +50,5 @@
 - HACCP doc notices: hourly `haccp-doc-notify` diffs bucket vs `haccp_dokument_logg`, mails report recipients; log updated only after send.
 - HACCP PDF export: only `src/lib/haccpExport.ts`, live paginated reads at click, real Stockholm export time.
 - HACCP RPCs enforce rules server-side.
-- Caisa's time fixes: deferred trigger `manual_stamp_attest_day` approves finished non-paid days (model `manuell_rattning`) and recomputes open payroll via one-time `manual_stamp_payroll_requests`; paid days get only the retro — paid once.
+- Caisa's time fixes never recompute attest or payroll: each `manual_stamp_audit` row starts `approval_status='pending'`, notifies `retro_approvers`, and `decide_manual_stamp` only records the decision (plus the paid-period retro decision) — Caisa asked for no automatic recalculation.
 - `EFTERJUSTERING` never exports without a mapped Fortnox code (409 + code input in Granska lön) — no guessed codes.

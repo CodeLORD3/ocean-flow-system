@@ -799,6 +799,20 @@
       "when": 1796382137720,
       "tag": "0113_verify_retro_approvers_rollback",
       "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "7",
+      "when": 1796382595759,
+      "tag": "0114_manual_stamp_approval_no_recompute",
+      "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1796382681950,
+      "tag": "0115_verify_manual_stamp_no_recompute_rollback",
+      "breakpoints": true
     }
   ]
 }

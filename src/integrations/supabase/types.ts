@@ -11005,11 +11005,16 @@ export type Database = {
         Row: {
           after_entries: NonNullable<Json>
           after_work: NonNullable<Json>
+          approval_status: string | null
           attest_update: Json | null
           before_entries: NonNullable<Json>
           before_work: NonNullable<Json>
           created_at: string
           created_by: string | null
+          decided_at: string | null
+          decided_by: string | null
+          decision_comment: string | null
+          email_sent_at: string | null
           employee_id: string
           employment_id: string | null
           entry_ids: string[]
@@ -11028,11 +11033,16 @@ export type Database = {
         Insert: {
           after_entries?: NonNullable<Json>
           after_work?: NonNullable<Json>
+          approval_status?: string | null
           attest_update?: Json | null
           before_entries?: NonNullable<Json>
           before_work?: NonNullable<Json>
           created_at?: string
           created_by?: string | null
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_comment?: string | null
+          email_sent_at?: string | null
           employee_id: string
           employment_id?: string | null
           entry_ids?: string[]
@@ -11050,11 +11060,16 @@ export type Database = {
         Update: {
           after_entries?: NonNullable<Json>
           after_work?: NonNullable<Json>
+          approval_status?: string | null
           attest_update?: Json | null
           before_entries?: NonNullable<Json>
           before_work?: NonNullable<Json>
           created_at?: string
           created_by?: string | null
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_comment?: string | null
+          email_sent_at?: string | null
           employee_id?: string
           employment_id?: string | null
           entry_ids?: string[]
@@ -27661,6 +27676,10 @@ export type Database = {
       decide_customer_order_transfer: {
         Args: { _approve: boolean; _reason: string; _transfer_id: string }
         Returns: undefined
+      }
+      decide_manual_stamp: {
+        Args: { _audit_id: string; _comment?: string; _decision: string }
+        Returns: Json
       }
       decide_payroll_retro: {
         Args: { _comment?: string; _decision: string; _id: string }

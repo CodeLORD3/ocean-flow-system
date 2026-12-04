@@ -11,3 +11,10 @@ describe("efterjustering kräver attest", () => {
     expect(retroPendingCount([{ status: "pending_attest" }, { status: "rejected" }, { status: "pending_attest" }])).toBe(2);
   });
 });
+
+import { weekdayDate } from "@/lib/retroAttest";
+describe("datum i godkännandelistan", () => {
+  it("visar veckodag och datum", () => {
+    expect(weekdayDate("2026-12-04")).toBe("Fredag 4 december 2026");
+  });
+});
