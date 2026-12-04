@@ -7,3 +7,5 @@
 - All manual/correction punches (RLS `time_entries_manual_insert` and UI) require `can_forgotten_clock_out()` (allowlist `clock_out_helpers`); reading stays with `time_entries_read`.
 
 - Time corrections share `TimeFix` and the protected `day` operation in `save_manual_stamp`; the complete day is checked against immutable expected entry IDs and appended in one transaction, so payroll preview, retro adjustments and audit cannot partially save.
+
+- Manual stamp reason validation is shared by preview/save and enforced before defaults in every helper RPC plus a pre-insert guard; retro annotation is built from the audit reason, so alternate entry points cannot silently omit it.

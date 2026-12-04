@@ -19,7 +19,7 @@ import { ManualStampAudit } from "@/components/staff/ManualStampAudit";
 import { breakMinutes, buildTimeFix, timeSegments } from "@/lib/timeFix";
 import { stockholmDay, toLocalInput } from "@/lib/forgottenClockOut";
 import { durationLabel, TYPE_LABEL, summarizeDays } from "@/lib/timeEntries";
-import { previewStamp, saveStamp, signedNumber } from "@/lib/manualStampRetro";
+import { previewStamp, saveStamp, signedNumber, hasStampReason, normalizeStampReason } from "@/lib/manualStampRetro";
 
 export type TimeFixPrefill = { employeeId?: string; employeeName?: string; day?: string; storeId?: string | null };
 type Shift = { id: string; start_time: string; end_time: string; break_minutes: number | null; store_id: string | null };
@@ -106,18 +106,21 @@ function TimeFixFields({ data, employeeId, day, storeId, onSaved }: { data: DayD
   catch { result = { ok: false, error: "Kontrollera tiderna." }; }
   const desired = result.ok ? result.rows : [];
   const payload = { employee_id: employeeId, day, store_id: workplace, expected_ids: data.entries.map((e) => e.id), rows: desired };
-  const requestKey = JSON.stringify(payload);
+  const reason = normalizeStampReason(note);
+  const reasonValid = hasStampReason(note);
+  const requestKey = JSON.stringify({ payload, reason });
   const [debounced, setDebounced] = useState("");
   useEffect(() => { const timer = setTimeout(() => setDebounced(requestKey), 350); return () => clearTimeout(timer); }, [requestKey]);
-  const enabled = result.ok && result.changed && requestKey === debounced && Boolean(workplace || desired.every((e) => e.id));
-  const preview = useQuery({ queryKey: ["time_fix_preview", debounced], enabled, queryFn: () => previewStamp("day", payload, note.trim() || "Tid rättad"), retry: false, staleTime: 0, refetchOnWindowFocus: false });
+  const enabled = reasonValid && result.ok && result.changed && requestKey === debounced && Boolean(workplace || desired.every((e) => e.id));
+  const preview = useQuery({ queryKey: ["time_fix_preview", requestKey], enabled, queryFn: () => previewStamp("day", payload, reason), retry: false, staleTime: 0, refetchOnWindowFocus: false });
   const ready = enabled && !preview.isFetching && !preview.error && Boolean(preview.data?.token);
   const paid = ready ? preview.data?.changes.filter((c) => c.paid) ?? [] : [];
   const after = ready ? preview.data?.changes[0]?.after.minutes : null;
   const localSeconds = summarizeDays(desired.map((e, i) => ({ ...e, id: `preview-${i}`, employee_id: employeeId, corrects_entry_id: null, correction_kind: null }) as TimeEntry)).reduce((sum, d) => sum + d.work_seconds, 0);
   const save = useMutation({ mutationFn: async () => {
+    if (!reasonValid) throw new Error("Skriv en orsak (minst 3 tecken)");
     if (!ready) throw new Error("Vänta tills sammanfattningen är klar.");
-    return saveStamp("day", payload, note.trim() || "Tid rättad", preview.data?.token);
+    return saveStamp("day", payload, reason, preview.data?.token);
   }, onSuccess: () => { toast.success("Tiderna är sparade"); void qc.invalidateQueries(); onSaved(); }, onError: (e: Error) => toast.error(e.message) });
   const changeSegment = (i: number) => { setIndex(i); const rows = segments[i] ?? []; const s = data.shifts[i] ?? data.shifts[0]; setForm(initial(rows, s)); setWorkplace(rows[0]?.store_id ?? s?.store_id ?? workplace); };
   return <section className="min-w-0 space-y-4">
@@ -146,16 +149,16 @@ function TimeFixFields({ data, employeeId, day, storeId, onSaved }: { data: DayD
     </div>}
     {desired.some((e) => !e.id) && <Label className="block min-w-0 space-y-2">Arbetsplats<Select value={workplace} onValueChange={setWorkplace}><SelectTrigger aria-label="Arbetsplats" className="h-12 min-w-0"><SelectValue placeholder="Välj arbetsplats" /></SelectTrigger><SelectContent>{stores.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select></Label>}
     <p className="text-sm" aria-live="polite">Arbetad tid: <span className="font-mono tabular-nums">{durationLabel(data.work.minutes * 60)} → <strong>{result.ok ? durationLabel(after === null || after === undefined ? localSeconds : after * 60) : "–"}</strong></span>{!form.out && form.in && " · Passet är inte avslutat"}{!ready && result.ok && result.changed && " · räknas för lönen när kontrollen är klar"}</p>
-    <Label className="block space-y-2">Orsak <span className="font-normal text-muted-foreground">(valfritt)</span><Textarea aria-label="Orsak" value={note} onChange={(e) => setNote(e.target.value)} className="min-h-20" /></Label>
+    <Label className="block space-y-2">Orsak <span className="font-normal text-muted-foreground">(obligatoriskt)</span><Textarea aria-label="Orsak" required minLength={3} placeholder="Välj ett förslag eller skriv minst 3 tecken" value={note} onChange={(e) => setNote(e.target.value)} className="min-h-20" /></Label>
     <div className="flex flex-wrap gap-2">{reasons.map((reason) => <Button key={reason} variant={note === reason ? "secondary" : "outline"} className="min-h-12 h-auto whitespace-normal" onClick={() => setNote(reason)}>{reason}</Button>)}</div>
     <div className="space-y-2 border-t border-border pt-4" aria-live="polite">
       {result.ok === false && <p role="alert" className="text-sm text-destructive">{result.error}</p>}
       {preview.error && enabled && <p role="alert" className="break-words text-sm text-destructive">{preview.error.message}</p>}
       {result.ok && !result.changed && <p className="text-sm text-muted-foreground">Inga tider är ändrade.</p>}
-      {result.ok && result.changed && !ready && !preview.error && <p role="status" className="text-sm text-muted-foreground">Kontrollerar tid och lön…</p>}
+      {reasonValid && result.ok && result.changed && !ready && !preview.error && <p role="status" className="text-sm text-muted-foreground">Kontrollerar tid och lön…</p>}
       {ready && <><p className="break-words text-sm font-medium">Du sparar: {dateLabel(day)} · {timeline(desired)}</p>
         {paid.map((c) => <div key={`${c.day}:${c.employee_id}`} className="space-y-1 border-l-4 border-primary bg-muted p-3 text-sm"><p className="font-semibold">Lönen för {c.period} är redan granskad, exporterad eller låst.</p><p>{signedNumber(c.hours_diff ?? 0, 1)} h ≈ {signedNumber(c.amount_diff ?? 0, 2)} kr läggs på nästa lön.</p><p className="text-muted-foreground">När du trycker Spara bekräftar du efterjusteringen. Den tidigare lönen ändras inte.</p>{Object.entries(c.ob_diff ?? {}).some(([, v]) => v !== 0) && <p>OB: {Object.entries(c.ob_diff ?? {}).filter(([, v]) => v !== 0).map(([pct, h]) => `${pct} %: ${signedNumber(h, 2)} h`).join(" · ")}</p>}</div>)}</>}
-      <Button className="h-14 w-full text-base" disabled={!ready || save.isPending} onClick={() => save.mutate()}>{save.isPending ? "Sparar…" : "Spara"}</Button>
+      <Button className="h-14 w-full text-base" disabled={!reasonValid || !ready || save.isPending} onClick={() => save.mutate()}>{save.isPending ? "Sparar…" : !reasonValid ? "Skriv en orsak" : "Spara"}</Button>
     </div>
   </section>;
 }

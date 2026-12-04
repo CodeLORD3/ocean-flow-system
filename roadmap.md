@@ -1,7 +1,11 @@
 # Roadmap
 
+## Obligatorisk orsak i Rätta tider
+- [x] Kräv minst tre tecken eller ett förslag före Spara; serverkontroll av alla Caisas skrivvägar.
+- [x] Orsak i stämpling, logg och efterjusteringens anteckning; återställningsprov godkänt för alla skrivvägar, 16 riktade tester och isolerade vyprov 360/390/430/1280 px. Inloggning som Caisa fortsatt ej tillgänglig.
+
 ## Caisa: en gemensam vy för tidrättning
-- [x] Person och dag, tidslinje, In/Ut/Rast, snabbval, valfri orsak och en Spara-knapp med sammanfattning.
+- [x] Person och dag, tidslinje, In/Ut/Rast, snabbval, obligatorisk orsak och en Spara-knapp med sammanfattning.
 - [x] Samma vy från Personalhub/meny, Tider, personens tider och listornas enda Rätta-knapp; äldre dialoger borttagna.
 - [x] Atomiskt append-only-sparande via befintlig löneförhandsvisning och ändringslogg; oförändrad tillåtelselista, extra skydd mot inaktuell dag.
 - [x] 27 riktade tester; rollback-prov +3 h × 160 kr = 480 kr, en logg och nästa lönerad, samt In-rättning/rast/Ingen rast. Inga provposter kvar.

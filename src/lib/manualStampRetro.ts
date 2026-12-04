@@ -9,14 +9,21 @@ export type RetroChange = {
 };
 export type StampPreview = { changes: RetroChange[]; token: string };
 
+export const normalizeStampReason = (note: string) => note.replace(/\s+/gu, " ").trim();
+export const hasStampReason = (note: string) => Array.from(normalizeStampReason(note)).length >= 3;
+const requiredReason = (note: string) => {
+  if (!hasStampReason(note)) throw new Error("Skriv en orsak (minst 3 tecken)");
+  return normalizeStampReason(note);
+};
+
 export async function previewStamp(operation: StampOperation, payload: Json, note: string): Promise<StampPreview> {
-  const { data, error } = await supabase.rpc("preview_manual_stamp", { _operation: operation, _payload: payload, _note: note });
+  const { data, error } = await supabase.rpc("preview_manual_stamp", { _operation: operation, _payload: payload, _note: requiredReason(note) });
   if (error) throw error;
   return data as unknown as StampPreview;
 }
 
 export async function saveStamp(operation: StampOperation, payload: Json, note: string, token?: string): Promise<number> {
-  const { data, error } = await supabase.rpc("save_manual_stamp", { _operation: operation, _payload: payload, _note: note, _preview_token: token ?? null });
+  const { data, error } = await supabase.rpc("save_manual_stamp", { _operation: operation, _payload: payload, _note: requiredReason(note), _preview_token: token ?? null });
   if (error) throw error;
   return data;
 }
