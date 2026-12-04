@@ -5,3 +5,5 @@
 - Stamp edits (Ändra): `correct_time_entries` (same `clock_out_helpers` allowlist) appends `source=correction`/`replace` rows only, keeping in→rast→ut order; preview rule in `src/lib/stampCorrection.ts`.
 - Manual clock-in (Lägg till stämpling): `manual_clock_in`/`scheduled_not_clocked_in`/`manual_clock_overlap`, same allowlist; rows built in `src/lib/manualClockIn.ts`.
 - All manual/correction punches (RLS `time_entries_manual_insert` and UI) require `can_forgotten_clock_out()` (allowlist `clock_out_helpers`); reading stays with `time_entries_read`.
+
+- Time corrections share `TimeFix` and the protected `day` operation in `save_manual_stamp`; the complete day is checked against immutable expected entry IDs and appended in one transaction, so payroll preview, retro adjustments and audit cannot partially save.

@@ -27965,7 +27965,15 @@ export type Database = {
         Args: { _note: string; _operation: string; _payload: Json }
         Returns: number
       }
+      manual_stamp_apply_day: {
+        Args: { _note: string; _payload: Json }
+        Returns: number
+      }
       manual_stamp_day: {
+        Args: { _day: string; _employee: string }
+        Returns: Json
+      }
+      manual_stamp_day_view: {
         Args: { _day: string; _employee: string }
         Returns: Json
       }

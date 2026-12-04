@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { useSite } from "@/contexts/SiteContext";
 import { staffItemOf, staffSectionsForSite, staffSectionOf } from "@/lib/staffModuleNav";
 import { staffLevelOf } from "@/lib/staffModuleAccess";
+import { TimeFixButton } from "@/components/staff/TimeFix";
 import { useStaffAuth } from "@/contexts/StaffAuthContext";
 
 /**
@@ -68,6 +69,7 @@ export function StaffModuleNav() {
             </button>
           );
         })}
+        <TimeFixButton />
       </nav>
       {subItems.length > 0 ? (
         <div className="sl-subtabs" aria-label={`${openSection?.label} — sidor`}>

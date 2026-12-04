@@ -1,5 +1,13 @@
 # Roadmap
 
+## Caisa: en gemensam vy för tidrättning
+- [x] Person och dag, tidslinje, In/Ut/Rast, snabbval, valfri orsak och en Spara-knapp med sammanfattning.
+- [x] Samma vy från Personalhub/meny, Tider, personens tider och listornas enda Rätta-knapp; äldre dialoger borttagna.
+- [x] Atomiskt append-only-sparande via befintlig löneförhandsvisning och ändringslogg; oförändrad tillåtelselista, extra skydd mot inaktuell dag.
+- [x] 27 riktade tester; rollback-prov +3 h × 160 kr = 480 kr, en logg och nästa lönerad, samt In-rättning/rast/Ingen rast. Inga provposter kvar.
+- [x] Isolerad vykontroll 360/390/430/1280 px: ett Spara, ingen extra dialog, återläsning och ingen sidscroll. Inte ett prov med Caisas inloggning.
+- [ ] Full sidkontroll som Caisa: kontoåtkomst/godkännande är inte tillgängligt; ingen behörighet ändrad för att testa.
+
 ## Caisa: efterjustering och ändringslogg
 - [x] Timavlönade: beräkning mot verifierat löneunderlag, förhandsvisning och bekräftelse; avvikande underlag stoppas utan gissning.
 - [x] Beloppsrad på nästa öppna lön; originalperiod lämnas orörd och raden bevaras vid omräkning.

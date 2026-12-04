@@ -34,10 +34,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { AlertTriangle, Loader2, Plus, Pencil, Printer, ShieldCheck, X } from "lucide-react";
+import { AlertTriangle, Loader2, Printer, ShieldCheck, X } from "lucide-react";
 import {
   useTimeEntries,
-  useCreateTimeEntry,
   useClockSyncFailures,
   useDismissSyncFailure,
   useRegisterSyncFailure,
@@ -54,9 +53,10 @@ import {
   TYPE_LABEL,
   SOURCE_LABEL,
 } from "@/lib/timeEntries";
-import { svenskDatum, svenskTid, svenskTidpunkt } from "@/lib/swedishTime";
+import { svenskDatum, svenskTid } from "@/lib/swedishTime";
 import { StatusPill } from "@/components/staff/ui";
 import { StampEditButton, useCanEditStamps } from "@/components/staff/StampEdit";
+import { TimeFixButton } from "@/components/staff/TimeFix";
 import { ManualClockInPanel } from "@/components/staff/ManualClockIn";
 import { ForgottenClockOutList } from "@/components/staff/ForgottenClockOut";
 import { ManualStampAudit } from "@/components/staff/ManualStampAudit";
@@ -72,8 +72,6 @@ export default function TimeEntriesPage() {
   const [inspectorSessionId, setInspectorSessionId] = useState<string | null>(null);
   const [inspectorExpiresAt, setInspectorExpiresAt] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [manualOpen, setManualOpen] = useState(false);
-  const [correcting, setCorrecting] = useState<TimeEntry | null>(null);
   const [failure, setFailure] = useState<ClockSyncFailure | null>(null);
   const [failureForm, setFailureForm] = useState({ employee_id: "", note: "" });
 
@@ -82,17 +80,8 @@ export default function TimeEntriesPage() {
   const { data: employees = [] } = useEmployees(true);
   const { data: entries = [], isLoading } = useTimeEntries(from, to, storeId || null);
   const { data: syncFailures = [] } = useClockSyncFailures("open");
-  const createEntry = useCreateTimeEntry();
   const registerFailure = useRegisterSyncFailure();
   const dismissFailure = useDismissSyncFailure();
-
-  const [form, setForm] = useState({
-    employee_id: "",
-    type: "in" as TimeEntry["type"],
-    time: "08:00",
-    date: today(),
-    note: "",
-  });
 
   const employeeName = useMemo(
     () => new Map(employees.map((e) => [e.id, `${e.first_name} ${e.last_name}`])),
@@ -117,58 +106,6 @@ export default function TimeEntriesPage() {
         .sort((a, b) => b.occurred_at.localeCompare(a.occurred_at)),
     [entries, showVoided, effectiveIds],
   );
-
-  const submitManual = async () => {
-    if (!form.employee_id) return;
-    const occurredAt = svenskTidpunkt(form.date, form.time).toISOString();
-    try {
-      await createEntry.mutateAsync({
-        employee_id: form.employee_id,
-        store_id: storeId || null,
-        type: form.type,
-        occurred_at: occurredAt,
-        note: form.note || null,
-      });
-      toast.success("Stämpling efterregistrerad");
-      setManualOpen(false);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Kunde inte spara");
-    }
-  };
-
-  const submitCorrection = async (kind: "replace" | "void") => {
-    if (!correcting) return;
-    const occurredAt =
-      kind === "replace"
-        ? svenskTidpunkt(form.date, form.time).toISOString()
-        : correcting.occurred_at;
-    try {
-      await createEntry.mutateAsync({
-        employee_id: correcting.employee_id,
-        store_id: correcting.store_id,
-        station_id: correcting.station_id,
-        type: correcting.type,
-        occurred_at: occurredAt,
-        corrects_entry_id: correcting.id,
-        correction_kind: kind,
-        note: form.note || null,
-      });
-      toast.success(kind === "void" ? "Stämplingen ogiltigförklarad" : "Rättelse sparad");
-      setCorrecting(null);
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Kunde inte spara rättelsen");
-    }
-  };
-
-  const openCorrection = (entry: TimeEntry) => {
-    setCorrecting(entry);
-    setForm((f) => ({
-      ...f,
-      date: svenskDatum(entry.occurred_at),
-      time: svenskTid(entry.occurred_at).slice(0, 5),
-      note: "",
-    }));
-  };
 
   const submitFailureRegistration = async () => {
     if (!failure) return;
@@ -364,14 +301,10 @@ export default function TimeEntriesPage() {
           <div>
             <span className="sl-label">Personal · journal</span>
             <h1 className="sl-h1 mt-1">Tider</h1>
-            <p className="mt-1 text-[14px] sl-muted">Stämplingar från klockan, manuella efterregistreringar och rättelser.</p>
+            <p className="mt-1 text-[14px] sl-muted">Arbetade tider och ändringslogg.</p>
           </div>
           <div className="flex flex-wrap gap-2">
-{canEdit && (
-            <button type="button" className="sl-btn" onClick={() => setManualOpen(true)}>
-              <Plus className="h-4 w-4" /> Efterregistrera
-            </button>
-)}
+            <TimeFixButton />
             <button type="button" className="sl-btn sl-btn--primary" onClick={() => void openInspector()}>
               <ShieldCheck className="h-4 w-4" /> Visa för Skatteverket
             </button>
@@ -492,11 +425,7 @@ export default function TimeEntriesPage() {
                 );
               })()}
               {e.note && <span className="text-[13px] sl-muted max-md:w-full max-md:break-words">{e.note}</span>}
-{canEdit && (
-              <button type="button" className="sl-btn ml-auto" onClick={() => openCorrection(e)}>
-                <Pencil className="h-3.5 w-3.5" /> Rätta
-              </button>
-)}
+              {isEffective && <TimeFixButton label="Rätta" employeeId={e.employee_id} employeeName={employeeName.get(e.employee_id)} day={(e as TimeEntry & { arbetsdag?: string }).arbetsdag || svenskDatum(e.occurred_at)} storeId={e.store_id} />}
             </div>
           );
         })}
@@ -544,122 +473,6 @@ export default function TimeEntriesPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Manuell efterregistrering */}
-      <Dialog open={manualOpen} onOpenChange={setManualOpen}>
-        <DialogContent className="dialog-mobile-full">
-          <DialogHeader>
-            <DialogTitle>Efterregistrera stämpling</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div className="space-y-1">
-              <Label>Person</Label>
-              <Select
-                value={form.employee_id}
-                onValueChange={(v) => setForm((f) => ({ ...f, employee_id: v }))}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Välj person" />
-                </SelectTrigger>
-                <SelectContent>
-                  {employees.map((e) => (
-                    <SelectItem key={e.id} value={e.id}>
-                      {e.first_name} {e.last_name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid grid-cols-3 gap-2 max-md:grid-cols-1">
-              <div className="space-y-1">
-                <Label>Typ</Label>
-                <Select
-                  value={form.type}
-                  onValueChange={(v) => setForm((f) => ({ ...f, type: v as TimeEntry["type"] }))}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(Object.keys(TYPE_LABEL) as TimeEntry["type"][]).map((t) => (
-                      <SelectItem key={t} value={t}>
-                        {TYPE_LABEL[t]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1">
-                <Label>Datum</Label>
-                <Input
-                  type="date"
-                  value={form.date}
-                  onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label>Tid</Label>
-                <Input
-                  type="time"
-                  value={form.time}
-                  onChange={(e) => setForm((f) => ({ ...f, time: e.target.value }))}
-                />
-              </div>
-            </div>
-            <div className="space-y-1">
-              <Label>Anteckning</Label>
-              <Input value={form.note} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))} />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button onClick={submitManual} disabled={createEntry.isPending || !form.employee_id}>
-              Spara
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Korrigering */}
-      <Dialog open={Boolean(correcting)} onOpenChange={() => setCorrecting(null)}>
-        <DialogContent className="dialog-mobile-full">
-          <DialogHeader>
-            <DialogTitle>Rätta stämpling</DialogTitle>
-          </DialogHeader>
-          <p className="text-sm text-muted-foreground">
-            Originalet ligger kvar i journalen. Rättelsen sparas som en ny rad med referens till
-            originalet.
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            <div className="space-y-1">
-              <Label>Datum</Label>
-              <Input
-                type="date"
-                value={form.date}
-                onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label>Tid</Label>
-              <Input
-                type="time"
-                value={form.time}
-                onChange={(e) => setForm((f) => ({ ...f, time: e.target.value }))}
-              />
-            </div>
-          </div>
-          <div className="space-y-1">
-            <Label>Orsak</Label>
-            <Input value={form.note} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))} />
-          </div>
-          <DialogFooter>
-            <Button variant="ghost" className="text-destructive" onClick={() => submitCorrection("void")}>
-              Ogiltigförklara
-            </Button>
-            <Button onClick={() => submitCorrection("replace")} disabled={createEntry.isPending}>
-              Spara rättelse
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

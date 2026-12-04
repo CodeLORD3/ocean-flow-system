@@ -701,6 +701,34 @@
       "when": 1796376191205,
       "tag": "0099_manual_stamp_retro_actor_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1796376369056,
+      "tag": "0100_unified_time_fix",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1796376667706,
+      "tag": "0101_time_fix_row_resolution",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1796376727262,
+      "tag": "0102_time_fix_generated_work_day",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1796376960841,
+      "tag": "0103_time_fix_paid_period_notice",
+      "breakpoints": true
     }
   ]
 }

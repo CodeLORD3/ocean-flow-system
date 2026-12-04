@@ -1,7 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 
-export type StampOperation = "clock_in" | "clock_out" | "correct" | "entry";
+export type StampOperation = "clock_in" | "clock_out" | "correct" | "entry" | "day";
 export type RetroChange = {
   employee_id: string; day: string; paid: boolean; period: string | null;
   before: { minutes: number; break: number }; after: { minutes: number; break: number };
