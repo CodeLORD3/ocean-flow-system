@@ -67,7 +67,7 @@ function StampEditDialog({ employeeId, employeeName, day, onClose }: { employeeI
     onError: (e: any) => toast.error(e.message || "Ändringen kunde inte sparas"),
   });
   return <Dialog open onOpenChange={(o) => !o && onClose()}>
-    <DialogContent className="max-md:h-screen supports-[height:100dvh]:max-md:h-[100dvh] max-md:max-w-none max-md:rounded-none max-md:overflow-y-auto">
+    <DialogContent className="max-md:h-[100vh] supports-[height:100dvh]:max-md:h-[100dvh] max-md:max-w-none max-md:rounded-none max-md:overflow-y-auto">
       <DialogHeader><DialogTitle>Ändra stämplingar – {employeeName}, {day}</DialogTitle></DialogHeader>
       {dayRows.length === 0 && <p className="text-sm">Inga stämplingar den dagen.</p>}
       {dayRows.map((e) => <Label key={e.id} className="block space-y-1">
