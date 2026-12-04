@@ -61,7 +61,7 @@ export default function LotHaccpMarks({ lotId, allowComplete = true }: { lotId: 
   const complete = useMutation({
     mutationFn: async () => {
       if (!lot) return;
-      const patch: Record<string, string> = {};
+      const patch: { production_method?: string; catch_area?: string; fishing_gear?: string } = {};
       if (!lot.production_method?.trim() && metod) patch.production_method = metod;
       if (!lot.catch_area?.trim() && omrade.trim()) patch.catch_area = omrade.trim();
       if (!lot.fishing_gear?.trim() && !lot.fishing_gear_code?.trim() && redskap) patch.fishing_gear = redskap;
