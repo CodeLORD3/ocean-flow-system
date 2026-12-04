@@ -2,3 +2,4 @@
 
 - Mobile schedules render existing view data as seven vertical day lists and share the app scroll container for sticky week navigation; responsive presentation must not duplicate scheduling rules or change access.
 - Forgotten clock-outs: managers punch out via `open_clock_ins()` + new `source=manual` rows only (`src/lib/forgottenClockOut.ts`); only users in `clock_out_helpers` may list or punch (checked in `open_clock_ins`/`forgotten_clock_out`), without touching time_entries RLS.
+- Stamp edits (Ändra): `correct_time_entries` (same `clock_out_helpers` allowlist) appends `source=correction`/`replace` rows only, keeping in→rast→ut order; preview rule in `src/lib/stampCorrection.ts`.

@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { buildClockOutRows, defaultBreak, defaultOutTime, stockholmDay, toLocalInput } from "@/lib/forgottenClockOut";
+import { StampEditButton } from "@/components/staff/StampEdit";
 import { svenskDatum, svenskTid } from "@/lib/swedishTime";
 
 type Row = { employee_id: string; employee_name: string; store_id: string | null; store_name: string | null; legal_entity_id: string | null; work_site_id: string | null;
@@ -38,7 +39,8 @@ export function ForgottenClockOutList() {
       <p className="font-medium">{r.employee_name}</p>
       <p className="text-muted-foreground">{r.store_name ?? "Butik saknas"} · instämplad {past ? `${svenskDatum(r.in_at)} ` : ""}<span className="font-mono tabular-nums">{svenskTid(r.in_at)}</span>{r.open_break_start ? " · på rast" : ""}</p>
     </div>
-    <Button variant="outline" className="min-h-11" onClick={() => setActive(r)}><LogOut className="mr-1 h-4 w-4" />Stämpla ut</Button>
+    <div className="flex flex-wrap gap-2"><StampEditButton employeeId={r.employee_id} employeeName={r.employee_name} day={stockholmDay(r.in_at)} />
+    <Button variant="outline" className="min-h-11" onClick={() => setActive(r)}><LogOut className="mr-1 h-4 w-4" />Stämpla ut</Button></div>
   </li>)}</ul>;
   return <section className="sl-card mb-4 p-3" aria-label="Instämplade">
     {now.length > 0 && <><h2 className="sl-h3">Instämplade just nu ({now.length})</h2>{list(now, false)}</>}

@@ -27286,6 +27286,10 @@ export type Database = {
       }
       confirm_production_report: { Args: { _report_id: string }; Returns: Json }
       contract_signer_data: { Args: { _contract_id: string }; Returns: Json }
+      correct_time_entries: {
+        Args: { _changes: Json; _note: string }
+        Returns: number
+      }
       cost_read_allowed: { Args: { _store_id: string }; Returns: boolean }
       current_staff: {
         Args: Record<PropertyKey, never>

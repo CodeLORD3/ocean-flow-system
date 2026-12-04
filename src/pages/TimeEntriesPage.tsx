@@ -5,6 +5,7 @@
  * och en korrigering skapar source='correction' med referens till originalet.
  */
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
@@ -55,6 +56,7 @@ import {
 } from "@/lib/timeEntries";
 import { svenskDatum, svenskTid, svenskTidpunkt } from "@/lib/swedishTime";
 import { StatusPill } from "@/components/staff/ui";
+import { StampEditButton } from "@/components/staff/StampEdit";
 import { ForgottenClockOutList } from "@/components/staff/ForgottenClockOut";
 
 const today = () => svenskDatum();
@@ -97,6 +99,11 @@ export default function TimeEntriesPage() {
   const [showVoided, setShowVoided] = useState(false);
   const summaries = useMemo(() => summarizeDays(entries), [entries]);
   const effective = useMemo(() => effectiveEntries(entries), [entries]);
+  const { data: userNames = [] } = useQuery({ queryKey: ["staff_user_names"], queryFn: async () => {
+    const { data } = await supabase.from("staff").select("user_id, first_name, last_name").not("user_id", "is", null);
+    return ((data ?? []) as any[]).map((u) => ({ user_id: u.user_id as string, full_name: `${u.first_name ?? ""} ${u.last_name ?? ""}`.trim() }));
+  } });
+  const userName = useMemo(() => new Map(userNames.map((u) => [u.user_id, u.full_name ?? ""])), [userNames]);
   const effectiveIds = useMemo(() => new Set(effective.map((e) => e.id)), [effective]);
   const hiddenCount = entries.length - effective.length;
   const journal = useMemo(
@@ -425,6 +432,7 @@ export default function TimeEntriesPage() {
                       <span className="sl-num text-[14px]">{hhmm(r.first_in)} – {hhmm(r.last_out)}</span>
                       <span className="sl-num text-[13px] sl-muted">rast {durationLabel(r.break_seconds)}</span>
                       <span className="sl-num text-[14px]">{durationLabel(r.work_seconds)}</span>
+                      <StampEditButton employeeId={r.employee_id} employeeName={employeeName.get(r.employee_id) ?? ""} day={r.day} />
                       <span className="ml-auto flex flex-wrap gap-2 max-md:ml-0 max-md:w-full">
                         {r.sources.map((s) => (
                           <StatusPill key={s} tone={s === "clock" ? "ok" : s === "correction" ? "info" : "neutral"}>
@@ -462,9 +470,15 @@ export default function TimeEntriesPage() {
               <StatusPill tone={e.source === "clock" ? "ok" : e.source === "correction" ? "info" : "neutral"}>
                 {SOURCE_LABEL[e.source]}
               </StatusPill>
-              {e.corrects_entry_id && (
-                <span className="text-[13px] sl-muted">ersätter {e.correction_kind} · {e.corrects_entry_id.slice(0, 8)}</span>
-              )}
+              {e.corrects_entry_id && (() => {
+                const orig = entries.find((o) => o.id === e.corrects_entry_id);
+                return (
+                  <span className="text-[13px] sl-muted max-md:w-full">
+                    {orig && e.correction_kind === "replace" ? <>Ändrad: <s className="font-mono">{svenskTid(orig.occurred_at)}</s> → <span className="font-mono">{svenskTid(e.occurred_at)}</span></> : <>ersätter {e.correction_kind} · {e.corrects_entry_id.slice(0, 8)}</>}
+                    {" "}· {svenskDatum(e.registered_at)} {svenskTid(e.registered_at)}{e.created_by ? ` · av ${userName.get(e.created_by) ?? "okänd"}` : ""}
+                  </span>
+                );
+              })()}
               {e.note && <span className="text-[13px] sl-muted max-md:w-full max-md:break-words">{e.note}</span>}
               <button type="button" className="sl-btn ml-auto" onClick={() => openCorrection(e)}>
                 <Pencil className="h-3.5 w-3.5" /> Rätta
