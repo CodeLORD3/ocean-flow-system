@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { svenskDagStart, svenskDagSista, svenskDatum } from "@/lib/swedishTime";
+import { saveSingleStamp } from "@/lib/manualStampRetro";
 
 /**
  * Adminsidan av stämpelklockan (etapp 2).
@@ -216,30 +217,14 @@ export function useCreateTimeEntry() {
       corrects_entry_id?: string | null;
       correction_kind?: "replace" | "void" | null;
     }) => {
-      const isCorrection = Boolean(input.corrects_entry_id);
-      const { data: user } = await supabase.auth.getUser();
-      const { data, error } = await supabase
-        .from("time_entries")
-        .insert({
-          employee_id: input.employee_id,
-          store_id: input.store_id,
-          station_id: input.station_id ?? null,
-          work_site_id: input.work_site_id ?? null,
-          cost_center: input.cost_center ?? null,
-          type: input.type,
-          occurred_at: input.occurred_at,
-          source: isCorrection ? "correction" : "manual",
-          corrects_entry_id: input.corrects_entry_id ?? null,
-          correction_kind: isCorrection ? input.correction_kind ?? "replace" : null,
-          created_by: user.user?.id ?? null,
-          note: input.note ?? null,
-        })
-        .select()
-        .single();
-      if (error) throw error;
-      return data as unknown as TimeEntry;
+      return saveSingleStamp({
+        employee_id: input.employee_id, store_id: input.store_id,
+        type: input.type, occurred_at: input.occurred_at,
+        corrects_entry_id: input.corrects_entry_id ?? null,
+        correction_kind: input.correction_kind ?? "replace",
+      }, input.note ?? "Manuell registrering");
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["time_entries"] }),
+    onSuccess: () => qc.invalidateQueries(),
   });
 }
 

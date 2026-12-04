@@ -36,6 +36,20 @@ describe("stämplad tid för månadsavlönade", () => {
 });
 
 describe("bruttolön per person", () => {
+  it("lägger tre efterregistrerade timmar à 110 kr som separat belopp på nästa lön", async () => {
+    const { grossPay } = await import("@/lib/payrollHours");
+    expect(grossPay([{ line_type: "EFTERJUSTERING", quantity: 1, unit_amount: 330 }], 200)).toBe(330);
+  });
+  it("drar av för mycket utbetalt utan att räkna det som nya arbetstimmar", async () => {
+    const { grossPay } = await import("@/lib/payrollHours");
+    const lines = [{ line_type: "ARB", quantity: 8 }, { line_type: "EFTERJUSTERING", quantity: 1, unit_amount: -330 }];
+    expect(grossPay(lines, 110)).toBe(550);
+    expect(workedHours(lines)).toBe(8);
+  });
+  it("bevarar historiskt OB-belopp även om nästa periods timlön skiljer sig", async () => {
+    const { grossPay } = await import("@/lib/payrollHours");
+    expect(grossPay([{ line_type: "EFTERJUSTERING", quantity: 1, unit_amount: 495, note: "3 h × 110 kr + 3 h OB 50 %" }], 250)).toBe(495);
+  });
   it("timlön × timmar plus bara OB-tilläggsdelen", async () => {
     const { grossPay } = await import("@/lib/payrollHours");
     const lines = [

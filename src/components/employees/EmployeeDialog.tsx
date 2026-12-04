@@ -23,6 +23,8 @@ import { EmployeeDocuments } from "./EmployeeDocuments";
 import { EmployeeLoginSection } from "./EmployeeLoginSection";
 import { EmploymentContracts } from "./EmploymentContracts";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ManualStampAudit } from "@/components/staff/ManualStampAudit";
+import { useCanEditStamps } from "@/components/staff/StampEdit";
 
 
 interface Props {
@@ -34,6 +36,7 @@ interface Props {
 /** Personkortet: personuppgifter, anställningar som tidslinje och dokumentarkiv. */
 export function EmployeeDialog({ open, employee, onOpenChange }: Props) {
   const { toast } = useToast();
+  const canEditStamps = useCanEditStamps();
   const save = useSaveEmployee();
   const [createdId, setCreatedId] = useState<string | null>(null);
   const employeeId = employee?.id ?? createdId;
@@ -188,13 +191,15 @@ export function EmployeeDialog({ open, employee, onOpenChange }: Props) {
         </DialogHeader>
 
         <Tabs defaultValue="person">
-          <TabsList>
+          <TabsList className="h-auto flex-wrap justify-start gap-1">
             <TabsTrigger value="person">Personuppgifter</TabsTrigger>
             <TabsTrigger value="login" disabled={!employeeId}>Inloggning</TabsTrigger>
             <TabsTrigger value="employments" disabled={!employeeId}>Anställningar</TabsTrigger>
             <TabsTrigger value="contracts" disabled={!employeeId}>Avtal</TabsTrigger>
             <TabsTrigger value="docs" disabled={!employeeId}>Dokument</TabsTrigger>
+            {canEditStamps && employeeId && <TabsTrigger value="stamp-audit">Ändringslogg</TabsTrigger>}
           </TabsList>
+          {canEditStamps && employeeId && <TabsContent value="stamp-audit" className="pt-4"><ManualStampAudit employeeId={employeeId} /></TabsContent>}
 
           <TabsContent value="login" className="pt-4">
             {employeeId && (

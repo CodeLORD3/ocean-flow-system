@@ -11,6 +11,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { buildClockOutRows, defaultBreak, defaultOutTime, stockholmDay, toLocalInput } from "@/lib/forgottenClockOut";
 import { StampEditButton } from "@/components/staff/StampEdit";
 import { svenskDatum, svenskTid } from "@/lib/swedishTime";
+import { saveStamp } from "@/lib/manualStampRetro";
+import { ManualStampRetroPreview, useStampPreview } from "@/components/staff/ManualStampRetroPreview";
 
 type Row = { employee_id: string; employee_name: string; store_id: string | null; store_name: string | null; legal_entity_id: string | null; work_site_id: string | null;
   in_entry_id: string; in_at: string; open_break_start: string | null; shift_start: string | null; shift_end: string | null; arbetsdag: string };
@@ -57,13 +59,22 @@ function ClockOutDialog({ row, onClose }: { row: Row; onClose: () => void }) {
   const [breakStart, setBreakStart] = useState(init.start);
   const [breakEnd, setBreakEnd] = useState(() => row.open_break_start ? toLocalInput(new Date(Math.min(new Date(row.open_break_start).getTime() + 30 * 60_000, Date.now()))) : "");
   const [note, setNote] = useState(NOTE);
+  let previewRows: ReturnType<typeof buildClockOutRows> = [];
+  let inputError = "";
+  try {
+    const m = Number(minutes.replace(",", "."));
+    if (!Number.isFinite(m) || m < 0) throw new Error("Ange rasten i minuter, 0 eller mer.");
+    previewRows = buildClockOutRows({ inAt: row.in_at, openBreakStart: row.open_break_start, outLocal: out, breakMinutes: Math.round(m), breakStartLocal: breakStart, breakEndLocal: breakEnd });
+  } catch (e) { inputError = e instanceof Error ? e.message : "Kontrollera tiderna."; }
+  const payload = { in_entry_id: row.in_entry_id, rows: previewRows.map((r) => ({ ...r })) };
+  const retro = useStampPreview("clock_out", payload, note, !inputError && previewRows.length > 0);
   const save = useMutation({
     mutationFn: async () => {
       const m = Number(minutes.replace(",", "."));
       if (!Number.isFinite(m) || m < 0) throw new Error("Ange rasten i minuter, 0 eller mer.");
       const punches = buildClockOutRows({ inAt: row.in_at, openBreakStart: row.open_break_start, outLocal: out, breakMinutes: Math.round(m), breakStartLocal: breakStart, breakEndLocal: breakEnd });
-      const { error } = await supabase.rpc("forgotten_clock_out", { _in_entry_id: row.in_entry_id, _rows: punches as any, _note: note.trim() || NOTE });
-      if (error) throw error;
+      if (!retro.ready) throw new Error("Förhandsgranska och bekräfta efterjusteringen.");
+      await saveStamp("clock_out", { in_entry_id: row.in_entry_id, rows: punches.map((r) => ({ ...r })) }, note.trim() || NOTE, retro.data?.token);
     },
     onSuccess: () => { toast.success(`${row.employee_name} är utstämplad`); qc.invalidateQueries(); onClose(); },
     onError: (e: any) => toast.error(e.message || "Utstämplingen kunde inte sparas"),
@@ -80,7 +91,9 @@ function ClockOutDialog({ row, onClose }: { row: Row; onClose: () => void }) {
           <Label className="space-y-1">Rasten började<Input aria-label="Rastens start" type="datetime-local" className="min-h-11" value={breakStart} disabled={minutes.trim() === "0"} onChange={(e) => setBreakStart(e.target.value)} /></Label>
         </div>}
       <Label className="block space-y-1">Anteckning<Textarea aria-label="Anteckning" value={note} onChange={(e) => setNote(e.target.value)} /></Label>
-      <DialogFooter><Button className="min-h-11 w-full sm:w-auto" disabled={save.isPending} onClick={() => save.mutate()}>Stämpla ut</Button></DialogFooter>
+      {inputError && <p className="text-sm text-destructive">{inputError}</p>}
+      <ManualStampRetroPreview preview={retro.data} loading={retro.isFetching} error={retro.error} confirmed={retro.confirmed} onConfirm={retro.confirm} />
+      <DialogFooter><Button className="min-h-11 w-full sm:w-auto" disabled={save.isPending || !retro.ready} onClick={() => save.mutate()}>Stämpla ut</Button></DialogFooter>
     </DialogContent>
   </Dialog>;
 }

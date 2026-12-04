@@ -1,5 +1,14 @@
 # Roadmap
 
+## Caisa: efterjustering och ändringslogg
+- [x] Timavlönade: beräkning mot verifierat löneunderlag, förhandsvisning och bekräftelse; avvikande underlag stoppas utan gissning.
+- [x] Beloppsrad på nästa öppna lön; originalperiod lämnas orörd och raden bevaras vid omräkning.
+- [x] Tillåtelselisteskyddad ändringslogg på Tider och personkort.
+- [x] Rollback-prov: 09–12 = +3 h × 160 kr = 480 kr, bekräftelse/åtkomst, logg och nästa-period-rad; inga provposter kvar. 352 tester godkända, 3 befintliga fel, 11 överhoppade, en oläsbar testfil; ingen publicering.
+- [ ] Fortnox/PAXml-export: väntar på bekräftad beloppslöneart för EFTERJUSTERING; inget nummer gissas.
+- [ ] Månadslön, Personalkollen-perioder och avvikande basunderlag: behöver verifierat ursprungligt dagligt utbetalningsunderlag; automatisk värdering stoppas tills det finns.
+- [ ] Sidkontroll som Caisa: inloggningsgodkännande är inte tillgängligt i denna körning.
+
 ## Interna lösviktsetiketter
 - [x] En rad per produktfamilj, lösvikt eller huvudprodukt, tom manuell gramvikt utan produktändringar.
 - [x] Ta bort utkastmärkning och deklarationsspärrar; behåll intern kontroll i Innehållsdeklaration.

@@ -59,7 +59,8 @@ export function grossPay(
   let sum = 0;
   for (const l of lines) {
     const qty = Number(l.quantity ?? 0);
-    if (l.line_type === "ARB") sum += qty * baseOf(l);
+    if (l.line_type === "EFTERJUSTERING") sum += qty * Number(l.unit_amount ?? 0);
+    else if (l.line_type === "ARB") sum += qty * baseOf(l);
     else if (isObCode(l.line_type) || l.line_type === "MER") {
       const pct = Number(l.note?.match(/(\d+) %/)?.[1] ?? 0);
       sum += qty * baseOf(l) * (pct / 100);

@@ -15,6 +15,8 @@ import { useCanEditStamps } from "@/components/staff/StampEdit";
 import { buildManualRows, defaultBreakMinutes } from "@/lib/manualClockIn";
 import { durationLabel } from "@/lib/timeEntries";
 import { svenskDatum } from "@/lib/swedishTime";
+import { saveStamp } from "@/lib/manualStampRetro";
+import { ManualStampRetroPreview, useStampPreview } from "@/components/staff/ManualStampRetroPreview";
 
 const NOTE = "Glömd instämpling – inlagd av chef";
 type Prefill = { employee_id?: string; store_id?: string | null; day?: string };
@@ -70,15 +72,18 @@ function ManualClockInDialog({ prefill, onClose }: { prefill: Prefill; onClose: 
   const first = built.ok ? built.rows[0].occurred_at : null;
   const last = built.ok ? built.rows[built.rows.length - 1].occurred_at : null;
   const { data: overlap = 0 } = useQuery({ queryKey: ["manual_ci_overlap", emp, first, last], enabled: Boolean(emp && first), queryFn: async () => {
-    const { data } = await supabase.rpc("manual_clock_overlap", { _employee_id: emp, _from: first!, _to: built.ok && built.rows.length > 1 ? last! : null as any });
+    if (!first) return 0;
+    const { data } = await supabase.rpc("manual_clock_overlap", { _employee_id: emp, _from: first, _to: built.ok && built.rows.length > 1 ? last : null });
     return data ?? 0;
   } });
+  const payload = { employee_id: emp, store_id: store, rows: built.ok ? built.rows : [] };
+  const retro = useStampPreview("clock_in", payload, note, Boolean(emp && store && built.ok));
   const save = useMutation({
     mutationFn: async () => {
       if (!emp || !store) throw new Error("Välj person och butik.");
       if (!built.ok) throw new Error(built.error);
-      const { error } = await supabase.rpc("manual_clock_in", { _employee_id: emp, _store_id: store, _rows: built.rows as any, _note: note.trim() || NOTE });
-      if (error) throw error;
+      if (!retro.ready) throw new Error("Förhandsgranska och bekräfta efterjusteringen.");
+      await saveStamp("clock_in", payload, note.trim() || NOTE, retro.data?.token);
     },
     onSuccess: () => { toast.success("Stämplingen är inlagd"); qc.invalidateQueries(); onClose(); },
     onError: (e: any) => toast.error(e.message || "Stämplingen kunde inte sparas"),
@@ -100,7 +105,8 @@ function ManualClockInDialog({ prefill, onClose }: { prefill: Prefill; onClose: 
       <p className="text-sm">{!built.ok ? <span className="text-destructive">{built.error}</span> : built.workSeconds == null ? "Personen står kvar som instämplad och stämplar ut själv." : <>Arbetad tid: <strong className="font-mono tabular-nums">{durationLabel(built.workSeconds)}</strong></>}</p>
       {overlap > 0 && <p className="text-sm text-destructive">Varning: personen har redan {overlap} stämpling(ar) under den här tiden.</p>}
       <Label className="block space-y-1">Anteckning<Textarea aria-label="Anteckning" value={note} onChange={(e) => setNote(e.target.value)} /></Label>
-      <DialogFooter><Button className="min-h-11 w-full sm:w-auto" disabled={save.isPending || !built.ok || !emp || !store} onClick={() => save.mutate()}>Spara stämpling</Button></DialogFooter>
+      <ManualStampRetroPreview preview={retro.data} loading={retro.isFetching} error={retro.error} confirmed={retro.confirmed} onConfirm={retro.confirm} />
+      <DialogFooter><Button className="min-h-11 w-full sm:w-auto" disabled={save.isPending || !retro.ready} onClick={() => save.mutate()}>Spara stämpling</Button></DialogFooter>
     </DialogContent>
   </Dialog>;
 }

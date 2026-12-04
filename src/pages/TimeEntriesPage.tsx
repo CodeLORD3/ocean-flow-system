@@ -59,6 +59,8 @@ import { StatusPill } from "@/components/staff/ui";
 import { StampEditButton, useCanEditStamps } from "@/components/staff/StampEdit";
 import { ManualClockInPanel } from "@/components/staff/ManualClockIn";
 import { ForgottenClockOutList } from "@/components/staff/ForgottenClockOut";
+import { ManualStampAudit } from "@/components/staff/ManualStampAudit";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const today = () => svenskDatum();
 
@@ -376,6 +378,10 @@ export default function TimeEntriesPage() {
           </div>
         </header>
 
+        <Tabs defaultValue="stamps">
+          {canEdit && <TabsList className="mb-4 h-auto flex-wrap"><TabsTrigger value="stamps" className="min-h-11">Stämplingar</TabsTrigger><TabsTrigger value="audit" className="min-h-11">Ändringslogg</TabsTrigger></TabsList>}
+          {canEdit && <TabsContent value="audit"><ManualStampAudit /></TabsContent>}
+          <TabsContent value="stamps">
         <><ManualClockInPanel /><ForgottenClockOutList /></>
         <div className="sl-card mb-5 p-3">{filters}</div>
 
@@ -495,6 +501,8 @@ export default function TimeEntriesPage() {
           );
         })}
       </section>
+          </TabsContent>
+        </Tabs>
       </div>
 
 

@@ -551,6 +551,7 @@ export default function PayrollReview() {
       row.Frånvarotimmar = sum((l) => isAbsence(l.line_type));
       row["Fast månadslön (kr)"] = fixedSalary.get(employeeId) ?? 0;
       row["Avdrag obetald frånvaro (kr)"] = Math.round(unpaidAbsenceDeduction(employeeLines));
+      row["Efterjusteringar (kr)"] = employeeLines.filter((l) => l.source_type === "payroll_retro").reduce((sum, l) => sum + Number(l.quantity ?? 0) * Number(l.unit_amount ?? 0), 0);
       const { gross, net } = payOf(employeeId, employeeLines);
       row["Brutto (kr)"] = Math.round(gross);
       row["Kostnad för bolag (kr)"] = Math.round(costOfPerson(employeeId, employeeLines).cost);
@@ -560,6 +561,11 @@ export default function PayrollReview() {
     });
     const book = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(data), "Löneunderlag");
+    const retroRows = rows.filter((l) => l.source_type === "payroll_retro").map((l) => ({
+      Namn: employeeName.get(l.employee_id) ?? "Namn saknas", Löneperiod: period,
+      Efterjustering: l.note ?? "", Belopp: Number(l.quantity ?? 0) * Number(l.unit_amount ?? 0),
+    }));
+    if (retroRows.length) XLSX.utils.book_append_sheet(book, XLSX.utils.json_to_sheet(retroRows), "Efterjusteringar");
     const entityName = swedishEntities.find((e) => e.legal_entity_id === activeEntity)?.legal_name ?? activeEntity;
     XLSX.utils.book_append_sheet(
       book,
@@ -916,7 +922,9 @@ export default function PayrollReview() {
                       .sort((a, b) => a.line_date.localeCompare(b.line_date) || a.line_type.localeCompare(b.line_type))
                       .map((line) => {
                         const label =
-                          line.line_type === "ARB"
+                          line.source_type === "payroll_retro"
+                            ? (line.note?.split(":")[0] ?? "Efterjustering")
+                            : line.line_type === "ARB"
                             ? "Arbetad tid"
                             : line.line_type.startsWith("OB")
                               ? (line.note?.match(/OB \d+ %/)?.[0] ?? "OB-tillägg")
@@ -948,13 +956,13 @@ export default function PayrollReview() {
                                 </span>
                               )}
                             </span>
-                            <span className="ind-mono w-16 text-right">{dec.format(Number(line.quantity ?? 0))} h</span>
+                            <span className="ind-mono w-16 text-right">{line.source_type === "payroll_retro" ? "Belopp" : `${dec.format(Number(line.quantity ?? 0))} h`}</span>
                             {line.extent_pct !== null && <span className="ind-mono text-muted-foreground">{line.extent_pct} %</span>}
                             <span className="ind-mono w-24 text-right">{amount !== null ? `${money.format(Number(amount))} kr` : "–"}</span>
                             <span className="w-full text-xs text-muted-foreground sm:w-40 sm:text-sm">
                               {line.store_id ? storeName.get(line.store_id) ?? "" : ""}
                             </span>
-                            <IndustryButton variant="ghost" className="h-9" onClick={() => setEditDay({ employeeId, date: line.line_date })}>Ändra</IndustryButton>
+                            {line.source_type !== "payroll_retro" && <IndustryButton variant="ghost" className="h-9" onClick={() => setEditDay({ employeeId, date: line.line_date })}>Ändra</IndustryButton>}
                             {isTimeLine ? dayExplanation(employeeId, line.line_date, line.store_id, Number(line.quantity ?? 0)) : null}
                           </li>
                         );

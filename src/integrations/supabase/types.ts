@@ -11001,6 +11001,81 @@ export type Database = {
           },
         ]
       }
+      manual_stamp_audit: {
+        Row: {
+          after_entries: NonNullable<Json>
+          after_work: NonNullable<Json>
+          before_entries: NonNullable<Json>
+          before_work: NonNullable<Json>
+          created_at: string
+          created_by: string | null
+          employee_id: string
+          employment_id: string | null
+          entry_ids: string[]
+          id: string
+          legal_entity_id: string | null
+          original_period_id: string | null
+          paid_basis: NonNullable<Json>
+          paid_period: boolean
+          reason: string | null
+          store_id: string | null
+          transaction_id: number
+          wage: NonNullable<Json>
+          work_day: string
+        }
+        ComputedFields: never
+        Insert: {
+          after_entries?: NonNullable<Json>
+          after_work?: NonNullable<Json>
+          before_entries?: NonNullable<Json>
+          before_work?: NonNullable<Json>
+          created_at?: string
+          created_by?: string | null
+          employee_id: string
+          employment_id?: string | null
+          entry_ids?: string[]
+          id?: string
+          legal_entity_id?: string | null
+          original_period_id?: string | null
+          paid_basis?: NonNullable<Json>
+          paid_period?: boolean
+          reason?: string | null
+          store_id?: string | null
+          transaction_id?: number
+          wage?: NonNullable<Json>
+          work_day: string
+        }
+        Update: {
+          after_entries?: NonNullable<Json>
+          after_work?: NonNullable<Json>
+          before_entries?: NonNullable<Json>
+          before_work?: NonNullable<Json>
+          created_at?: string
+          created_by?: string | null
+          employee_id?: string
+          employment_id?: string | null
+          entry_ids?: string[]
+          id?: string
+          legal_entity_id?: string | null
+          original_period_id?: string | null
+          paid_basis?: NonNullable<Json>
+          paid_period?: boolean
+          reason?: string | null
+          store_id?: string | null
+          transaction_id?: number
+          wage?: NonNullable<Json>
+          work_day?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "manual_stamp_audit_original_period_id_fkey"
+            columns: ["original_period_id"]
+            isOneToOne: false
+            referencedRelation: "payroll_periods"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       map_geometry: {
         Row: {
           created_at: string
@@ -13146,6 +13221,114 @@ export type Database = {
           valid_to?: string | null
         }
         Relationships: []
+      }
+      payroll_retro_adjustments: {
+        Row: {
+          amount_diff: number
+          audit_id: string
+          break_after: number
+          break_before: number
+          created_at: string
+          created_by: string | null
+          employee_id: string
+          employment_id: string | null
+          entry_ids: string[]
+          hours_after: number
+          hours_before: number
+          hours_diff: number
+          id: string
+          included_period_id: string | null
+          legal_entity_id: string
+          note: string
+          ob_diff: NonNullable<Json>
+          original_period_id: string
+          reason: string | null
+          status: string
+          store_id: string | null
+          wage_basis: NonNullable<Json>
+          work_day: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_diff?: number
+          audit_id: string
+          break_after?: number
+          break_before?: number
+          created_at?: string
+          created_by?: string | null
+          employee_id: string
+          employment_id?: string | null
+          entry_ids?: string[]
+          hours_after?: number
+          hours_before?: number
+          hours_diff?: number
+          id?: string
+          included_period_id?: string | null
+          legal_entity_id: string
+          note: string
+          ob_diff?: NonNullable<Json>
+          original_period_id: string
+          reason?: string | null
+          status?: string
+          store_id?: string | null
+          wage_basis?: NonNullable<Json>
+          work_day: string
+        }
+        Update: {
+          amount_diff?: number
+          audit_id?: string
+          break_after?: number
+          break_before?: number
+          created_at?: string
+          created_by?: string | null
+          employee_id?: string
+          employment_id?: string | null
+          entry_ids?: string[]
+          hours_after?: number
+          hours_before?: number
+          hours_diff?: number
+          id?: string
+          included_period_id?: string | null
+          legal_entity_id?: string
+          note?: string
+          ob_diff?: NonNullable<Json>
+          original_period_id?: string
+          reason?: string | null
+          status?: string
+          store_id?: string | null
+          wage_basis?: NonNullable<Json>
+          work_day?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payroll_retro_adjustments_audit_id_fkey"
+            columns: ["audit_id"]
+            isOneToOne: true
+            referencedRelation: "manual_stamp_audit"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payroll_retro_adjustments_employment_id_fkey"
+            columns: ["employment_id"]
+            isOneToOne: false
+            referencedRelation: "employments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payroll_retro_adjustments_included_period_id_fkey"
+            columns: ["included_period_id"]
+            isOneToOne: false
+            referencedRelation: "payroll_periods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payroll_retro_adjustments_original_period_id_fkey"
+            columns: ["original_period_id"]
+            isOneToOne: false
+            referencedRelation: "payroll_periods"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       period_locks: {
         Row: {
@@ -27696,6 +27879,7 @@ export type Database = {
         }[]
       }
       import_product_declarations: { Args: { p_rows: Json }; Returns: Json }
+      include_payroll_retro: { Args: { _period_id: string }; Returns: number }
       inventering_paminnelse: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -27776,6 +27960,18 @@ export type Database = {
       manual_clock_overlap: {
         Args: { _employee_id: string; _from: string; _to: string }
         Returns: number
+      }
+      manual_stamp_apply: {
+        Args: { _note: string; _operation: string; _payload: Json }
+        Returns: number
+      }
+      manual_stamp_day: {
+        Args: { _day: string; _employee: string }
+        Returns: Json
+      }
+      manual_stamp_entries: {
+        Args: { _day: string; _employee: string }
+        Returns: Json
       }
       mark_image_feature_day: {
         Args: {
@@ -28144,6 +28340,10 @@ export type Database = {
           month: string
         }[]
       }
+      preview_manual_stamp: {
+        Args: { _note: string; _operation: string; _payload: Json }
+        Returns: Json
+      }
       preview_stock_zeroing: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -28342,6 +28542,15 @@ export type Database = {
       run_time_compliance_checks: {
         Args: { _from?: string; _to?: string }
         Returns: Json
+      }
+      save_manual_stamp: {
+        Args: {
+          _note: string
+          _operation: string
+          _payload: Json
+          _preview_token?: string
+        }
+        Returns: number
       }
       scheduled_not_clocked_in: {
         Args: Record<PropertyKey, never>

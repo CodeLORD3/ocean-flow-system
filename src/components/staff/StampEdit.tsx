@@ -13,6 +13,8 @@ import { effectiveEntries, durationLabel, TYPE_LABEL } from "@/lib/timeEntries";
 import { previewCorrection } from "@/lib/stampCorrection";
 import { toLocalInput, fromLocalInput, stockholmDay } from "@/lib/forgottenClockOut";
 import { svenskTid } from "@/lib/swedishTime";
+import { saveStamp } from "@/lib/manualStampRetro";
+import { ManualStampRetroPreview, useStampPreview } from "@/components/staff/ManualStampRetroPreview";
 
 /** Kontrolleras i databasen (clock_out_helpers); knappen döljs för alla andra. */
 export function useCanEditStamps() {
@@ -55,13 +57,15 @@ function StampEditDialog({ employeeId, employeeName, day, onClose }: { employeeI
   }, [vals, dayRows]);
   const before = previewCorrection(dayRows, {});
   const after = previewCorrection(dayRows, changes);
+  const payload = { changes: Object.entries(changes).map(([entry_id, occurred_at]) => ({ entry_id, occurred_at })) };
+  const retro = useStampPreview("correct", payload, note, after.ok && payload.changes.length > 0);
   const save = useMutation({
     mutationFn: async () => {
       if (!after.ok) throw new Error(after.error);
       const list = Object.entries(changes).map(([entry_id, occurred_at]) => ({ entry_id, occurred_at }));
       if (!list.length) throw new Error("Inga tider är ändrade.");
-      const { error } = await supabase.rpc("correct_time_entries", { _changes: list as any, _note: note.trim() || "Ändrad av chef" });
-      if (error) throw error;
+      if (!retro.ready) throw new Error("Förhandsgranska och bekräfta efterjusteringen.");
+      await saveStamp("correct", { changes: list }, note.trim() || "Ändrad av chef", retro.data?.token);
     },
     onSuccess: () => { toast.success("Stämplingen är ändrad"); qc.invalidateQueries(); onClose(); },
     onError: (e: any) => toast.error(e.message || "Ändringen kunde inte sparas"),
@@ -77,7 +81,8 @@ function StampEditDialog({ employeeId, employeeName, day, onClose }: { employeeI
       <p className="text-sm">Arbetad tid: <span className="font-mono tabular-nums">{before.ok ? durationLabel(before.workSeconds) : "–"}</span> → <strong className="font-mono tabular-nums">{after.ok ? durationLabel(after.workSeconds) : "–"}</strong></p>
       {!after.ok && <p className="text-sm text-destructive">{after.error}</p>}
       <Label className="block space-y-1">Anteckning<Textarea aria-label="Anteckning" value={note} onChange={(e) => setNote(e.target.value)} /></Label>
-      <DialogFooter><Button className="min-h-11 w-full sm:w-auto" disabled={save.isPending || !after.ok || !Object.keys(changes).length} onClick={() => save.mutate()}>Spara ändring</Button></DialogFooter>
+      <ManualStampRetroPreview preview={retro.data} loading={retro.isFetching} error={retro.error} confirmed={retro.confirmed} onConfirm={retro.confirm} />
+      <DialogFooter><Button className="min-h-11 w-full sm:w-auto" disabled={save.isPending || !retro.ready} onClick={() => save.mutate()}>Spara ändring</Button></DialogFooter>
     </DialogContent>
   </Dialog>;
 }

@@ -673,6 +673,34 @@
       "when": 1796370324433,
       "tag": "0095_time_entries_manual_insert_allowlist",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1796375466638,
+      "tag": "0096_manual_stamp_retro_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1796375884049,
+      "tag": "0097_manual_stamp_retro_consistency",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1796375961484,
+      "tag": "0098_payroll_retro_preserve_recompute",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1796376191205,
+      "tag": "0099_manual_stamp_retro_actor_guard",
+      "breakpoints": true
     }
   ]
 }
