@@ -84,7 +84,7 @@ function ManualClockInDialog({ prefill, onClose }: { prefill: Prefill; onClose: 
     onError: (e: any) => toast.error(e.message || "Stämplingen kunde inte sparas"),
   });
   return <Dialog open onOpenChange={(o) => !o && onClose()}>
-    <DialogContent className="max-md:h-screen max-md:supports-[height:100dvh]:h-[100dvh] max-md:max-w-none max-md:rounded-none max-md:overflow-y-auto">
+    <DialogContent className="max-md:h-screen supports-[height:100dvh]:max-md:h-[100dvh] max-md:max-w-none max-md:rounded-none max-md:overflow-y-auto">
       <DialogHeader><DialogTitle>Lägg till stämpling</DialogTitle></DialogHeader>
       <Label className="block space-y-1">Person<Select value={emp} onValueChange={setEmp}><SelectTrigger aria-label="Person" className="min-h-11"><SelectValue placeholder="Välj person" /></SelectTrigger>
         <SelectContent>{employees.filter((e: any) => e.is_active !== false).map((e: any) => <SelectItem key={e.id} value={e.id}>{e.first_name} {e.last_name}</SelectItem>)}</SelectContent></Select></Label>
