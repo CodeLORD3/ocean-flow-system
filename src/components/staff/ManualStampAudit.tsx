@@ -7,6 +7,7 @@ import { useCanEditStamps } from "@/hooks/useCanEditStamps";
 import { svenskDatum } from "@/lib/swedishTime";
 import { TYPE_LABEL } from "@/lib/timeEntries";
 import { signedNumber } from "@/lib/manualStampRetro";
+import { RETRO_STATUS_LABEL } from "@/lib/retroAttest";
 
 type Entry = { id: string; type: keyof typeof TYPE_LABEL; at: string };
 function entriesLabel(entries: unknown) {
@@ -67,7 +68,7 @@ export function ManualStampAudit({ employeeId, adjustmentsOnly = false }: { empl
         <p><s className="text-muted-foreground">{entriesLabel(a.before_entries)}</s> → <strong>{entriesLabel(a.after_entries)}</strong></p>
         <p>{a.reason || "Ingen anteckning"}</p>
         <p className="text-muted-foreground">{q.data?.names.get(a.created_by) ?? "Registrerare saknas"} · {new Date(a.created_at).toLocaleString("sv-SE", { timeZone: "Europe/Stockholm" })}</p>
-        {r && <><p className="font-mono tabular-nums">Efterjustering från {q.data?.periods.get(r.original_period_id) ?? "period saknas"}: {signedNumber(Number(r.hours_diff))} h · {signedNumber(Number(r.amount_diff))} kr · {r.status === "included" ? `Inkluderad i ${q.data?.periods.get(r.included_period_id ?? "") ?? "nästa löneunderlag"}` : "Öppen"}</p>{adjustmentsOnly && <p>{r.note}</p>}</>}
+        {r && <><p className="font-mono tabular-nums">Efterjustering från {q.data?.periods.get(r.original_period_id) ?? "period saknas"}: {signedNumber(Number(r.hours_diff))} h · {signedNumber(Number(r.amount_diff))} kr · {RETRO_STATUS_LABEL[r.status] ?? r.status}{r.status === "included" ? ` i ${q.data?.periods.get(r.included_period_id ?? "") ?? "nästa löneunderlag"}` : ""}</p>{r.decided_by && <p className={r.status === "rejected" ? "text-destructive" : ""}>Beslut: {q.data?.names.get(r.decided_by) ?? "okänd"} · {new Date(r.decided_at ?? "").toLocaleString("sv-SE", { timeZone: "Europe/Stockholm" })}{r.decision_comment ? ` · ${r.decision_comment}` : ""}</p>}{adjustmentsOnly && <p>{r.note}</p>}</>}
       </li>;
     })}</ul>
   </section>;

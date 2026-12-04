@@ -13272,6 +13272,9 @@ export type Database = {
           break_before: number
           created_at: string
           created_by: string | null
+          decided_at: string | null
+          decided_by: string | null
+          decision_comment: string | null
           employee_id: string
           employment_id: string | null
           entry_ids: string[]
@@ -13298,6 +13301,9 @@ export type Database = {
           break_before?: number
           created_at?: string
           created_by?: string | null
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_comment?: string | null
           employee_id: string
           employment_id?: string | null
           entry_ids?: string[]
@@ -13323,6 +13329,9 @@ export type Database = {
           break_before?: number
           created_at?: string
           created_by?: string | null
+          decided_at?: string | null
+          decided_by?: string | null
+          decision_comment?: string | null
           employee_id?: string
           employment_id?: string | null
           entry_ids?: string[]
@@ -13368,6 +13377,42 @@ export type Database = {
             columns: ["original_period_id"]
             isOneToOne: false
             referencedRelation: "payroll_periods"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payroll_retro_decisions: {
+        Row: {
+          adjustment_id: string
+          comment: string | null
+          decided_at: string
+          decided_by: string
+          decision: string
+          id: string
+        }
+        ComputedFields: never
+        Insert: {
+          adjustment_id: string
+          comment?: string | null
+          decided_at?: string
+          decided_by: string
+          decision: string
+          id?: string
+        }
+        Update: {
+          adjustment_id?: string
+          comment?: string | null
+          decided_at?: string
+          decided_by?: string
+          decision?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payroll_retro_decisions_adjustment_id_fkey"
+            columns: ["adjustment_id"]
+            isOneToOne: false
+            referencedRelation: "payroll_retro_adjustments"
             referencedColumns: ["id"]
           },
         ]
@@ -27367,6 +27412,10 @@ export type Database = {
           wanted_date: string
         }[]
       }
+      can_attest_retro: {
+        Args: { _le: string; _store: string }
+        Returns: boolean
+      }
       can_edit_daily_report_admin: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -27590,6 +27639,10 @@ export type Database = {
       decide_customer_order_transfer: {
         Args: { _approve: boolean; _reason: string; _transfer_id: string }
         Returns: undefined
+      }
+      decide_payroll_retro: {
+        Args: { _comment?: string; _decision: string; _id: string }
+        Returns: Json
       }
       employee_is_self: { Args: { _employee_id: string }; Returns: boolean }
       employee_pnr_key: { Args: Record<PropertyKey, never>; Returns: string }

@@ -1,0 +1,1 @@
+- Retro adjustments for paid periods start as `pending_attest` (forced by trigger) and only `attested` rows enter the next open period via `include_payroll_retro`; decisions go through `decide_payroll_retro` (existing attest rights + Caisa, reject needs comment, logged in `payroll_retro_decisions`) — no retro pay without a human decision.

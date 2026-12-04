@@ -43,6 +43,8 @@ import {
   type PayrollLine,
 } from "@/hooks/usePayroll";
 import { RetroWageCodeNotice } from "@/components/payroll/RetroWageCodeNotice";
+import { RetroAttestList, useRetroAttest } from "@/components/payroll/RetroAttestList";
+import { retroPendingCount } from "@/lib/retroAttest";
 import { retroWageCodeMissing } from "@/lib/retroWageCode";
 import { PayrollDayEditDialog } from "@/components/payroll/PayrollDayEditDialog";
 import { DeviationParts, useDecideAttestationPart } from "@/components/payroll/DeviationParts";
@@ -78,6 +80,8 @@ export default function PayrollReview() {
   const periods = usePayrollPeriods(activeEntity || null);
   const periodRow = (periods.data ?? []).find((p) => p.period === period) ?? null;
   const lines = usePayrollLines(periodRow?.id ?? null);
+  const retroAttest = useRetroAttest(activeEntity || undefined);
+  const retroPending = retroPendingCount(retroAttest.data?.rows ?? []);
   const exportLog = usePayrollExportLog(periodRow?.id ?? null);
   const compute = useComputePayroll();
   const exportPayroll = useExportPayroll();
@@ -616,6 +620,13 @@ export default function PayrollReview() {
           </IndustryButton>
         </div>
       </DecisionBar>
+
+      {retroPending > 0 && (
+        <p role="alert" className="mt-4 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm font-medium">
+          {retroPending} efterjustering{retroPending === 1 ? "" : "ar"} väntar på attest och kommer inte med i lönen förrän de godkänts. Attestera nedan innan perioden granskas och exporteras.
+        </p>
+      )}
+      {activeEntity && <div className="mt-4"><RetroAttestList legalEntityId={activeEntity} title="Efterjusteringar från utbetalda perioder" /></div>}
 
       {retroCodeMissing && activeEntity && (
         <RetroWageCodeNotice legalEntityId={activeEntity} agreementAreas={[...new Set(wageMapRows.map((m) => m.agreement_area))]} />
