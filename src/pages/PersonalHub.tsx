@@ -142,7 +142,7 @@ export default function PersonalHub() {
       <StaffModuleNav />
 
       {/* Rubrikrad — kompakt så hela vyn ryms utan att skrolla */}
-      <header className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-grid-line pb-3">
+      <header className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-grid-line pb-3">
         <div className="flex items-center gap-2.5">
           <span className="flex h-8 w-8 items-center justify-center rounded-md bg-accent text-accent-foreground">
             <Users size={16} />
@@ -296,7 +296,7 @@ export default function PersonalHub() {
       {canEditStamps && (
         <details className="mt-3 shrink-0 rounded-md border border-grid-line bg-card p-3">
           <summary className="cursor-pointer text-sm font-semibold text-foreground">Stämplingar idag</summary>
-          <div className="mt-3 space-y-3"><ManualClockInPanel /><ForgottenClockOutList /></div>
+          <div className="mt-3 max-h-[40vh] space-y-3 overflow-y-auto overflow-x-hidden"><ManualClockInPanel /><ForgottenClockOutList /></div>
         </details>
       )}
     </div>
