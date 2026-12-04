@@ -12,6 +12,7 @@ import { useLegalEntities } from "@/hooks/useLegalEntities";
 import { dateKey, STATUS_LABEL, type LiveStatus } from "@/lib/liveStaff";
 import { formatHm, formatKr } from "@/lib/scheduleFormat";
 import { ShiftColleaguesPanel } from "@/components/staff/ShiftColleagues";
+import { ManualClockInPanel } from "@/components/staff/ManualClockIn";
 import { ForgottenClockOutList } from "@/components/staff/ForgottenClockOut";
 
 /** Datumnyckel för idag eller igår. */
@@ -137,7 +138,7 @@ export default function PersonalHub() {
     <div className="staff-light staff-mobile-page flex h-full min-h-0 flex-col overflow-hidden px-3 pb-3 sm:px-5 max-md:h-auto max-md:overflow-visible">
       <StaffModuleNav />
 
-      {level !== "employee" && <ForgottenClockOutList />}
+      {level !== "employee" && <><ManualClockInPanel /><ForgottenClockOutList /></>}
       {/* Rubrikrad — kompakt så hela vyn ryms utan att skrolla */}
       <header className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-grid-line pb-3">
         <div className="flex items-center gap-2.5">

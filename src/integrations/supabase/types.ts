@@ -27764,6 +27764,19 @@ export type Database = {
       lot_haccp_block_reason: { Args: { _lot_id: string }; Returns: string }
       lot_parasite_block_reason: { Args: { _lot_id: string }; Returns: string }
       mail_intake_watch: { Args: Record<PropertyKey, never>; Returns: Json }
+      manual_clock_in: {
+        Args: {
+          _employee_id: string
+          _note: string
+          _rows: Json
+          _store_id: string
+        }
+        Returns: number
+      }
+      manual_clock_overlap: {
+        Args: { _employee_id: string; _from: string; _to: string }
+        Returns: number
+      }
       mark_image_feature_day: {
         Args: {
           _count: number
@@ -28329,6 +28342,20 @@ export type Database = {
       run_time_compliance_checks: {
         Args: { _from?: string; _to?: string }
         Returns: Json
+      }
+      scheduled_not_clocked_in: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          break_minutes: number
+          date: string
+          employee_id: string
+          employee_name: string
+          end_time: string
+          shift_id: string
+          start_time: string
+          store_id: string
+          store_name: string
+        }[]
       }
       send_customer_order_to_store: {
         Args: { _order_id: string; _to_store_id: string }

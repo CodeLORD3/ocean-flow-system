@@ -57,6 +57,7 @@ import {
 import { svenskDatum, svenskTid, svenskTidpunkt } from "@/lib/swedishTime";
 import { StatusPill } from "@/components/staff/ui";
 import { StampEditButton } from "@/components/staff/StampEdit";
+import { ManualClockInPanel } from "@/components/staff/ManualClockIn";
 import { ForgottenClockOutList } from "@/components/staff/ForgottenClockOut";
 
 const today = () => svenskDatum();
@@ -372,7 +373,7 @@ export default function TimeEntriesPage() {
           </div>
         </header>
 
-        <ForgottenClockOutList />
+        <><ManualClockInPanel /><ForgottenClockOutList /></>
         <div className="sl-card mb-5 p-3">{filters}</div>
 
       {syncFailures.length > 0 && (
