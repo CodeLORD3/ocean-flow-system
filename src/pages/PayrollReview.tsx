@@ -38,9 +38,12 @@ import {
   usePayrollLines,
   usePayrollPeriods,
   useSetPeriodStatus,
+  useWageCodeMap,
   type ComputeIssue,
   type PayrollLine,
 } from "@/hooks/usePayroll";
+import { RetroWageCodeNotice } from "@/components/payroll/RetroWageCodeNotice";
+import { retroWageCodeMissing } from "@/lib/retroWageCode";
 import { PayrollDayEditDialog } from "@/components/payroll/PayrollDayEditDialog";
 import { DeviationParts, useDecideAttestationPart } from "@/components/payroll/DeviationParts";
 import { asStampedDecision, partsOf, pendingParts, type PartDecisionRow, type PartsAttestation } from "@/lib/attestParts";
@@ -79,6 +82,7 @@ export default function PayrollReview() {
   const compute = useComputePayroll();
   const exportPayroll = useExportPayroll();
   const setStatus = useSetPeriodStatus();
+  const wageMap = useWageCodeMap(activeEntity || null);
 
   const employeeName = useMemo(
     () => new Map(employees.map((e) => [e.id, `${e.first_name} ${e.last_name}`])),
@@ -463,7 +467,9 @@ export default function PayrollReview() {
   // Väntande avvikelser visas per person — i felkön bara som en summa.
   const listedIssues = issues.filter((i) => i.kind !== "pending_deviation");
   const canReview = periodRow && rows.length > 0 && blockingIssues.length === 0 && unlockedStores.length === 0;
-  const canExport = canReview && periodRow && ["reviewed", "exported", "reexported"].includes(periodRow.status);
+  const wageMapRows = (wageMap.data ?? []) as { line_type: string; active: boolean; agreement_area: string }[];
+  const retroCodeMissing = retroWageCodeMissing(rows, wageMapRows);
+  const canExport = canReview && !retroCodeMissing && periodRow && ["reviewed", "exported", "reexported"].includes(periodRow.status);
 
   const runCompute = async (force = false) => {
     if (!activeEntity) return;
@@ -610,6 +616,10 @@ export default function PayrollReview() {
           </IndustryButton>
         </div>
       </DecisionBar>
+
+      {retroCodeMissing && activeEntity && (
+        <RetroWageCodeNotice legalEntityId={activeEntity} agreementAreas={[...new Set(wageMapRows.map((m) => m.agreement_area))]} />
+      )}
 
       <div className="mt-4 flex flex-wrap items-end gap-3">
         <div className="space-y-1">

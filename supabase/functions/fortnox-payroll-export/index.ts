@@ -137,6 +137,13 @@ Deno.serve(async (req) => {
       blocking.push({ kind: "missing_fortnox_employee_id", detail: line.employee_id, employee_id: line.employee_id });
     }
   }
+  // Efterjustering utan löneart: aldrig en gissad kod — perioden stoppas med en tydlig hänvisning.
+  if (lines.some((l) => l.line_type === "EFTERJUSTERING") && !wageCodes.has("EFTERJUSTERING")) {
+    return json({
+      error: "Löneart för efterjustering saknas – lägg in Fortnox-lönearten under Löneartskoppling",
+      issues: [{ kind: "missing_retro_wage_code", detail: "EFTERJUSTERING" }],
+    }, 409);
+  }
   if (blocking.length > 0) {
     const unique = [...new Map(blocking.map((b) => [`${b.kind}|${b.detail}`, b])).values()];
     return json({ error: "Löneunderlaget har brister som måste rättas före export", issues: unique }, 409);

@@ -11005,6 +11005,7 @@ export type Database = {
         Row: {
           after_entries: NonNullable<Json>
           after_work: NonNullable<Json>
+          attest_update: Json | null
           before_entries: NonNullable<Json>
           before_work: NonNullable<Json>
           created_at: string
@@ -11027,6 +11028,7 @@ export type Database = {
         Insert: {
           after_entries?: NonNullable<Json>
           after_work?: NonNullable<Json>
+          attest_update?: Json | null
           before_entries?: NonNullable<Json>
           before_work?: NonNullable<Json>
           created_at?: string
@@ -11048,6 +11050,7 @@ export type Database = {
         Update: {
           after_entries?: NonNullable<Json>
           after_work?: NonNullable<Json>
+          attest_update?: Json | null
           before_entries?: NonNullable<Json>
           before_work?: NonNullable<Json>
           created_at?: string
@@ -11072,6 +11075,45 @@ export type Database = {
             columns: ["original_period_id"]
             isOneToOne: false
             referencedRelation: "payroll_periods"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      manual_stamp_payroll_requests: {
+        Row: {
+          audit_id: string | null
+          created_at: string
+          id: string
+          legal_entity_id: string
+          period: string
+          result: Json | null
+          used_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          audit_id?: string | null
+          created_at?: string
+          id?: string
+          legal_entity_id: string
+          period: string
+          result?: Json | null
+          used_at?: string | null
+        }
+        Update: {
+          audit_id?: string | null
+          created_at?: string
+          id?: string
+          legal_entity_id?: string
+          period?: string
+          result?: Json | null
+          used_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "manual_stamp_payroll_requests_audit_id_fkey"
+            columns: ["audit_id"]
+            isOneToOne: false
+            referencedRelation: "manual_stamp_audit"
             referencedColumns: ["id"]
           },
         ]
@@ -27969,6 +28011,7 @@ export type Database = {
         Args: { _note: string; _payload: Json }
         Returns: number
       }
+      manual_stamp_attest_day: { Args: { _audit_id: string }; Returns: Json }
       manual_stamp_day: {
         Args: { _day: string; _employee: string }
         Returns: Json
@@ -27979,6 +28022,10 @@ export type Database = {
       }
       manual_stamp_entries: {
         Args: { _day: string; _employee: string }
+        Returns: Json
+      }
+      manual_stamp_payroll_refresh: {
+        Args: { _audit: string; _day: string; _legal_entity: string }
         Returns: Json
       }
       manual_stamp_pending_open: {

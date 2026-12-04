@@ -750,6 +750,27 @@
       "when": 1796379698579,
       "tag": "0106_verify_open_manual_stamp_rollback",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1796381293671,
+      "tag": "0107_manual_stamp_attest_recompute",
+      "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1796381386743,
+      "tag": "0108_manual_stamp_attest_recompute_apply",
+      "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1796381561861,
+      "tag": "0109_verify_manual_stamp_attest_rollback",
+      "breakpoints": true
     }
   ]
 }

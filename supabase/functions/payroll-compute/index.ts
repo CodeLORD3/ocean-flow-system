@@ -142,28 +142,49 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
-  // Behörighet: löneunderlag får bara beräknas av inloggad löne-/bolagsadmin.
-  const authHeader = req.headers.get("Authorization") ?? "";
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
-  const asUser = createClient(url, anonKey, {
-    global: { headers: { Authorization: authHeader } },
-    auth: { persistSession: false },
-  });
-  const { data: userData } = await asUser.auth.getUser();
-  const user = userData?.user;
-  if (!user) return json({ error: "Unauthorized" }, 401);
-
-  const db = createClient(url, serviceKey);
-  const { data: roleRows } = await db.from("user_roles").select("role").eq("user_id", user.id);
-  const roles = new Set(((roleRows ?? []) as { role: string }[]).map((r) => r.role));
-  if (!["admin", "company_admin", "platform_admin"].some((r) => roles.has(r))) {
-    return json({ error: "Behörighet saknas för löneunderlag" }, 403);
-  }
-
   const body = await req.json().catch(() => ({}));
-  const legalEntityId: string | undefined = body.legal_entity_id;
-  const period: string | undefined = body.period;
+  const db = createClient(url, serviceKey);
+  let legalEntityId: string | undefined = body.legal_entity_id;
+  let period: string | undefined = body.period;
   const force: boolean = Boolean(body.force);
+  // Omräkning efter Caisas efterstämpling: databasen skapar en engångsbegäran (oläslig för klienter)
+  // och skickar bara dess id. Begäran gäller en gång, i 15 minuter, och bara en redan öppen period.
+  const manualRequest: string | null = typeof body.manual_stamp_request === "string" ? body.manual_stamp_request : null;
+  if (manualRequest !== null) {
+    if (!/^[0-9a-f-]{36}$/i.test(manualRequest)) return json({ error: "Ogiltig begäran" }, 400);
+    const { data: claimed } = await db
+      .from("manual_stamp_payroll_requests")
+      .update({ used_at: new Date().toISOString() })
+      .eq("id", manualRequest)
+      .is("used_at", null)
+      .gte("created_at", new Date(Date.now() - 15 * 60_000).toISOString())
+      .select("legal_entity_id, period")
+      .maybeSingle();
+    if (!claimed) return json({ error: "Begäran saknas eller är redan använd" }, 403);
+    legalEntityId = claimed.legal_entity_id;
+    period = claimed.period;
+    const { data: existingPeriod } = await db.from("payroll_periods").select("status, exported_at, locked_at")
+      .eq("legal_entity_id", legalEntityId).eq("period", period).maybeSingle();
+    if (!existingPeriod || !["open", "computed"].includes(existingPeriod.status) || existingPeriod.exported_at || existingPeriod.locked_at) {
+      return json({ error: "Perioden är inte öppen" }, 409);
+    }
+  } else {
+    // Behörighet: löneunderlag får bara beräknas av inloggad löne-/bolagsadmin.
+    const authHeader = req.headers.get("Authorization") ?? "";
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+    const asUser = createClient(url, anonKey, {
+      global: { headers: { Authorization: authHeader } },
+      auth: { persistSession: false },
+    });
+    const { data: userData } = await asUser.auth.getUser();
+    const user = userData?.user;
+    if (!user) return json({ error: "Unauthorized" }, 401);
+    const { data: roleRows } = await db.from("user_roles").select("role").eq("user_id", user.id);
+    const roles = new Set(((roleRows ?? []) as { role: string }[]).map((r) => r.role));
+    if (!["admin", "company_admin", "platform_admin"].some((r) => roles.has(r))) {
+      return json({ error: "Behörighet saknas för löneunderlag" }, 403);
+    }
+  }
   if (!legalEntityId || !period || !/^\d{4}-\d{2}$/.test(period)) {
     return json({ error: "legal_entity_id och period (YYYY-MM) krävs" }, 400);
   }
