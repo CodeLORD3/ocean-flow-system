@@ -813,6 +813,13 @@
       "when": 1796382681950,
       "tag": "0115_verify_manual_stamp_no_recompute_rollback",
       "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1796384733695,
+      "tag": "0116_manual_stamp_notifications_no_email",
+      "breakpoints": true
     }
   ]
 }
