@@ -1,3 +1,4 @@
+import { useCanEditStamps } from "@/hooks/useCanEditStamps";
 import { SidebarProfile } from "@/components/SidebarProfile";
 import { versionLabel } from "@/lib/appVersion";
 import {
@@ -77,7 +78,7 @@ import {
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 import { canAccessRoute } from "@/lib/pageAccess";
-import { STAFF_MODULE_PATHS } from "@/lib/staffModuleNav";
+import { AFTER_STAMPS_ITEM, STAFF_MODULE_PATHS } from "@/lib/staffModuleNav";
 import { canOpenStaffPage, staffLevelOf } from "@/lib/staffModuleAccess";
 import { useStaffAuth } from "@/contexts/StaffAuthContext";
 import { useNyaTelefonMeddelanden } from "@/hooks/useNyaTelefonMeddelanden";
@@ -129,6 +130,7 @@ const orgNav = [
 
 const staffNav = [
   { title: "Personal & Schema", url: "/personal", icon: UserCheck },
+  AFTER_STAMPS_ITEM,
 ];
 
 
@@ -220,6 +222,7 @@ export function AppSidebar({ collapsible = "icon" }: { collapsible?: "icon" | "o
   const { data: nyaSamtal = 0 } = useNyaTelefonMeddelanden();
   const { staff } = useStaffAuth();
   const staffLevel = staffLevelOf(staff);
+  const canEditStamps = useCanEditStamps();
   const { data: isFlowOwner = false } = useIsFlowMember();
 
   // Varje sektion kan fällas ihop så att alla kategorier syns i korta fönster.
@@ -257,7 +260,7 @@ export function AppSidebar({ collapsible = "icon" }: { collapsible?: "icon" | "o
 
   const renderSection = (section: NavSection) => {
     const visibleItems = section.items.filter(
-      (item) => (item.url !== "/flow" || isFlowOwner) && (!STAFF_MODULE_PATHS.includes(item.url) || canOpenStaffPage(staffLevel, item.url)),
+      (item) => (item.url !== "/flow" || isFlowOwner) && (!STAFF_MODULE_PATHS.includes(item.url) || canOpenStaffPage(staffLevel, item.url, canEditStamps)),
     );
     if (!visibleItems.length) return null;
     if (section.collapsible) {

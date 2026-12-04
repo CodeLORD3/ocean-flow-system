@@ -1,3 +1,4 @@
+import { useCanEditStamps } from "@/hooks/useCanEditStamps";
 import { useStaffT } from "@/lib/staffI18n";
 import { SidebarProfile } from "@/components/SidebarProfile";
 import { versionLabel } from "@/lib/appVersion";
@@ -32,7 +33,7 @@ import {
 import { PortalLogo } from "@/components/PortalLogo";
 import { NavLink } from "@/components/NavLink";
 import { canAccessRoute } from "@/lib/pageAccess";
-import { STAFF_MODULE_PATHS } from "@/lib/staffModuleNav";
+import { AFTER_STAMPS_ITEM, STAFF_MODULE_PATHS } from "@/lib/staffModuleNav";
 import { canOpenStaffPage, staffLevelOf } from "@/lib/staffModuleAccess";
 import { useStaffAuth } from "@/contexts/StaffAuthContext";
 import { NotificationBadge } from "@/components/NotificationBadge";
@@ -82,6 +83,7 @@ const salesNav = [
 
 const orgNav = [
   { title: "Personal & Schema", url: "/personal", icon: UserCheck },
+  AFTER_STAMPS_ITEM,
 ];
 
 const bottomNav = [
@@ -113,6 +115,7 @@ export function ProductionSidebar({ collapsible = "icon" }: { collapsible?: "ico
   const incomingTransfers = useIncomingTransferCount(null);
   const { staff } = useStaffAuth();
   const staffLevel = staffLevelOf(staff);
+  const canEditStamps = useCanEditStamps();
   const { hiddenUrls, itemOrder, sectionLabels, sectionOrder } = useLocalSidebarPrefs("production");
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const LOCKED_URLS = ["/organisation"];
@@ -150,7 +153,7 @@ export function ProductionSidebar({ collapsible = "icon" }: { collapsible?: "ico
               .filter(
                  (item) =>
                    canAccessRoute("production", item.url) &&
-                   (!STAFF_MODULE_PATHS.includes(item.url) || canOpenStaffPage(staffLevel, item.url)) &&
+                   (!STAFF_MODULE_PATHS.includes(item.url) || canOpenStaffPage(staffLevel, item.url, canEditStamps)) &&
                    (LOCKED_URLS.includes(item.url) || !hiddenUrls.includes(item.url))
               )
               .map((item, i) => ({ ...item, sortOrder: itemOrder.get(item.url) ?? i, fallback: i }))

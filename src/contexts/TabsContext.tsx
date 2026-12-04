@@ -15,6 +15,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/orders": "Ordrar",
   "/customer-orders": "Kundbeställningar",
   "/personal": "Personal & Schema",
+  "/efterstamplingar": "Registrera efterstämplingar",
   "/suppliers": "Leverantörer",
   "/customers": "Kunder",
   "/stores": "Butiker",

@@ -25,6 +25,8 @@ export type StaffNavGroup = {
   items: StaffNavItem[];
 };
 
+export const AFTER_STAMPS_ITEM: StaffNavItem = { title: "Registrera efterstämplingar", url: "/efterstamplingar", icon: ClipboardCheck, desc: "Tider, ändringslogg och efterjusteringar" };
+
 export const STAFF_MODULE_GROUPS: StaffNavGroup[] = [
   {
     label: "Personal",
@@ -40,6 +42,7 @@ export const STAFF_MODULE_GROUPS: StaffNavGroup[] = [
     desc: "Stämpelklocka, rapporterad tid och vem som är på plats",
     items: [
       { title: "Stämpelklocka", url: "/clock-stations", icon: Clock, desc: "Stationer, koder och driftövervakning" },
+      AFTER_STAMPS_ITEM,
       { title: "Stämplingar", url: "/time-entries", icon: ClipboardCheck, desc: "Alla stämplingar, faktisk och avrundad tid, och vem som är på plats" },
       { title: "Min tid", url: "/my-time", icon: Clock, desc: "Egen tid, saldon och pass" },
       { title: "På plats nu", url: "/live-staff", icon: Activity, desc: "Live-vy över vilka som arbetar just nu" },
@@ -94,11 +97,11 @@ export const STAFF_MODULE_PATHS = STAFF_MODULE_GROUPS.flatMap(g => g.items.map(i
  * Grupper filtrerade på vad portalen får se och vad nivån (rollen) får se.
  * Tomma grupper faller bort.
  */
-export function staffGroupsForSite(site: SiteMode, level: StaffLevel = "admin"): StaffNavGroup[] {
+export function staffGroupsForSite(site: SiteMode, level: StaffLevel = "admin", canEditStamps = false): StaffNavGroup[] {
   return STAFF_MODULE_GROUPS
     .map(g => ({
       ...g,
-      items: g.items.filter(i => canAccessRoute(site, i.url) && canOpenStaffPage(level, i.url)),
+      items: g.items.filter(i => canAccessRoute(site, i.url) && canOpenStaffPage(level, i.url, canEditStamps)),
     }))
     .filter(g => g.items.length > 0);
 }
@@ -152,14 +155,14 @@ export const STAFF_MERGED_VIEWS: Record<string, StaffView[]> = {
 const SECTION_LAYOUT: { key: string; label: string; icon: any; urls: string[] }[] = [
   { key: "start", label: "Start", icon: LayoutGrid, urls: [] },
   { key: "schema", label: "Schema", icon: CalendarRange, urls: ["/staff-schedule", "/my-shifts"] },
-  { key: "tider", label: "Tider", icon: Clock, urls: ["/time-entries", "/my-time", "/clock-stations"] },
+  { key: "tider", label: "Tider", icon: Clock, urls: ["/time-entries", "/efterstamplingar", "/my-time", "/clock-stations"] },
   { key: "lon", label: "Lön", icon: BarChart3, urls: ["/payroll-review", "/staff-rules"] },
   { key: "personal", label: "Personal", icon: UserCheck, urls: ["/staff", "/hr-control", "/personalkollen"] },
 ];
 
 /** Sektioner filtrerade på portal och nivå. Menyval utan någon öppningsbar vy faller bort. */
-export function staffSectionsForSite(site: SiteMode, level: StaffLevel = "admin"): StaffSection[] {
-  const allowed = (url: string) => canAccessRoute(site, url) && canOpenStaffPage(level, url);
+export function staffSectionsForSite(site: SiteMode, level: StaffLevel = "admin", canEditStamps = false): StaffSection[] {
+  const allowed = (url: string) => canAccessRoute(site, url) && canOpenStaffPage(level, url, canEditStamps);
   return SECTION_LAYOUT.map(section => {
     const items = section.urls.flatMap(url => {
       const item = ITEM_BY_URL.get(url);

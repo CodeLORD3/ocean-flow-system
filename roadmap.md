@@ -1,5 +1,11 @@
 # Roadmap
 
+## Registrera efterstämplingar
+- [x] Egen tillåtelselisteskyddad sida och huvudmeny på dator/mobil; alla Rätta-knappar leder dit.
+- [x] Dagens tre listor, rättningsvy och underflikar för ändringslogg/efterjusteringar; befintliga skrivregler bevaras.
+- [x] 23 riktade tester och isolerad vykontroll 360/390/430/1280 px: förval, återläsning, underflikar och ingen sidscroll.
+- [ ] Full kontroll av sida/mobilmeny inloggad som Caisa: inloggningsgodkännande är inte tillgängligt; inga behörigheter ändrade för provet.
+
 ## Obligatorisk orsak i Rätta tider
 - [x] Kräv minst tre tecken eller ett förslag före Spara; serverkontroll av alla Caisas skrivvägar.
 - [x] Orsak i stämpling, logg och efterjusteringens anteckning; återställningsprov godkänt för alla skrivvägar, 16 riktade tester och isolerade vyprov 360/390/430/1280 px. Inloggning som Caisa fortsatt ej tillgänglig.

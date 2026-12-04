@@ -39,6 +39,7 @@ export const ROUTE_ACCESS: Record<string, SiteMode[]> = {
   "/employees": ADMIN,
   "/clock-stations": ADMIN,
   "/time-entries": ADMIN,
+  "/efterstamplingar": all(BUTIK, GROSSIST, ADMIN),
   "/my-time": all(BUTIK, GROSSIST, ADMIN),
   "/staff-rules": ADMIN,
   "/hr-control": all(BUTIK, GROSSIST, ADMIN),

@@ -1,3 +1,4 @@
+import { useCanEditStamps } from "@/hooks/useCanEditStamps";
 import { SidebarProfile } from "@/components/SidebarProfile";
 import { versionLabel } from "@/lib/appVersion";
 import {
@@ -31,7 +32,7 @@ import {
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 import { canAccessRoute } from "@/lib/pageAccess";
-import { STAFF_MODULE_PATHS } from "@/lib/staffModuleNav";
+import { AFTER_STAMPS_ITEM, STAFF_MODULE_PATHS } from "@/lib/staffModuleNav";
 import { canOpenStaffPage, staffLevelOf } from "@/lib/staffModuleAccess";
 import { useStaffAuth } from "@/contexts/StaffAuthContext";
 
@@ -78,6 +79,7 @@ const inventoryNav = [
 
 const orgNav = [
   { title: "Personal & Schema", url: "/personal", icon: UserCheck },
+  AFTER_STAMPS_ITEM,
   { title: "Utrustning & material", url: "/utrustning", icon: Boxes },
   { title: "Viktiga papper", url: "/viktiga-papper", icon: Receipt },
   { title: "Aktivitetslogg", url: "/audit", icon: ClipboardList },
@@ -122,6 +124,7 @@ export function ShopSidebar({ collapsible = "icon" }: { collapsible?: "icon" | "
   const incomingTransfers = useIncomingTransferCount(activeStoreId || null);
   const { staff } = useStaffAuth();
   const staffLevel = staffLevelOf(staff);
+  const canEditStamps = useCanEditStamps();
 
   const { hiddenUrls, itemOrder, sectionLabels, sectionOrder } = useStoreSidebarPrefs();
   const [customizeOpen, setCustomizeOpen] = useState(false);
@@ -137,7 +140,7 @@ export function ShopSidebar({ collapsible = "icon" }: { collapsible?: "icon" | "
         .filter(
           item =>
             canAccessRoute("shop", item.url) &&
-            (!STAFF_MODULE_PATHS.includes(item.url) || canOpenStaffPage(staffLevel, item.url)) &&
+            (!STAFF_MODULE_PATHS.includes(item.url) || canOpenStaffPage(staffLevel, item.url, canEditStamps)) &&
             (LOCKED_URLS.includes(item.url) || !hiddenUrls.includes(item.url))
         )
         .map((item, i) => ({ ...item, sortOrder: itemOrder.get(item.url) ?? i, fallback: i }))

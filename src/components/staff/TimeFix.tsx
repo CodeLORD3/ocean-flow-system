@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Search } from "lucide-react";
@@ -12,10 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ManualStampAudit } from "@/components/staff/ManualStampAudit";
 import { breakMinutes, buildTimeFix, timeSegments } from "@/lib/timeFix";
 import { stockholmDay, toLocalInput } from "@/lib/forgottenClockOut";
 import { durationLabel, TYPE_LABEL, summarizeDays } from "@/lib/timeEntries";
@@ -31,12 +29,19 @@ const dateLabel = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateStri
 
 export function TimeFixButton({ label = "Rätta tider", ...prefill }: TimeFixPrefill & { label?: string }) {
   const can = useCanEditStamps();
-  const [open, setOpen] = useState(false);
+  const navigate = useNavigate();
   if (!can) return null;
-  return <><Button variant={label === "Rätta" ? "outline" : "default"} className="min-h-12 shrink-0" onClick={() => setOpen(true)}><Pencil className="mr-2 h-4 w-4" />{label}</Button>{open && <TimeFixDialog prefill={prefill} onClose={() => setOpen(false)} />}</>;
+  return <Button variant={label === "Rätta" ? "outline" : "default"} className="min-h-12 shrink-0" onClick={() => {
+    const params = new URLSearchParams();
+    if (prefill.employeeId) params.set("person", prefill.employeeId);
+    if (prefill.day) params.set("dag", prefill.day);
+    if (prefill.storeId) params.set("butik", prefill.storeId);
+    params.set("val", String(Date.now()));
+    navigate(`/efterstamplingar?${params}`);
+  }}><Pencil className="mr-2 h-4 w-4" />{label}</Button>;
 }
 
-export function TimeFixDialog({ prefill = {}, onClose }: { prefill?: TimeFixPrefill; onClose: () => void }) {
+export function TimeFixView({ prefill = {} }: { prefill?: TimeFixPrefill }) {
   const can = useCanEditStamps();
   const { staff } = useStaffAuth();
   const { data: employees = [], isLoading, error } = useEmployees(true);
@@ -57,10 +62,7 @@ export function TimeFixDialog({ prefill = {}, onClose }: { prefill?: TimeFixPref
     try { localStorage.setItem(recentKey, JSON.stringify(updated)); } catch { /* Recent names are optional. */ }
   };
   if (!can) return null;
-  return <Dialog open onOpenChange={(open) => !open && onClose()}><DialogContent className="staff-light w-[calc(100%-1.5rem)] max-w-2xl max-h-[90vh] supports-[height:100dvh]:max-h-[90dvh] overflow-y-auto overflow-x-hidden p-4 sm:p-6 max-md:h-[100vh] supports-[height:100dvh]:max-md:h-[100dvh] max-md:max-h-[100vh] supports-[height:100dvh]:max-md:max-h-[100dvh] max-md:w-full max-md:max-w-none max-md:rounded-none max-md:!top-0 max-md:!left-0 max-md:!translate-x-0 max-md:!translate-y-0">
-    <DialogHeader><DialogTitle>Rätta tider</DialogTitle><DialogDescription>{employeeId ? name : "Välj person"}</DialogDescription></DialogHeader>
-    <Tabs defaultValue="fix" className="min-w-0"><TabsList className="h-auto w-full"><TabsTrigger value="fix" className="min-h-12 flex-1">Rätta tider</TabsTrigger><TabsTrigger value="log" className="min-h-12 flex-1">Ändringslogg</TabsTrigger></TabsList>
-      <TabsContent value="fix" className="space-y-5">
+  return <div className="min-w-0 space-y-5">
         <section className="space-y-2"><h2 className="text-sm font-semibold">1. Person</h2>
           {employeeId ? <div className="flex min-w-0 flex-wrap items-center justify-between gap-2"><strong className="min-w-0 break-words">{name || "Hämtar namn…"}</strong><Button variant="outline" className="min-h-12" onClick={() => setEmployeeId("")}>Byt person</Button></div> : <>
             <div className="relative"><Search className="pointer-events-none absolute left-3 top-4 h-4 w-4 text-muted-foreground" /><Input autoFocus aria-label="Sök person" placeholder="Sök på namn" className="h-12 pl-10" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
@@ -70,11 +72,8 @@ export function TimeFixDialog({ prefill = {}, onClose }: { prefill?: TimeFixPref
           </>}
         </section>
         <section className="min-w-0 space-y-2"><Label htmlFor="fix-day" className="font-semibold">2. Dag</Label><Input id="fix-day" type="date" aria-label="Dag" max={stockholmDay(new Date())} value={day} onChange={(e) => setDay(e.target.value)} className="h-12 min-w-0 w-full" /><p className="text-sm text-muted-foreground">{day && dateLabel(day)}</p></section>
-        {employeeId && day && <TimeFixDay key={`${employeeId}:${day}`} employeeId={employeeId} day={day} storeId={prefill.storeId} onSaved={onClose} />}
-      </TabsContent>
-      <TabsContent value="log"><ManualStampAudit employeeId={employeeId || undefined} /></TabsContent>
-    </Tabs>
-  </DialogContent></Dialog>;
+        {employeeId && day && <TimeFixDay key={`${employeeId}:${day}`} employeeId={employeeId} day={day} storeId={prefill.storeId} onSaved={() => {}} />}
+  </div>;
 }
 
 function TimeFixDay({ employeeId, day, storeId, onSaved }: { employeeId: string; day: string; storeId?: string | null; onSaved: () => void }) {

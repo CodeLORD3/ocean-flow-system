@@ -1,9 +1,33 @@
 import { describe, expect, it } from "vitest";
 import { staffItemOf, staffSectionOf, staffSectionsForSite } from "@/lib/staffModuleNav";
+import { canOpenStaffPage } from "@/lib/staffModuleAccess";
 
 const sites = ["wholesale", "shop", "production"] as const;
 const widest = () =>
   sites.map((s) => staffSectionsForSite(s, "admin")).sort((a, b) => b.flatMap((x) => x.items).length - a.flatMap((x) => x.items).length)[0];
+
+describe("Efterstämplingar – befintlig tillåtelselista", () => {
+  it("nekar sidan utan tillåtelselistan även för admin och chef", () => {
+    for (const level of ["employee", "manager", "admin"] as const) {
+      expect(canOpenStaffPage(level, "/efterstamplingar", false)).toBe(false);
+      for (const site of sites) {
+        expect(staffSectionOf(staffSectionsForSite(site, level, false), "/efterstamplingar")).toBeNull();
+      }
+    }
+  });
+  it("tillåtelselistan öppnar den egna sidan i alla tre portaler", () => {
+    for (const level of ["employee", "manager", "admin"] as const) {
+      expect(canOpenStaffPage(level, "/efterstamplingar", true)).toBe(true);
+      for (const site of sites) {
+        expect(staffSectionOf(staffSectionsForSite(site, level, true), "/efterstamplingar")?.key).toBe("tider");
+      }
+    }
+  });
+  it("tillåtelselistan ger inte en vanlig anställd tillgång till lön eller andra stämplingssidor", () => {
+    expect(canOpenStaffPage("employee", "/payroll-review", true)).toBe(false);
+    expect(canOpenStaffPage("employee", "/time-entries", true)).toBe(false);
+  });
+});
 
 describe("Personal & Schema – färre menyer", () => {
   it("admin har högst tio menyval", () => {

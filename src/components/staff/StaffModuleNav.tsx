@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { useSite } from "@/contexts/SiteContext";
 import { staffItemOf, staffSectionsForSite, staffSectionOf } from "@/lib/staffModuleNav";
 import { staffLevelOf } from "@/lib/staffModuleAccess";
-import { TimeFixButton } from "@/components/staff/TimeFix";
+import { useCanEditStamps } from "@/hooks/useCanEditStamps";
 import { useStaffAuth } from "@/contexts/StaffAuthContext";
 
 /**
@@ -17,7 +17,8 @@ export function StaffModuleNav() {
   const { site } = useSite();
   const { staff } = useStaffAuth();
   const location = useLocation();
-  const sections = staffSectionsForSite(site, staffLevelOf(staff));
+  const canEditStamps = useCanEditStamps();
+  const sections = staffSectionsForSite(site, staffLevelOf(staff), canEditStamps);
 
   const active = staffSectionOf(sections, location.pathname);
   const activeKey = active?.key ?? (location.pathname === "/personal" ? "start" : null);
@@ -69,7 +70,6 @@ export function StaffModuleNav() {
             </button>
           );
         })}
-        <TimeFixButton />
       </nav>
       {subItems.length > 0 ? (
         <div className="sl-subtabs" aria-label={`${openSection?.label} — sidor`}>

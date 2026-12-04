@@ -13,7 +13,7 @@ function entriesLabel(entries: unknown) {
   return (entries as Entry[]).map((e) => `${TYPE_LABEL[e.type] ?? e.type} ${new Date(e.at).toLocaleTimeString("sv-SE", { timeZone: "Europe/Stockholm", hour: "2-digit", minute: "2-digit" })}`).join(" · ") || "Ingen stämpling";
 }
 
-export function ManualStampAudit({ employeeId }: { employeeId?: string }) {
+export function ManualStampAudit({ employeeId, adjustmentsOnly = false }: { employeeId?: string; adjustmentsOnly?: boolean }) {
   const can = useCanEditStamps();
   const [period, setPeriod] = useState("");
   const [person, setPerson] = useState("");
@@ -51,15 +51,15 @@ export function ManualStampAudit({ employeeId }: { employeeId?: string }) {
     return { all, names, retro: new Map(retro.map((r) => [r.audit_id, r])), periods: new Map((periods ?? []).map((p) => [p.id, p.period])) };
   } });
   if (!can) return null;
-  const rows = q.data?.all.filter((a) => !person || (q.data?.names.get(a.employee_id) ?? "").toLowerCase().includes(person.toLowerCase())) ?? [];
-  return <section className="space-y-3" aria-label="Ändringslogg">
+  const rows = q.data?.all.filter((a) => (!adjustmentsOnly || q.data?.retro.has(a.id)) && (!person || (q.data?.names.get(a.employee_id) ?? "").toLowerCase().includes(person.toLowerCase()))) ?? [];
+  return <section className="space-y-3" aria-label={adjustmentsOnly ? "Efterjusteringar" : "Ändringslogg"}>
     <div className="flex flex-wrap gap-3">
       <Label className="space-y-1">Löneperiod<Input aria-label="Löneperiod" type="month" value={period} onChange={(e) => setPeriod(e.target.value)} className="min-h-11" /></Label>
       {!employeeId && <Label className="min-w-0 flex-1 space-y-1">Person<Input aria-label="Filtrera person" value={person} onChange={(e) => setPerson(e.target.value)} placeholder="Sök fullständigt namn" className="min-h-11" /></Label>}
     </div>
-    {q.isLoading && <p className="text-sm">Hämtar ändringslogg…</p>}
+    {q.isLoading && <p className="text-sm">Hämtar uppgifter…</p>}
     {q.error && <p role="alert" className="text-sm text-destructive">{q.error.message}</p>}
-    {!q.isLoading && !q.error && !rows.length && <p className="text-sm text-muted-foreground">Inga manuella ändringar i urvalet.</p>}
+    {!q.isLoading && !q.error && !rows.length && <p className="text-sm text-muted-foreground">{adjustmentsOnly ? "Inga efterjusteringar i urvalet." : "Inga manuella ändringar i urvalet."}</p>}
     <ul className="divide-y divide-border">{rows.map((a) => {
       const r = q.data?.retro.get(a.id);
       return <li key={a.id} className="space-y-1 break-words py-3 text-sm">
@@ -67,7 +67,7 @@ export function ManualStampAudit({ employeeId }: { employeeId?: string }) {
         <p><s className="text-muted-foreground">{entriesLabel(a.before_entries)}</s> → <strong>{entriesLabel(a.after_entries)}</strong></p>
         <p>{a.reason || "Ingen anteckning"}</p>
         <p className="text-muted-foreground">{q.data?.names.get(a.created_by) ?? "Registrerare saknas"} · {new Date(a.created_at).toLocaleString("sv-SE", { timeZone: "Europe/Stockholm" })}</p>
-        {r && <p className="font-mono tabular-nums">Efterjustering från {q.data?.periods.get(r.original_period_id) ?? "period saknas"}: {signedNumber(Number(r.hours_diff))} h · {signedNumber(Number(r.amount_diff))} kr · {r.status === "included" ? `Inkluderad i ${q.data?.periods.get(r.included_period_id ?? "") ?? "nästa löneunderlag"}` : "Öppen"}</p>}
+        {r && <><p className="font-mono tabular-nums">Efterjustering från {q.data?.periods.get(r.original_period_id) ?? "period saknas"}: {signedNumber(Number(r.hours_diff))} h · {signedNumber(Number(r.amount_diff))} kr · {r.status === "included" ? `Inkluderad i ${q.data?.periods.get(r.included_period_id ?? "") ?? "nästa löneunderlag"}` : "Öppen"}</p>{adjustmentsOnly && <p>{r.note}</p>}</>}
       </li>;
     })}</ul>
   </section>;

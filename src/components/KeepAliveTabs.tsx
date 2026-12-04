@@ -20,6 +20,8 @@ const Staff = lazy(() => import("@/pages/Staff"));
 const PersonalHub = lazy(() => import("@/pages/PersonalHub"));
 import { WithStaffNav } from "@/components/staff/StaffModuleNav";
 import { STAFF_MODULE_PATHS } from "@/lib/staffModuleNav";
+import { useCanEditStamps } from "@/hooks/useCanEditStamps";
+const AfterStamps = lazy(() => import("@/pages/AfterStamps"));
 const Employees = lazy(() => import("@/pages/Employees"));
 const StaffProfile = lazy(() => import("@/pages/StaffProfile"));
 const Barcodes = lazy(() => import("@/pages/Barcodes"));
@@ -187,6 +189,7 @@ const ROUTE_MAP: Record<string, RouteEntry> = {
   "/personalkollen": { component: <Personalkollen /> },
   "/clock-stations": { component: <ClockStations /> },
   "/time-entries": { component: <TimeEntriesPage /> },
+  "/efterstamplingar": { component: <AfterStamps /> },
   "/my-time": { component: <MyTime /> },
   "/staff-rules": { component: <StaffRules /> },
   "/hr-control": { component: <HRControlCenter /> },
@@ -287,6 +290,7 @@ export function KeepAliveTabs() {
   const { site } = useSite();
   const { staff } = useStaffAuth();
   const staffLevel = staffLevelOf(staff);
+  const canEditStamps = useCanEditStamps();
   const isMobile = useIsMobile();
 
   // Telefon: högst 3 flikar hålls monterade (senast använda), övriga avmonteras.
@@ -320,7 +324,7 @@ export function KeepAliveTabs() {
         const content = isStaffRoute
           ? <WithStaffNav>{route.component}</WithStaffNav>
           : route.component;
-        const allowed = canAccessRoute(site, tab.path) && (!isStaffRoute || canOpenStaffPage(staffLevel, tab.path));
+        const allowed = canAccessRoute(site, tab.path) && (!isStaffRoute || canOpenStaffPage(staffLevel, tab.path, canEditStamps));
         return (
           <div
             key={tab.path}

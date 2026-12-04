@@ -50,7 +50,8 @@ export function staffLevelOf(staff: StaffProfile | null | undefined): StaffLevel
 }
 
 /** Får nivån öppna den här personalsidan? */
-export function canOpenStaffPage(level: StaffLevel, path: string): boolean {
+export function canOpenStaffPage(level: StaffLevel, path: string, canEditStamps = false): boolean {
+  if (path === "/efterstamplingar") return canEditStamps;
   if (level === "admin") return true;
   if (level === "manager") return !MANAGER_BLOCKED.includes(path);
   return EMPLOYEE_PATHS.includes(path);
