@@ -1,5 +1,10 @@
 # Roadmap
 
+## Öppen efterstämpling
+- [x] Valfritt Ut, Stämpla in med förvald redigerbar orsak och passerad schemastart/annars nu; ingen ny rast utan Ut.
+- [x] 33 riktade tester och rollback-prov: endast In, obligatorisk orsak, staff_shifts öppet/slutet, normal klock-Ut ger +3 h × 160 kr = 480 kr först när passet avslutas och i nästa period; inga provposter kvar. Isolerad vy 360/390/430/1280 px: person från listan, redigerbar orsak, In, pågår, senare Ut, inga sidöverhäng.
+- [ ] Full kontroll som Caisa och via hennes riktiga stämpelklocka: kontoåtkomst/godkännande är inte tillgängligt; isolerad vy och verklig databassynkning verifierade.
+
 ## Efterstämplingar: egen toppflik
 - [x] Direkt toppflik efter Personal med ikon och kort namn; samma namn och placering efter Personal i mobilmenyn, oförändrad tillåtelselista.
 - [x] Åtta navigationstester och isolerat flikprov 360/390/430/1280 px: direktlänk utan dropdown eller sidscroll; sidrubriken behåller hela namnet. Riktig Caisa-inloggning fortsatt ej tillgänglig.

@@ -27981,6 +27981,10 @@ export type Database = {
         Args: { _day: string; _employee: string }
         Returns: Json
       }
+      manual_stamp_pending_open: {
+        Args: { _day: string; _employee: string }
+        Returns: string
+      }
       mark_image_feature_day: {
         Args: {
           _count: number

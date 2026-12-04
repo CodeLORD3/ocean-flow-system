@@ -2,6 +2,15 @@ import type { TimeEntry } from "@/hooks/useClock";
 import { buildManualRows } from "@/lib/manualClockIn";
 import { fromLocalInput, toLocalInput } from "@/lib/forgottenClockOut";
 
+/** Use the scheduled start only after it has passed, otherwise the current Stockholm time. */
+export function clockInStart(day: string, scheduled?: string | null, now = new Date()) {
+  const current = toLocalInput(now.toISOString()).slice(11, 16);
+  const start = scheduled?.slice(0, 5);
+  return start && Date.parse(fromLocalInput(`${day}T${start}`)) <= now.getTime() ? start : current;
+}
+export function initialOut(day: string, recorded?: string | null, scheduled?: string | null, today = toLocalInput(new Date().toISOString()).slice(0, 10)) {
+  return recorded ? toLocalInput(recorded).slice(11, 16) : day === today ? "" : scheduled?.slice(0, 5) ?? "";
+}
 export type FixResult = { ok: false; error: string } | { ok: true; rows: FixRow[]; changed: boolean };
 export type FixRow = { id?: string; type: TimeEntry["type"]; occurred_at: string };
 export function timeSegments(rows: TimeEntry[]): TimeEntry[][] {

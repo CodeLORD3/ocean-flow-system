@@ -19,7 +19,7 @@ export function ManualClockInPanel() {
     {!q.isLoading && !q.error && !missing.length && <p className="text-sm text-muted-foreground">Ingen saknar instämpling idag.</p>}
     <ul className="divide-y divide-border">{missing.map((m) => <li key={m.shift_id} className="flex flex-wrap items-center justify-between gap-2 py-2">
       <div className="min-w-0 flex-1 break-words text-sm"><p className="font-medium">{m.employee_name}</p><p className="text-muted-foreground">{m.store_name ?? "Arbetsplats saknas"} · <span className="font-mono tabular-nums">{m.start_time.slice(0, 5)}–{m.end_time.slice(0, 5)}</span></p></div>
-      <TimeFixButton label="Rätta" employeeId={m.employee_id} employeeName={m.employee_name} storeId={m.store_id} day={m.date} />
+      <TimeFixButton label="Stämpla in" clockIn employeeId={m.employee_id} employeeName={m.employee_name} storeId={m.store_id} day={m.date} />
     </li>)}</ul>
   </section>;
 }

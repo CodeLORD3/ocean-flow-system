@@ -32,7 +32,7 @@ export default function AfterStamps() {
         <TabsTrigger className="min-h-12 whitespace-normal" value="retro">Efterjusteringar</TabsTrigger>
       </TabsList>
       <TabsContent value="fix" className="mx-auto max-w-2xl pt-3">
-        <TimeFixView key={selection} prefill={{ employeeId: params.get("person") ?? undefined, day: params.get("dag") ?? undefined, storeId: params.get("butik") }} />
+        <TimeFixView key={selection} prefill={{ employeeId: params.get("person") ?? undefined, day: params.get("dag") ?? undefined, clockIn: params.get("in") === "1", storeId: params.get("butik") }} />
       </TabsContent>
       <TabsContent value="log" className="pt-3"><ManualStampAudit /></TabsContent>
       <TabsContent value="retro" className="pt-3"><ManualStampAudit adjustmentsOnly /></TabsContent>

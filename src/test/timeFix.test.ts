@@ -1,12 +1,32 @@
 import { describe, expect, it } from "vitest";
 import type { TimeEntry } from "@/hooks/useClock";
-import { breakMinutes, buildTimeFix, timeSegments } from "@/lib/timeFix";
+import { breakMinutes, buildTimeFix, timeSegments, clockInStart, initialOut } from "@/lib/timeFix";
 import { summarizeDays } from "@/lib/timeEntries";
 const day = "2026-09-22";
 const entry = (id: string, type: TimeEntry["type"], hhmm: string): TimeEntry => ({ id, employee_id: "person", type, occurred_at: `${day}T${hhmm}:00+02:00`, source: "clock", store_id: "store", station_id: null, work_site_id: null, legal_entity_id: null, cost_center: null, punch_lat: null, punch_lng: null, punch_accuracy_m: null, distance_m: null, geofence_ok: null, offline_queued: false, synced_at: null, note: null, created_by: null, registered_at: `${day}T08:00:00Z`, correction_kind: null, corrects_entry_id: null });
 const standard = [entry("in", "in", "09:02"), entry("b1", "rast_start", "12:00"), entry("b2", "rast_slut", "12:30"), entry("out", "ut", "18:05")];
 const work = (rows: { type: TimeEntry["type"]; occurred_at: string }[]) => summarizeDays(rows.map((e, i) => ({ ...entry(String(i), e.type, "00:00"), occurred_at: e.occurred_at }))).reduce((s, d) => s + d.work_seconds / 3600, 0);
 describe("gemensam tidrättning", () => {
+  it("utan Ut skapas endast In, aldrig rast trots angivna rastminuter", () => {
+    const r = buildTimeFix([], [], day, "09:00", "", 30);
+    expect(r.ok && r.rows.map(e => e.type)).toEqual(["in"]);
+  });
+  it("utan Ut skapas inte heller en ny rast vid ändrad instämpling", () => {
+    const rows = [entry("in", "in", "09:00")];
+    const r = buildTimeFix(rows, rows, day, "09:02", "", 30, "12:00");
+    expect(r.ok && r.rows.map(e => e.type)).toEqual(["in"]);
+  });
+  it("Ut är tomt idag när registrerad Ut saknas", () => {
+    expect(initialOut(day, null, "18:00", day)).toBe("");
+    expect(initialOut(day, entry("ut", "ut", "17:05").occurred_at, "18:00", day)).toBe("17:05");
+    expect(initialOut(day, null, "18:00", "2026-09-23")).toBe("18:00");
+  });
+  it("Stämpla in använder passerad schemastart, annars nu", () => {
+    const now = new Date("2026-09-22T10:00:00+02:00");
+    expect(clockInStart(day, "09:00", now)).toBe("09:00");
+    expect(clockInStart(day, "11:00", now)).toBe("10:00");
+    expect(clockInStart(day, null, now)).toBe("10:00");
+  });
   it("09–12 utan rast blir exakt tre timmar", () => {
     const r = buildTimeFix([], [], day, "09:00", "12:00", 0);
     if (r.ok === false) throw Error(r.error);
