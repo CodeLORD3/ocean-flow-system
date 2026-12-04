@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useCanEditStamps } from "@/hooks/useCanEditStamps";
 import { TimeFixButton } from "@/components/staff/TimeFix";
+import { personNameOrder } from "@/lib/timeFixDays";
 
 export function ManualClockInPanel() {
   const can = useCanEditStamps();
@@ -11,7 +12,7 @@ export function ManualClockInPanel() {
     return data ?? [];
   } });
   if (!can) return null;
-  const missing = q.data ?? [];
+  const missing = [...(q.data ?? [])].sort(personNameOrder);
   return <section className="mb-4 border-b border-border py-3" aria-label="Inte instämplade">
     <h2 className="sl-h3">Inte instämplade idag ({missing.length})</h2>
     {q.error && <p role="alert" className="text-sm text-destructive">Listan kunde inte hämtas.</p>}

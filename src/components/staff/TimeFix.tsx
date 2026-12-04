@@ -5,7 +5,6 @@ import { Pencil, Search } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useCanEditStamps } from "@/hooks/useCanEditStamps";
-import { useEmployees } from "@/hooks/useEmployees";
 import { useStores } from "@/hooks/useStores";
 import { useStaffAuth } from "@/contexts/StaffAuthContext";
 import type { TimeEntry } from "@/hooks/useClock";
@@ -18,6 +17,8 @@ import { breakMinutes, buildTimeFix, timeSegments } from "@/lib/timeFix";
 import { stockholmDay, toLocalInput } from "@/lib/forgottenClockOut";
 import { durationLabel, TYPE_LABEL, summarizeDays } from "@/lib/timeEntries";
 import { previewStamp, saveStamp, signedNumber, hasStampReason, normalizeStampReason } from "@/lib/manualStampRetro";
+import { TimeFixDays } from "@/components/staff/TimeFixDays";
+import { dayWorkplace, workplaceFixRows } from "@/lib/timeFixDays";
 
 export type TimeFixPrefill = { employeeId?: string; employeeName?: string; day?: string; storeId?: string | null };
 type Shift = { id: string; start_time: string; end_time: string; break_minutes: number | null; store_id: string | null };
@@ -44,35 +45,46 @@ export function TimeFixButton({ label = "Rätta tider", ...prefill }: TimeFixPre
 export function TimeFixView({ prefill = {} }: { prefill?: TimeFixPrefill }) {
   const can = useCanEditStamps();
   const { staff } = useStaffAuth();
-  const { data: employees = [], isLoading, error } = useEmployees(true);
+  const { data: employees = [], isLoading, error } = useQuery({ queryKey: ["time_fix_active_people"], enabled: can, queryFn: async () => {
+    const people: { id: string; first_name: string; last_name: string; is_active: boolean }[] = [];
+    for (let offset = 0; ; offset += 500) {
+      const { data, error } = await supabase.from("employees").select("id,first_name,last_name,is_active").eq("is_active", true).eq("is_test", false).order("first_name").order("last_name").order("id").range(offset, offset + 499);
+      if (error) throw error;
+      people.push(...(data ?? []));
+      if ((data ?? []).length < 500) return people;
+    }
+  } });
   const [employeeId, setEmployeeId] = useState(prefill.employeeId ?? "");
-  const [day, setDay] = useState(prefill.day ?? stockholmDay(new Date()));
+  const [day, setDay] = useState(prefill.day ?? "");
   const [search, setSearch] = useState("");
   const recentKey = `time-fix-recent:${staff?.user_id ?? ""}`;
   const [recent, setRecent] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(recentKey) ?? "[]"); } catch { return []; } });
-  const people = useMemo(() => employees.filter((e) => `${e.first_name} ${e.last_name}`.toLocaleLowerCase("sv-SE").includes(search.toLocaleLowerCase("sv-SE"))).sort((a, b) => {
+  const people = useMemo(() => employees.filter((e) => e.is_active && `${e.first_name} ${e.last_name}`.toLocaleLowerCase("sv-SE").includes(search.trim().toLocaleLowerCase("sv-SE"))).sort((a, b) => {
     const ai = recent.indexOf(a.id), bi = recent.indexOf(b.id);
     return (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi) || `${a.first_name} ${a.last_name}`.localeCompare(`${b.first_name} ${b.last_name}`, "sv-SE");
   }), [employees, recent, search]);
   const chosen = employees.find((e) => e.id === employeeId);
   const name = chosen ? `${chosen.first_name} ${chosen.last_name}` : prefill.employeeName ?? "";
   const selectPerson = (id: string) => {
-    setEmployeeId(id); setSearch("");
+    setEmployeeId(id); setSearch(""); setDay("");
     const updated = [id, ...recent.filter((r) => r !== id)].slice(0, 8); setRecent(updated);
     try { localStorage.setItem(recentKey, JSON.stringify(updated)); } catch { /* Recent names are optional. */ }
   };
   if (!can) return null;
   return <div className="min-w-0 space-y-5">
-        <section className="space-y-2"><h2 className="text-sm font-semibold">1. Person</h2>
+        <section className="space-y-2"><h2 className="text-sm font-semibold">Person</h2>
           {employeeId ? <div className="flex min-w-0 flex-wrap items-center justify-between gap-2"><strong className="min-w-0 break-words">{name || "Hämtar namn…"}</strong><Button variant="outline" className="min-h-12" onClick={() => setEmployeeId("")}>Byt person</Button></div> : <>
             <div className="relative"><Search className="pointer-events-none absolute left-3 top-4 h-4 w-4 text-muted-foreground" /><Input autoFocus aria-label="Sök person" placeholder="Sök på namn" className="h-12 pl-10" value={search} onChange={(e) => setSearch(e.target.value)} /></div>
             {isLoading && <p role="status">Hämtar personer…</p>}{error && <p role="alert" className="text-destructive">Personerna kunde inte hämtas.</p>}
-            <div className="max-h-60 overflow-y-auto divide-y divide-border">{people.slice(0, search ? 100 : 20).map((e) => <Button key={e.id} variant="ghost" className="min-h-12 h-auto w-full justify-start whitespace-normal text-left" onClick={() => selectPerson(e.id)}>{e.first_name} {e.last_name}{recent.includes(e.id) && <span className="ml-auto shrink-0 pl-2 text-xs text-muted-foreground">Senast vald</span>}</Button>)}</div>
+            <div className="max-h-80 overflow-y-auto divide-y divide-border">{people.map((e) => <Button key={e.id} variant="ghost" className="min-h-12 h-auto mob:h-auto w-full justify-start whitespace-normal text-left" onClick={() => selectPerson(e.id)}>{e.first_name} {e.last_name}{recent.includes(e.id) && <span className="ml-auto shrink-0 pl-2 text-xs text-muted-foreground">Senast vald</span>}</Button>)}</div>
             {!isLoading && !error && !people.length && <p className="text-sm text-muted-foreground">Ingen person hittades.</p>}
           </>}
         </section>
-        <section className="min-w-0 space-y-2"><Label htmlFor="fix-day" className="font-semibold">2. Dag</Label><Input id="fix-day" type="date" aria-label="Dag" max={stockholmDay(new Date())} value={day} onChange={(e) => setDay(e.target.value)} className="h-12 min-w-0 w-full" /><p className="text-sm text-muted-foreground">{day && dateLabel(day)}</p></section>
-        {employeeId && day && <TimeFixDay key={`${employeeId}:${day}`} employeeId={employeeId} day={day} storeId={prefill.storeId} onSaved={() => {}} />}
+        {employeeId && <>
+          <TimeFixDays key={employeeId} employeeId={employeeId} day={day || stockholmDay(new Date())} onSelect={setDay} />
+          <section className="min-w-0 space-y-2"><Label htmlFor="fix-day" className="font-semibold">Dag att rätta</Label><Input id="fix-day" type="date" aria-label="Dag" max={stockholmDay(new Date())} value={day} onChange={(e) => setDay(e.target.value)} className="h-12 min-w-0 w-full" /><p className="text-sm text-muted-foreground">{day && dateLabel(day)}</p></section>
+          {day && (day <= stockholmDay(new Date()) ? <TimeFixDay key={`${employeeId}:${day}`} employeeId={employeeId} day={day} storeId={prefill.storeId} onSaved={() => {}} /> : <p className="text-sm text-muted-foreground">Kommande pass kan inte efterregistreras.</p>)}
+        </>}
   </div>;
 }
 
@@ -97,20 +109,22 @@ function TimeFixFields({ data, employeeId, day, storeId, onSaved }: { data: DayD
   const shift = data.shifts[index] ?? data.shifts[0];
   const initial = (selected: TimeEntry[], planned?: Shift) => ({ in: time(selected.find((e) => e.type === "in")?.occurred_at) || planned?.start_time.slice(0, 5) || "", out: time(selected.find((e) => e.type === "ut")?.occurred_at) || planned?.end_time.slice(0, 5) || "", minutes: selected.length ? Number(breakMinutes(selected).toFixed(2)) : planned?.break_minutes ?? 0, breakStart: time(selected.find((e) => e.type === "rast_start")?.occurred_at), resetBreak: false });
   const [form, setForm] = useState(() => initial(segment, shift));
-  const [workplace, setWorkplace] = useState(storeId ?? segment[0]?.store_id ?? shift?.store_id ?? "");
+  const [workplace, setWorkplace] = useState(dayWorkplace(segment, shift));
   const [note, setNote] = useState("");
   const [more, setMore] = useState(false);
   let result: ReturnType<typeof buildTimeFix>;
   try { result = buildTimeFix(data.entries, segment, day, form.in, form.out, Number(form.minutes), form.breakStart, form.resetBreak); }
   catch { result = { ok: false, error: "Kontrollera tiderna." }; }
-  const desired = result.ok ? result.rows : [];
+  const placed = workplaceFixRows(result.ok ? result.rows : [], segment, workplace);
+  const desired = placed.rows;
+  const changed = result.ok && (result.changed || placed.moved);
   const payload = { employee_id: employeeId, day, store_id: workplace, expected_ids: data.entries.map((e) => e.id), rows: desired };
   const reason = normalizeStampReason(note);
   const reasonValid = hasStampReason(note);
   const requestKey = JSON.stringify({ payload, reason });
   const [debounced, setDebounced] = useState("");
   useEffect(() => { const timer = setTimeout(() => setDebounced(requestKey), 350); return () => clearTimeout(timer); }, [requestKey]);
-  const enabled = reasonValid && result.ok && result.changed && requestKey === debounced && Boolean(workplace || desired.every((e) => e.id));
+  const enabled = reasonValid && result.ok && changed && requestKey === debounced && Boolean(workplace || desired.every((e) => e.id));
   const preview = useQuery({ queryKey: ["time_fix_preview", requestKey], enabled, queryFn: () => previewStamp("day", payload, reason), retry: false, staleTime: 0, refetchOnWindowFocus: false });
   const ready = enabled && !preview.isFetching && !preview.error && Boolean(preview.data?.token);
   const paid = ready ? preview.data?.changes.filter((c) => c.paid) ?? [] : [];
@@ -121,7 +135,7 @@ function TimeFixFields({ data, employeeId, day, storeId, onSaved }: { data: DayD
     if (!ready) throw new Error("Vänta tills sammanfattningen är klar.");
     return saveStamp("day", payload, reason, preview.data?.token);
   }, onSuccess: () => { toast.success("Tiderna är sparade"); void qc.invalidateQueries(); onSaved(); }, onError: (e: Error) => toast.error(e.message) });
-  const changeSegment = (i: number) => { setIndex(i); const rows = segments[i] ?? []; const s = data.shifts[i] ?? data.shifts[0]; setForm(initial(rows, s)); setWorkplace(rows[0]?.store_id ?? s?.store_id ?? workplace); };
+  const changeSegment = (i: number) => { setIndex(i); const rows = segments[i] ?? []; const s = data.shifts[i] ?? data.shifts[0]; setForm(initial(rows, s)); setWorkplace(dayWorkplace(rows, s)); };
   return <section className="min-w-0 space-y-4">
     <div className="space-y-2 border-y border-border py-3">
       <p className="text-sm"><span className="font-medium">Schema:</span> {data.shifts.length ? data.shifts.map((s) => `${s.start_time.slice(0, 5)}–${s.end_time.slice(0, 5)}${s.break_minutes ? ` · rast ${s.break_minutes} min` : ""}`).join(" / ") : "Inget schemalagt pass"}</p>
@@ -146,16 +160,16 @@ function TimeFixFields({ data, employeeId, day, storeId, onSaved }: { data: DayD
       <Button variant="outline" className="min-h-12" onClick={() => { setIndex(segments.length); setForm({ in: "", out: "", minutes: 0, breakStart: "", resetBreak: true }); }}>Lägg till ett pass till</Button>
       {segment.length > 0 && <Button variant="outline" className="ml-2 min-h-12" onClick={() => setForm({ in: "", out: "", minutes: 0, breakStart: "", resetBreak: true })}>Ta bort det här passet</Button>}
     </div>}
-    {desired.some((e) => !e.id) && <Label className="block min-w-0 space-y-2">Arbetsplats<Select value={workplace} onValueChange={setWorkplace}><SelectTrigger aria-label="Arbetsplats" className="h-12 min-w-0"><SelectValue placeholder="Välj arbetsplats" /></SelectTrigger><SelectContent>{stores.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select></Label>}
-    <p className="text-sm" aria-live="polite">Arbetad tid: <span className="font-mono tabular-nums">{durationLabel(data.work.minutes * 60)} → <strong>{result.ok ? durationLabel(after === null || after === undefined ? localSeconds : after * 60) : "–"}</strong></span>{!form.out && form.in && " · Passet är inte avslutat"}{!ready && result.ok && result.changed && " · räknas för lönen när kontrollen är klar"}</p>
+    <Label className="block min-w-0 space-y-1 text-xs">Arbetsplats<Select value={workplace} onValueChange={setWorkplace}><SelectTrigger aria-label="Arbetsplats" className="h-11 min-w-0 text-sm"><SelectValue placeholder="Välj arbetsplats" /></SelectTrigger><SelectContent>{stores.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent></Select></Label>
+    <p className="text-sm" aria-live="polite">Arbetad tid: <span className="font-mono tabular-nums">{durationLabel(data.work.minutes * 60)} → <strong>{result.ok ? durationLabel(after === null || after === undefined ? localSeconds : after * 60) : "–"}</strong></span>{!form.out && form.in && " · Passet är inte avslutat"}{!ready && result.ok && changed && " · räknas för lönen när kontrollen är klar"}</p>
     <Label className="block space-y-2">Orsak <span className="font-normal text-muted-foreground">(obligatoriskt)</span><Textarea aria-label="Orsak" required minLength={3} placeholder="Välj ett förslag eller skriv minst 3 tecken" value={note} onChange={(e) => setNote(e.target.value)} className="min-h-20" /></Label>
     <div className="flex flex-wrap gap-2">{reasons.map((reason) => <Button key={reason} variant={note === reason ? "secondary" : "outline"} className="min-h-12 h-auto whitespace-normal" onClick={() => setNote(reason)}>{reason}</Button>)}</div>
     <div className="space-y-2 border-t border-border pt-4" aria-live="polite">
       {result.ok === false && <p role="alert" className="text-sm text-destructive">{result.error}</p>}
       {preview.error && enabled && <p role="alert" className="break-words text-sm text-destructive">{preview.error.message}</p>}
-      {result.ok && !result.changed && <p className="text-sm text-muted-foreground">Inga tider är ändrade.</p>}
-      {reasonValid && result.ok && result.changed && !ready && !preview.error && <p role="status" className="text-sm text-muted-foreground">Kontrollerar tid och lön…</p>}
-      {ready && <><p className="break-words text-sm font-medium">Du sparar: {dateLabel(day)} · {timeline(desired)}</p>
+      {result.ok && !changed && <p className="text-sm text-muted-foreground">Inga tider är ändrade.</p>}
+      {reasonValid && result.ok && changed && !ready && !preview.error && <p role="status" className="text-sm text-muted-foreground">Kontrollerar tid och lön…</p>}
+      {ready && <><p className="break-words text-sm font-medium">Du sparar: {dateLabel(day)} · {timeline(desired)} · {stores.find((s) => s.id === workplace)?.name ?? "Arbetsplats saknas"}</p>
         {paid.map((c) => <div key={`${c.day}:${c.employee_id}`} className="space-y-1 border-l-4 border-primary bg-muted p-3 text-sm"><p className="font-semibold">Lönen för {c.period} är redan granskad, exporterad eller låst.</p><p>{signedNumber(c.hours_diff ?? 0, 1)} h ≈ {signedNumber(c.amount_diff ?? 0, 2)} kr läggs på nästa lön.</p><p className="text-muted-foreground">När du trycker Spara bekräftar du efterjusteringen. Den tidigare lönen ändras inte.</p>{Object.entries(c.ob_diff ?? {}).some(([, v]) => v !== 0) && <p>OB: {Object.entries(c.ob_diff ?? {}).filter(([, v]) => v !== 0).map(([pct, h]) => `${pct} %: ${signedNumber(h, 2)} h`).join(" · ")}</p>}</div>)}</>}
       <Button className="h-14 w-full text-base" disabled={!reasonValid || !ready || save.isPending} onClick={() => save.mutate()}>{save.isPending ? "Sparar…" : !reasonValid ? "Skriv en orsak" : "Spara"}</Button>
     </div>

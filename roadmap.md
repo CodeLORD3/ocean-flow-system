@@ -1,5 +1,11 @@
 # Roadmap
 
+## Efterstämplingar: person först
+- [x] Alla aktiva personer läses paginerat utan butiksfilter, personens månad/dagar och saknade stämplingar/avvikelser.
+- [x] Samlade listor sorterade på namn; arbetsplats automatiskt från vald dag, litet ändringsfält via befintligt append-only-flöde.
+- [x] 32 riktade tester och isolerat person → dag → rätta → återläsning-prov på 360/390/430/1280 px; inga affärsdataändringar.
+- [ ] Full kontroll inloggad som Caisa: inloggningsgodkännande är inte tillgängligt; ingen åtkomst utökad för prov.
+
 ## Registrera efterstämplingar
 - [x] Egen tillåtelselisteskyddad sida och huvudmeny på dator/mobil; alla Rätta-knappar leder dit.
 - [x] Dagens tre listor, rättningsvy och underflikar för ändringslogg/efterjusteringar; befintliga skrivregler bevaras.
