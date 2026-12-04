@@ -16,7 +16,7 @@ type Row = { employee_id: string; employee_name: string; store_id: string | null
 
 const NOTE = "Utstämplad av chef – glömd utstämpling";
 
-/** Instämplade just nu och glömda utstämplingar. Syns bara för den som får stämpla ut åt andra (samma regel som manuell efterregistrering). */
+/** Instämplade just nu och glömda utstämplingar. Syns bara för användare i tillåtelselistan clock_out_helpers (kontrolleras i databasen). */
 export function ForgottenClockOutList() {
   const q = useQuery({
     queryKey: ["open_clock_ins"],
@@ -60,12 +60,8 @@ function ClockOutDialog({ row, onClose }: { row: Row; onClose: () => void }) {
       const m = Number(minutes.replace(",", "."));
       if (!Number.isFinite(m) || m < 0) throw new Error("Ange rasten i minuter, 0 eller mer.");
       const punches = buildClockOutRows({ inAt: row.in_at, openBreakStart: row.open_break_start, outLocal: out, breakMinutes: Math.round(m), breakStartLocal: breakStart, breakEndLocal: breakEnd });
-      const { data: auth } = await supabase.auth.getUser();
-      for (const p of punches) {
-        const { error } = await supabase.from("time_entries").insert({ employee_id: row.employee_id, store_id: row.store_id, legal_entity_id: row.legal_entity_id, work_site_id: row.work_site_id,
-          type: p.type, occurred_at: p.occurred_at, source: "manual", created_by: auth.user?.id ?? null, note: note.trim() || NOTE });
-        if (error) throw error;
-      }
+      const { error } = await supabase.rpc("forgotten_clock_out", { _in_entry_id: row.in_entry_id, _rows: punches as any, _note: note.trim() || NOTE });
+      if (error) throw error;
     },
     onSuccess: () => { toast.success(`${row.employee_name} är utstämplad`); qc.invalidateQueries(); onClose(); },
     onError: (e: any) => toast.error(e.message || "Utstämplingen kunde inte sparas"),

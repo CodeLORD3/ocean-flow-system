@@ -2799,6 +2799,25 @@ export type Database = {
           },
         ]
       }
+      clock_out_helpers: {
+        Row: {
+          created_at: string
+          note: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          note?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          note?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       clock_pending_registrations: {
         Row: {
           attempts: number
@@ -27127,6 +27146,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      can_forgotten_clock_out: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       can_manage_employee_folder: { Args: { _name: string }; Returns: boolean }
       can_manage_schedule: {
         Args: { _legal_entity_id: string; _store_id: string }
@@ -27414,6 +27437,10 @@ export type Database = {
           full_name: string
           user_id: string
         }[]
+      }
+      forgotten_clock_out: {
+        Args: { _in_entry_id: string; _note: string; _rows: Json }
+        Returns: number
       }
       fortnox_auto_match_customers: {
         Args: { p_entity: string }

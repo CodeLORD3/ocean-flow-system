@@ -645,6 +645,13 @@
       "when": 1796368733622,
       "tag": "0091_open_clock_ins_for_managers",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1796368934757,
+      "tag": "0092_forgotten_clock_out_allowlist",
+      "breakpoints": true
     }
   ]
 }
