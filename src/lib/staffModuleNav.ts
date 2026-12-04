@@ -1,6 +1,6 @@
 import {
   UserCheck, IdCard, Clock, ClipboardCheck, Activity, Scale, CalendarRange,
-  CalendarCheck, Settings, Plug, LayoutGrid, BarChart3,
+  CalendarCheck, Settings, Plug, LayoutGrid, BarChart3, FilePenLine,
 } from "lucide-react";
 import type { SiteMode } from "@/contexts/SiteContext";
 import { canAccessRoute } from "@/lib/pageAccess";
@@ -25,7 +25,7 @@ export type StaffNavGroup = {
   items: StaffNavItem[];
 };
 
-export const AFTER_STAMPS_ITEM: StaffNavItem = { title: "Registrera efterstämplingar", url: "/efterstamplingar", icon: ClipboardCheck, desc: "Tider, ändringslogg och efterjusteringar" };
+export const AFTER_STAMPS_ITEM: StaffNavItem = { title: "Efterstämplingar", url: "/efterstamplingar", icon: FilePenLine, desc: "Registrera efterstämplingar" };
 
 export const STAFF_MODULE_GROUPS: StaffNavGroup[] = [
   {
@@ -120,6 +120,8 @@ export type StaffSection = {
   icon: any;
   /** Sektionens startsida. */
   url: string;
+  /** A top-level page link, without a dropdown or duplicate submenu. */
+  direct?: boolean;
   items: (StaffNavItem & { views: StaffView[] })[];
 };
 
@@ -152,12 +154,13 @@ export const STAFF_MERGED_VIEWS: Record<string, StaffView[]> = {
 };
 
 /** Fem sektioner och tio menyval. Min profil ligger i användarmenyn. */
-const SECTION_LAYOUT: { key: string; label: string; icon: any; urls: string[] }[] = [
+const SECTION_LAYOUT: { key: string; label: string; icon: any; urls: string[]; direct?: boolean }[] = [
   { key: "start", label: "Start", icon: LayoutGrid, urls: [] },
   { key: "schema", label: "Schema", icon: CalendarRange, urls: ["/staff-schedule", "/my-shifts"] },
-  { key: "tider", label: "Tider", icon: Clock, urls: ["/time-entries", "/efterstamplingar", "/my-time", "/clock-stations"] },
+  { key: "tider", label: "Tider", icon: Clock, urls: ["/time-entries", "/my-time", "/clock-stations"] },
   { key: "lon", label: "Lön", icon: BarChart3, urls: ["/payroll-review", "/staff-rules"] },
   { key: "personal", label: "Personal", icon: UserCheck, urls: ["/staff", "/hr-control", "/personalkollen"] },
+  { key: "efterstamplingar", label: AFTER_STAMPS_ITEM.title, icon: AFTER_STAMPS_ITEM.icon, urls: [AFTER_STAMPS_ITEM.url], direct: true },
 ];
 
 /** Sektioner filtrerade på portal och nivå. Menyval utan någon öppningsbar vy faller bort. */
@@ -171,7 +174,7 @@ export function staffSectionsForSite(site: SiteMode, level: StaffLevel = "admin"
       if (!views.length) return [];
       return [{ ...item, url: views[0].url, views }];
     });
-    return { key: section.key, label: section.label, icon: section.icon, url: section.key === "start" ? "/personal" : items[0]?.url ?? "", items };
+    return { key: section.key, label: section.label, icon: section.icon, direct: section.direct, url: section.key === "start" ? "/personal" : items[0]?.url ?? "", items };
   }).filter(section => section.key === "start" || section.items.length > 0);
 }
 

@@ -32,7 +32,7 @@ export function StaffModuleNav() {
   if (sections.length === 0) return null;
 
   const openSection = sections.find((section) => section.key === openKey) ?? null;
-  const subItems = openSection?.items ?? [];
+  const subItems = openSection?.direct ? [] : openSection?.items ?? [];
   const activeItem = staffItemOf(active, location.pathname);
   const views = activeItem && openSection?.key === active?.key && activeItem.views.length > 1 ? activeItem.views : [];
 
@@ -42,7 +42,7 @@ export function StaffModuleNav() {
         {sections.map((section) => {
           const isOpen = openKey === section.key;
           const isActive = activeKey === section.key;
-          if (section.items.length === 0) {
+          if (section.items.length === 0 || section.direct) {
             return (
               <NavLink
                 key={section.key}

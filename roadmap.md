@@ -1,5 +1,9 @@
 # Roadmap
 
+## Efterstämplingar: egen toppflik
+- [x] Direkt toppflik efter Personal med ikon och kort namn; samma namn och placering efter Personal i mobilmenyn, oförändrad tillåtelselista.
+- [x] Åtta navigationstester och isolerat flikprov 360/390/430/1280 px: direktlänk utan dropdown eller sidscroll; sidrubriken behåller hela namnet. Riktig Caisa-inloggning fortsatt ej tillgänglig.
+
 ## Efterstämplingar: person först
 - [x] Alla aktiva personer läses paginerat utan butiksfilter, personens månad/dagar och saknade stämplingar/avvikelser.
 - [x] Samlade listor sorterade på namn; arbetsplats automatiskt från vald dag, litet ändringsfält via befintligt append-only-flöde.

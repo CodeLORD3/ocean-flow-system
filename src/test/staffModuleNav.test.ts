@@ -19,13 +19,21 @@ describe("Efterstämplingar – befintlig tillåtelselista", () => {
     for (const level of ["employee", "manager", "admin"] as const) {
       expect(canOpenStaffPage(level, "/efterstamplingar", true)).toBe(true);
       for (const site of sites) {
-        expect(staffSectionOf(staffSectionsForSite(site, level, true), "/efterstamplingar")?.key).toBe("tider");
+        expect(staffSectionOf(staffSectionsForSite(site, level, true), "/efterstamplingar")?.key).toBe("efterstamplingar");
       }
     }
   });
   it("tillåtelselistan ger inte en vanlig anställd tillgång till lön eller andra stämplingssidor", () => {
     expect(canOpenStaffPage("employee", "/payroll-review", true)).toBe(false);
     expect(canOpenStaffPage("employee", "/time-entries", true)).toBe(false);
+  });
+  it("efterstämplingar är en direkt toppflik efter Personal, inte en vy under Tider", () => {
+    const sections = staffSectionsForSite("wholesale", "admin", true);
+    const index = sections.findIndex((s) => s.key === "personal");
+    expect(sections[index + 1]?.key).toBe("efterstamplingar");
+    expect(sections[index + 1]?.direct).toBe(true);
+    expect(sections[index + 1]?.url).toBe("/efterstamplingar");
+    expect(sections.find((s) => s.key === "tider")?.items.some((i) => i.url === "/efterstamplingar")).toBe(false);
   });
 });
 
