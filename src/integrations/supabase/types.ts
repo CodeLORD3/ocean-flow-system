@@ -13275,6 +13275,7 @@ export type Database = {
           decided_at: string | null
           decided_by: string | null
           decision_comment: string | null
+          email_sent_at: string | null
           employee_id: string
           employment_id: string | null
           entry_ids: string[]
@@ -13304,6 +13305,7 @@ export type Database = {
           decided_at?: string | null
           decided_by?: string | null
           decision_comment?: string | null
+          email_sent_at?: string | null
           employee_id: string
           employment_id?: string | null
           entry_ids?: string[]
@@ -13332,6 +13334,7 @@ export type Database = {
           decided_at?: string | null
           decided_by?: string | null
           decision_comment?: string | null
+          email_sent_at?: string | null
           employee_id?: string
           employment_id?: string | null
           entry_ids?: string[]
@@ -17808,6 +17811,25 @@ export type Database = {
           retention_reason?: string
           row_id?: string | null
           table_name?: string
+        }
+        Relationships: []
+      }
+      retro_approvers: {
+        Row: {
+          added_at: string
+          name: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          added_at?: string
+          name: string
+          user_id: string
+        }
+        Update: {
+          added_at?: string
+          name?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -27986,6 +28008,7 @@ export type Database = {
       is_internal_user: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_investor: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_platform_admin: { Args: { _user_id: string }; Returns: boolean }
+      is_retro_approver: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_staff: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_staff_manager: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_store_scoped: { Args: { _user_id: string }; Returns: boolean }

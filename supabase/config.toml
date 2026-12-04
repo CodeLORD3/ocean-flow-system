@@ -157,3 +157,6 @@ verify_jwt = false
 
 [functions.partner-feed]
 verify_jwt = false
+
+[functions.retro-notify]
+verify_jwt = false

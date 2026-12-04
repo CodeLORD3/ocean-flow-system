@@ -22,6 +22,7 @@ import { WithStaffNav } from "@/components/staff/StaffModuleNav";
 import { STAFF_MODULE_PATHS } from "@/lib/staffModuleNav";
 import { useCanEditStamps } from "@/hooks/useCanEditStamps";
 const AfterStamps = lazy(() => import("@/pages/AfterStamps"));
+const RetroApprovals = lazy(() => import("@/pages/RetroApprovals"));
 const Employees = lazy(() => import("@/pages/Employees"));
 const StaffProfile = lazy(() => import("@/pages/StaffProfile"));
 const Barcodes = lazy(() => import("@/pages/Barcodes"));
@@ -190,6 +191,7 @@ const ROUTE_MAP: Record<string, RouteEntry> = {
   "/clock-stations": { component: <ClockStations /> },
   "/time-entries": { component: <TimeEntriesPage /> },
   "/efterstamplingar": { component: <AfterStamps /> },
+  "/efterjusteringar": { component: <RetroApprovals /> },
   "/my-time": { component: <MyTime /> },
   "/staff-rules": { component: <StaffRules /> },
   "/hr-control": { component: <HRControlCenter /> },

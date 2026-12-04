@@ -8,6 +8,7 @@ import { svenskDatum } from "@/lib/swedishTime";
 import { TYPE_LABEL } from "@/lib/timeEntries";
 import { signedNumber } from "@/lib/manualStampRetro";
 import { RETRO_STATUS_LABEL } from "@/lib/retroAttest";
+import { useIsRetroApprover } from "@/hooks/useIsRetroApprover";
 
 type Entry = { type: keyof typeof TYPE_LABEL; at: string };
 const times = (entries: unknown) =>
@@ -48,6 +49,7 @@ export function useRetroAttest(legalEntityId?: string) {
 
 export function RetroAttestList({ legalEntityId, title = "Efterjusteringar att attestera" }: { legalEntityId?: string; title?: string }) {
   const q = useRetroAttest(legalEntityId);
+  const canDecide = useIsRetroApprover();
   const qc = useQueryClient();
   const [rejecting, setRejecting] = useState<string | null>(null);
   const [comment, setComment] = useState("");
@@ -62,6 +64,7 @@ export function RetroAttestList({ legalEntityId, title = "Efterjusteringar att a
       void qc.invalidateQueries({ queryKey: ["retro_attest"] });
       void qc.invalidateQueries({ queryKey: ["manual_stamp_audit"] });
       void qc.invalidateQueries({ queryKey: ["payroll_lines"] });
+      void qc.invalidateQueries({ queryKey: ["notification-counts"] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -84,7 +87,7 @@ export function RetroAttestList({ legalEntityId, title = "Efterjusteringar att a
         {r.decided_by && ` · ${q.data?.names.get(r.decided_by) ?? "okänd"} ${new Date(r.decided_at ?? "").toLocaleString("sv-SE", { timeZone: "Europe/Stockholm" })}`}
         {r.decision_comment && ` · ”${r.decision_comment}”`}
       </p>
-      {r.status === "pending_attest" && (rejecting === r.id
+      {r.status === "pending_attest" && canDecide && (rejecting === r.id
         ? <div className="space-y-2">
             <Textarea aria-label="Kommentar till avslag" value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Varför avslås efterjusteringen?" />
             <div className="flex flex-wrap gap-2">

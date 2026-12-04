@@ -1,3 +1,4 @@
+import { RetroAttestList } from "@/components/payroll/RetroAttestList";
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useCanEditStamps } from "@/hooks/useCanEditStamps";
@@ -21,6 +22,7 @@ export default function AfterStamps() {
   const params = new URLSearchParams(selection);
   return <main className="mx-auto w-full min-w-0 max-w-4xl space-y-5">
     <h1 className="sl-h1 break-words">Registrera efterstämplingar</h1>
+    <RetroAttestList title="Efterjusteringar att godkänna" />
     <div className="grid min-w-0 gap-x-6 md:grid-cols-2">
       <ManualClockInPanel />
       <ForgottenClockOutList showEmpty />

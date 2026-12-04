@@ -626,7 +626,7 @@ export default function PayrollReview() {
           {retroPending} efterjustering{retroPending === 1 ? "" : "ar"} väntar på attest och kommer inte med i lönen förrän de godkänts. Attestera nedan innan perioden granskas och exporteras.
         </p>
       )}
-      {activeEntity && <div className="mt-4"><RetroAttestList legalEntityId={activeEntity} title="Efterjusteringar från utbetalda perioder" /></div>}
+      {activeEntity && <div className="mt-4"><RetroAttestList legalEntityId={activeEntity} title="Efterjusteringar att godkänna" /></div>}
 
       {retroCodeMissing && activeEntity && (
         <RetroWageCodeNotice legalEntityId={activeEntity} agreementAreas={[...new Set(wageMapRows.map((m) => m.agreement_area))]} />
