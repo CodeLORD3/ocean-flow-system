@@ -51,4 +51,4 @@
 - [x] Regelprov med återställning, inloggad kontroll för Mensur/Maebel/Meja, termometerflöde och mobilkontroll; 30 berörda tester passerade. Hela sviten: 323 godkända, tre fel i orörda tester och en testfil som inte kunde laddas, 11 överhoppade. Ej publicerat.
 
 - [x] Omgång 3 HACCP: etiketter från parti, testmarkering, efterregistrerad temperatur (sidkontroll inloggad ej gjord)
-- [ ] Chef/admin stämplar UT åt personal som glömt (Personalhub + TimeEntriesPage, dialog, RLS)
+- [x] Chef/admin stämplar UT åt personal som glömt (Personalhub + Tider)

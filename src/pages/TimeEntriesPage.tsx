@@ -55,6 +55,7 @@ import {
 } from "@/lib/timeEntries";
 import { svenskDatum, svenskTid, svenskTidpunkt } from "@/lib/swedishTime";
 import { StatusPill } from "@/components/staff/ui";
+import { ForgottenClockOutList } from "@/components/staff/ForgottenClockOut";
 
 const today = () => svenskDatum();
 
@@ -364,6 +365,7 @@ export default function TimeEntriesPage() {
           </div>
         </header>
 
+        <ForgottenClockOutList />
         <div className="sl-card mb-5 p-3">{filters}</div>
 
       {syncFailures.length > 0 && (

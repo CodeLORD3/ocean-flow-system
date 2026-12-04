@@ -27132,6 +27132,10 @@ export type Database = {
         Args: { _legal_entity_id: string; _store_id: string }
         Returns: boolean
       }
+      can_manual_punch: {
+        Args: { _legal_entity_id: string; _store_id: string }
+        Returns: boolean
+      }
       can_mark_test: { Args: { _user_id: string }; Returns: boolean }
       can_see_clock_store: {
         Args: { _legal_entity_id?: string; _store_id: string }
@@ -27788,6 +27792,24 @@ export type Database = {
       ny_butik_steg: {
         Args: { _p: Json; _step: string; _store_id: string }
         Returns: Json
+      }
+      open_clock_ins: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          arbetsdag: string
+          employee_id: string
+          employee_name: string
+          in_at: string
+          in_entry_id: string
+          legal_entity_id: string
+          open_break_start: string
+          shift_break_minutes: number
+          shift_end: string
+          shift_start: string
+          store_id: string
+          store_name: string
+          work_site_id: string
+        }[]
       }
       order_dispatch_temp_register: {
         Args: {

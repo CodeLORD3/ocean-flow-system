@@ -50,3 +50,4 @@
 - HACCP doc notices: hourly `haccp-doc-notify` diffs bucket vs `haccp_dokument_logg`, mails report recipients; log updated only after send.
 - HACCP PDF export: only `src/lib/haccpExport.ts`, live paginated reads at click, real Stockholm export time.
 - HACCP RPCs enforce rules server-side.
+- Forgotten clock-outs: managers punch out via `open_clock_ins()` + new `source=manual` rows only (`src/lib/forgottenClockOut.ts`); visibility mirrors the `time_entries_manual_insert` policy via `can_manual_punch`, so list and RLS never disagree.
