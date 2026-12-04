@@ -14,6 +14,7 @@ import { formatHm, formatKr } from "@/lib/scheduleFormat";
 import { ShiftColleaguesPanel } from "@/components/staff/ShiftColleagues";
 import { ManualClockInPanel } from "@/components/staff/ManualClockIn";
 import { ForgottenClockOutList } from "@/components/staff/ForgottenClockOut";
+import { useCanEditStamps } from "@/hooks/useCanEditStamps";
 
 /** Datumnyckel för idag eller igår. */
 function dayFor(which: "today" | "yesterday"): string {
@@ -129,6 +130,8 @@ export default function PersonalHub() {
     { label: "Försäljning/tim", icon: BarChart3, value: perHour === null ? "—" : formatKr(perHour) },
   ];
 
+  const canEditStamps = useCanEditStamps();
+
   const peopleCount = shiftGroups.reduce(
     (sum, group) => sum + group.stores.reduce((inner, store) => inner + store.people.length, 0),
     0,
@@ -138,7 +141,6 @@ export default function PersonalHub() {
     <div className="staff-light staff-mobile-page flex h-full min-h-0 flex-col overflow-hidden px-3 pb-3 sm:px-5 max-md:h-auto max-md:overflow-visible">
       <StaffModuleNav />
 
-      {level !== "employee" && <><ManualClockInPanel /><ForgottenClockOutList /></>}
       {/* Rubrikrad — kompakt så hela vyn ryms utan att skrolla */}
       <header className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-grid-line pb-3">
         <div className="flex items-center gap-2.5">
@@ -291,6 +293,12 @@ export default function PersonalHub() {
         </div>
       </section>
       </div>
+      {canEditStamps && (
+        <details className="mt-3 shrink-0 rounded-md border border-grid-line bg-card p-3">
+          <summary className="cursor-pointer text-sm font-semibold text-foreground">Stämplingar idag</summary>
+          <div className="mt-3 space-y-3"><ManualClockInPanel /><ForgottenClockOutList /></div>
+        </details>
+      )}
     </div>
   );
 }
