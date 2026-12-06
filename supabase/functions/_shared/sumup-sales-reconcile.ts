@@ -1,9 +1,9 @@
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { SumupClient, scrubCard, saleTransactionCode, zurichDayBounds, zurichDate } from "./sumup.ts";
+import { SumupClient, scrubCard, saleTransactionCode, profileDayBounds, profileDate } from "./sumup.ts";
 import { processQueue } from "./sumup-process.ts";
 
 export async function reconcileSales(db: SupabaseClient, m: any, date: string, key: string) {
-  const bounds = zurichDayBounds(date);
+  const bounds = profileDayBounds(date, m.timezone);
   const floor = Date.parse(m.sales_sync_from);
   const from = new Date(Math.max(floor, Date.parse(bounds.from))).toISOString();
   const client = new SumupClient(key);
@@ -33,8 +33,8 @@ export async function reconcileSales(db: SupabaseClient, m: any, date: string, k
   const diff = localTotal - sumupTotal;
   // Read both PAID and CHARGED_BACK over seven Zürich days, then obtain the
   // explicit chargeback subset. Search summaries do not expose payment status.
-  const sevenDate = zurichDate(new Date(Date.parse(bounds.to) - 7 * 86400000));
-  const sevenFrom = new Date(Math.max(floor, Date.parse(zurichDayBounds(sevenDate).from))).toISOString();
+  const sevenDate = profileDate(new Date(Date.parse(bounds.to) - 7 * 86400000), m.timezone);
+  const sevenFrom = new Date(Math.max(floor, Date.parse(profileDayBounds(sevenDate, m.timezone).from))).toISOString();
   const recent = await client.searchSales(m.merchant_code, sevenFrom, bounds.to);
   const charged = await client.searchSales(m.merchant_code, sevenFrom, bounds.to, ["CHARGED_BACK"]);
   let chargebacks = 0;

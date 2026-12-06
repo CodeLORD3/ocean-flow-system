@@ -38,7 +38,7 @@ const minutesSince = (v: string | null) =>
  * under butikens öppettid.
  */
 export function SumupHealthCard() {
-  const { data, isLoading, refetch, isFetching } = useSumupHealth();
+  const { data, error, isLoading, refetch, isFetching } = useSumupHealth();
   const poll = useSumupPoll();
   const syncFrom = useSumupSyncFrom();
   const [syncDates, setSyncDates] = useState<Record<string, string>>({});
@@ -57,6 +57,8 @@ export function SumupHealthCard() {
   const alarms = useMemo(() => {
     const list: { code: string; text: string }[] = [];
     for (const m of merchants) {
+      const latest = runs.find(r => r.merchant_code === m.merchant_code);
+      if (latest?.error_code === "auth" && latest.message?.includes("saknas")) list.push({ code: `key-${m.merchant_code}`, text: `${m.stores?.name ?? m.label ?? m.merchant_code}: nyckel saknas — ${m.api_key_env} saknas i Cloud` });
       if (!m.active) continue;
       if ((m.fail_streak ?? 0) >= 3) {
         list.push({
@@ -67,7 +69,7 @@ export function SumupHealthCard() {
         });
       }
       const silent = minutesSince(m.last_transaction_at);
-      const open = isOpenNow(hours.filter((h) => h.store_id === m.store_id));
+      const open = isOpenNow(hours.filter((h) => h.store_id === m.store_id), new Date(), m.timezone);
       if (open && (silent === null || silent > 60)) {
         list.push({
           code: `silent-${m.merchant_code}`,
@@ -101,7 +103,7 @@ export function SumupHealthCard() {
       });
     }
     return list;
-  }, [merchants, hours, data?.queue.fel, data?.basketToday, recons]);
+  }, [merchants, runs, hours, data?.queue.fel, data?.basketToday, recons]);
 
   const runPoll = async (code?: string) => {
     try {
@@ -154,7 +156,7 @@ export function SumupHealthCard() {
     <Card className="shadow-card">
       <CardHeader className="pb-2 flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle className="text-sm font-heading flex items-center gap-2">
-          Kassa SumUp (Zollikon)
+          Kassa SumUp
           {isLoading ? null : alarms.length ? (
             <Badge variant="destructive" className="h-5">
               {alarms.length} larm
@@ -206,6 +208,7 @@ export function SumupHealthCard() {
       </CardHeader>
 
       <CardContent className="space-y-3 text-xs">
+        {error && <p role="alert" className="text-destructive">Kunde inte läsa SumUp-status: {error.message}</p>}
         {alarms.map((a) => (
           <div
             key={a.code}
@@ -224,7 +227,7 @@ export function SumupHealthCard() {
           <div key={m.merchant_code} className="rounded-md border border-border/60 p-2 space-y-1">
             <div className="flex items-center justify-between gap-2">
               <span className="font-medium">
-                {m.label ?? m.merchant_code}{" "}
+                {m.stores?.name ?? m.label ?? m.merchant_code}{" "}
                 <span className="text-muted-foreground font-mono">{m.merchant_code}</span>
               </span>
               <div className="flex flex-wrap items-center gap-1">
@@ -244,6 +247,7 @@ export function SumupHealthCard() {
               <span>Senaste kvitto: {fmtTime(m.last_transaction_at)}</span>
               <span>Fel i rad: {m.fail_streak ?? 0}</span>
             </div>
+            {runs.filter(r => r.merchant_code === m.merchant_code).slice(0,1).map(r => <p key={r.id} className="font-mono tabular-nums break-words">{r.mode} · {fmtTime(r.started_at)} · {r.fetched_count} hämtade · {r.queued_count} nya · {r.duplicate_count} duplikat · {r.error_count} fel · {r.status}</p>)}
             <div className="flex flex-wrap items-center gap-2">
               <label htmlFor={`sync-${m.merchant_code}`}>Sales från</label>
               <Input id={`sync-${m.merchant_code}`} type="datetime-local" className="h-8 w-52" value={syncDates[m.merchant_code] ?? new Date(m.sales_sync_from).toISOString().slice(0,16)} onChange={e => setSyncDates(s => ({ ...s, [m.merchant_code]: e.target.value }))} />

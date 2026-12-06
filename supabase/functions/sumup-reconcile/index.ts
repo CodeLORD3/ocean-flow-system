@@ -12,7 +12,7 @@ import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supa
 import { authenticateCronRequest } from "../_shared/cron-auth.ts";
 import { reconcileSales } from "../_shared/sumup-sales-reconcile.ts";
 import { z } from "npm:zod@3";
-import { SumupClient, majorToMinor, scrubCard, isZurichReconcileTime } from "../_shared/sumup.ts";
+import { SumupClient, majorToMinor, scrubCard, isProfileReconcileTime } from "../_shared/sumup.ts";
 import { processQueue } from "../_shared/sumup-process.ts";
 
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
@@ -35,15 +35,12 @@ type Merchant = {
   legal_entity_id: string | null;
   currency: string;
   test_mode: boolean;
+  timezone: string;
+  api_key_env: string;
+  fail_streak: number;
 };
 
-function keyFor(m: Merchant): string | null {
-  return (
-    (m.test_mode
-      ? Deno.env.get("SUMUP_API_KEY_SANDBOX") ?? Deno.env.get("SUMUP_API_KEY")
-      : Deno.env.get("SUMUP_API_KEY")) ?? null
-  );
-}
+function keyFor(m: Merchant): string | null { return Deno.env.get(m.api_key_env) ?? null; }
 
 /** Gårdagens datum i butikens tidszon (Zollikon = Europe/Zurich). */
 function yesterdayIso(timeZone = "Europe/Zurich"): string {
@@ -81,7 +78,7 @@ async function reconcileMerchant(db: SupabaseClient, m: Merchant, date: string) 
   }
 
   const client = new SumupClient(key);
-  const { from, timeZone } = dayBounds(date);
+  const { from, timeZone } = dayBounds(date, m.timezone);
 
   let history: any[] = [];
   try {
@@ -239,8 +236,7 @@ Deno.serve(async (req) => {
     const { data: staff } = await db.from("staff").select("id").eq("user_id", user.user.id).maybeSingle();
     if (!staff) return json({ error: "unauthorized" }, 401);
   }
-  if (body.scheduled && !isZurichReconcileTime()) return json({ ok: true, skipped: true, reason: "Inte 03:30 Zürich" });
-  const date = body?.date ? String(body.date) : yesterdayIso();
+
   const q = db.from("sumup_merchants").select("*").eq("active", true);
   const { data: merchants, error } = body?.merchant_code
     ? await q.eq("merchant_code", String(body.merchant_code))
@@ -249,10 +245,17 @@ Deno.serve(async (req) => {
 
   const rows = [];
   for (const m of (merchants ?? []) as Merchant[]) {
+    if (body.scheduled && !isProfileReconcileTime(new Date(), m.timezone)) continue;
+    const date = body.date ?? yesterdayIso(m.timezone);
     let row: Record<string, unknown>;
     try {
       const key = keyFor(m);
-      if (!key) throw new Error("API-nyckel saknas");
+      if (!key) {
+        const message = `${m.api_key_env} saknas`;
+        await db.from("sumup_poll_runs").insert({ mode: body.mode, merchant_code: m.merchant_code, started_at: new Date().toISOString(), finished_at: new Date().toISOString(), changes_since: new Date().toISOString(), test_mode: m.test_mode, status: "fel", error_count: 1, error_code: "auth", message });
+        await db.from("sumup_merchants").update({ fail_streak: m.fail_streak + 1, last_error: message, last_polled_at: new Date().toISOString() }).eq("merchant_code",m.merchant_code);
+        throw new Error(message);
+      }
       row = body.mode === "sales" ? await reconcileSales(db, m, date, key) : await reconcileMerchant(db, m, date);
     } catch (e: any) {
       row = { merchant_code: m.merchant_code, recon_date: date, currency: m.currency, status: "fel", message: String(e.message ?? e) };
@@ -261,5 +264,5 @@ Deno.serve(async (req) => {
     rows.push(row);
   }
 
-  return json({ ok: true, date, merchants: rows.length, results: rows });
+  return json({ ok: rows.every(r => r.status !== "fel"), date: body.date ?? null, merchants: rows.length, results: rows });
 });

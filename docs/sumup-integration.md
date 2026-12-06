@@ -379,3 +379,130 @@ före namnfallback och namnmatchning är provade med återställning.
 
 Femminutersjobbet har dessutom körts automatiskt **6 december 13:00:06 UTC**:
 mode sales, HTTP 200, status ok, 0 nya och 0 fel; fail_streak=0.
+
+
+## Etapp S2b: Sverige
+
+SumUp POS är butikskassa, **en profil per butik**; Sales API har inget butiks-id.
+Makrilltrade är ERP och **inte kassaregister**. Kvitton, kontrollenhet eller
+kontrollsystem och journal sköts av **SumUp POS SE**.
+
+### Profil och säker driftsättning
+
+- Nyckeln läses bara på servern från profilens `api_key_env`. Konvention:
+  `SUMUP_API_KEY_<MERCHANT_CODE>` i Lovable Cloud → Secrets. Inga nyckelvärden
+  lämnas i chatten, databasen eller klienten; Baldvin lägger in dem själv.
+- Befintliga MCNGCU6L och MKC571XH använder `SUMUP_API_KEY`, Europe/Zurich och
+  external. Sandbox-specialfallet är borttaget.
+- MRH1WK0Q är Eriksberg-pilot, fsab-se, SEK, Europe/Stockholm, extern=swish,
+  testläge på och **inaktiv**. Start sattes vid migrationen till
+  **6 december 2026 13:14:21.901882 UTC**; ingen aktivering gjordes.
+- Systemstatus → **SumUp-profiler** är bara för befintliga administratörer.
+  Butik väljs bland `stores.pos_enabled`; bolag, valuta och tidszon hämtas
+  från butiken. Profilkod, namn, nyckelnamn, extern betalning, starttid (UTC),
+  testläge och aktiv kan anges. Befintlig profilkod är stabil och ändras inte.
+- **Testa nyckel** använder `GET /v0.1/me` och visar HTTP-status samt ägarprofil,
+  inte råa kontouppgifter. Fel ägare ger "nyckeln tillhör <kod>".
+  Saknad secret ger "<api_key_env> saknas i Cloud", loggas med auth och ökar
+  fail_streak bara för profilen. Övriga profiler fortsätter.
+- En kassakälla per butik: aktivering med aktiv Nimpos-koppling kräver
+  "Nimpos stängs av för butiken". Samma transaktion avaktiverar kopplingen;
+  inget Nimpos-relaterat raderas. Profilaktivering låses per butik för att
+  förhindra samtidiga aktiva profiler. Befintliga RLS-regler är oförändrade.
+
+### Tidszon, belopp, moms och betalningar
+
+- `timezone` per profil avgör avstämningsdygn och om klockan är 03:30.
+  Jobben är oförändrade: `sumup-sales-poll` ***/5 * * * *** och
+  `sumup-nattavstamning` **30 1,2 * * *** UTC. Intern kontroll per profil
+  är sommartidssäker. Butiksstatistik och dagsrapport använder
+  `stores.weather_timezone`, annars Europe/Stockholm.
+- SEK-belopp är heltal i öre enligt currency.scale, utan en extra ×100.
+  price.gross_amount är försäljning; slutliga radbelopp används även vid NET.
+- `vat_breakdown` är `{rate, net, vat, gross}`, minsta enhet, andel som sats.
+  Samma sats summeras; svenska kvitton kan ha **0.06, 0.12 och 0.25**.
+  NO_TAX eller saknad taxes_final ger radens rate=0 och `moms_saknas`.
+- external normaliseras per profil (Swish i Sverige, Extern i Zollikon);
+  whatsapp_pay→other. Mobilkort→card, TWINT och presentkort behålls.
+- `payment_details` är ett objekt med `payments`, `tips_minor` och
+  `rounding_minor`. Alla betalningar sparas skrubbade för spårbarhet, bara
+  SUCCESSFUL räknas och största lyckade belopp styr huvudmetoden.
+  Överskott=dricks, utanför total_ore. Kontant underskott under 100 öre
+  sparas som negativ rounding_minor (betalat − brutto); annan avvikelse
+  sparas i händelsens last_error utan att stoppa försäljningen.
+- Dagsaggregaten stödjer både gamla betalningsarrayer och nya objekt samt
+  gamla och nya momsfält; råa Sales-belopp omsätts till huvudenhet i rapporten.
+- Testläge på profil eller händelse ger testtransaktion utan lagerrörelser;
+  testtransaktioner räknas inte i dagsrapport, pos_day_summary eller statistik.
+  Skarpa matchade CATALOG-rader använder butikens inventory_location_id
+  med befintlig FEFO. Saknat lager ger lager_saknas utan att stoppa kvittot.
+
+### Checklista: ta en butik i drift
+
+1. Skapa SumUp-profil för butiken.
+2. Skapa API-nyckel och lägg in Cloud-secret `SUMUP_API_KEY_<kod>`.
+3. Lägg till profilen med test_mode på.
+4. Kör Testa nyckel; ägarprofilen ska stämma.
+5. Lägg in katalogen (etapp S1).
+6. Kontrollera testköp på Systemstatus; inget lager/dagsrapport påverkas.
+7. Sätt sales_sync_from till bytestidpunkten, test_mode=false, active=true;
+   bekräfta Nimpos av. Inga gamla försäljningar före bytet hämtas.
+
+### Verkliga acceptansbevis 6 december 2026
+
+Profiler efter migration (store=butiksnamn):
+
+| merchant_code | label / store | valuta | tidszon | api_key_env | external_payment_means | test_mode | active | sales_sync_from UTC |
+|---|---|---|---|---|---|---|---|---|
+| MCNGCU6L | Zollikon (Componia AG) / Fiskskaldjur Zollikon | CHF | Europe/Zurich | SUMUP_API_KEY | external | false | true | 2026-11-30 23:00:00 |
+| MKC571XH | MKC571XH (svarar utan försäljning) / Fiskskaldjur Zollikon | CHF | Europe/Zurich | SUMUP_API_KEY | external | false | false | 2026-11-30 23:00:00 |
+| MRH1WK0Q | Eriksberg (FSAB) pilot / Fiskskaldjur Eriksberg | SEK | Europe/Stockholm | SUMUP_API_KEY_MRH1WK0Q | swish | true | false | 2026-12-06 13:14:21.901882 |
+
+- Verklig poll **13:16:46 UTC**: HTTP **200**, mode=sales, MCNGCU6L,
+  status=ok, sökträffar **0**, hämtade **0**, köade **0**, duplikat **0**,
+  fel **0**; fail_streak=0. Inga nya kvitton fanns i överlappsfönstret.
+- Pilotens Testa nyckel kördes med ett tillfälligt inloggat admin-testkonto:
+  funktionsanrop HTTP 200, probe-resultat HTTP **400**,
+  **SUMUP_API_KEY_MRH1WK0Q saknas i Cloud**. Zollikon påverkades inte.
+- `dry_run_sale` kräver inloggad admin, validerar indata och skriver inga rader.
+  Riktigt anrop HTTP **200** med **syntetiskt** SEK-kvitto, inte ett verkligt köp:
+  total_ore **30000**, huvudmetod **card**, betalningar **card 20150**,
+  **swish 10000**, **tips_minor 150**, rounding_minor **0**.
+  SKU:erna nedan hämtades ur verkliga products och matchades utan gissning:
+
+| Artikel | SKU | Enhet | Kvantitet | Radbrutto öre | Momsandel | Matchning |
+|---|---|---|---|---|---|---|
+| Laxpaté | DE-001 | kg | 0.724 | 15000 | 0.06 | products.sku |
+| Pepparkaksdeg Gille 500g | BRO-001 | st | 1 | 15000 | 0.25 | products.sku |
+
+Torrkörningens vat_breakdown:
+`[{rate:0.06,net:14151,vat:849,gross:15000},{rate:0.25,net:12000,vat:3000,gross:15000}]`.
+Priser och moms i detta prov är syntetiska testvärden, inte produktprisändringar.
+
+Begärd daily_report_fill_pos kördes på riktigt (manuella siffror lämnades orörda):
+
+| Zollikon dag | pos_gross_sales CHF | pos_receipt_count | pos_payments CHF | pos_vat_breakdown CHF | pos_source | gross_sales CHF | receipt_count |
+|---|---|---|---|---|---|---|---|
+| 2026-12-02 | 1326.98 | 24 | card 1261.50; cash 65.48 | rate 2.6 %, vat 33.60 | SumUp (ej avstämd) | 1326.98 | 24 |
+| 2026-12-03 | 4841.22 | 56 | card 4615.23; cash 225.99 | rate 2.6 %, vat 122.58 | SumUp (ej avstämd) | 4795.72 | 55 |
+
+`pos_day_summary` **5 december**: gross_sales **5070.96**, receipt_count **74**,
+card **4925.92**, cash **145.04** CHF. Moms **128.46**, netto **4942.50** CHF.
+Det missade 3-december-köpet är synligt som **45.50 CHF och ett kvitto**,
+men rapportens manuella gross_sales och receipt_count skrevs inte över.
+
+- **39 Deno-tester godkända**, 0 fel, inklusive verklig läsning av samma
+  finansiella databasfunktion som SALE-bearbetningen använder.
+- Återställningsprov: SEK/Swish/dricks, inga testlagerrörelser, test exkluderat
+  från dagsaggregat, idempotens, saknat lager och NO_TAX-granskning. Separat
+  prov stoppade icke-admin och obekräftad Nimpos-avaktivering; bekräftad
+  aktivering stängde av Nimpos utan radering. Alla fixtures rullades tillbaka.
+- Inloggat prov med tillfälligt admin-testkonto vid **390 och 1280 px**:
+  profiler, Testa nyckel och redigeringsformulär synliga; inga sidöverhäng
+  eller JavaScript-fel. Det var inte Baldvins eget konto.
+- Automatisk byggkontroll: **build OK**. **Separat full projekt-TypeScript-
+  kontroll är inte körd**; det acceptanskravet är inte verifierat och redovisas
+  inte som godkänt. Testverktyget typkontrollerade de körda Deno-testfilerna.
+- Jobben lästes via plattformens säkra schemalista (direkt cron.job är spärrad):
+  sumup-sales-poll `*/5 * * * *`, active=true; sumup-nattavstamning
+  `30 1,2 * * *`, active=true. Inga jobbscheman ändrades.

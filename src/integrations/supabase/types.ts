@@ -22324,8 +22324,10 @@ export type Database = {
       sumup_merchants: {
         Row: {
           active: boolean
+          api_key_env: string
           created_at: string
           currency: string
+          external_payment_means: string
           fail_streak: number
           id: string
           label: string | null
@@ -22338,13 +22340,16 @@ export type Database = {
           sales_sync_from: string
           store_id: string
           test_mode: boolean
+          timezone: string
           updated_at: string
         }
         ComputedFields: never
         Insert: {
           active?: boolean
+          api_key_env?: string
           created_at?: string
           currency?: string
+          external_payment_means?: string
           fail_streak?: number
           id?: string
           label?: string | null
@@ -22357,12 +22362,15 @@ export type Database = {
           sales_sync_from?: string
           store_id: string
           test_mode?: boolean
+          timezone?: string
           updated_at?: string
         }
         Update: {
           active?: boolean
+          api_key_env?: string
           created_at?: string
           currency?: string
+          external_payment_means?: string
           fail_streak?: number
           id?: string
           label?: string | null
@@ -22375,6 +22383,7 @@ export type Database = {
           sales_sync_from?: string
           store_id?: string
           test_mode?: boolean
+          timezone?: string
           updated_at?: string
         }
         Relationships: [
@@ -28868,6 +28877,11 @@ export type Database = {
       }
       sumup_name_key: { Args: { _name: string }; Returns: string }
       sumup_process_sale: { Args: { _event_id: string }; Returns: Json }
+      sumup_report_payments: { Args: { details: Json }; Returns: Json }
+      sumup_sale_financials: {
+        Args: { external_means: string; s: Json }
+        Returns: Json
+      }
       sumup_sales_today_statistics: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -28876,6 +28890,10 @@ export type Database = {
           total_rows: number
           unmatched_rows: number
         }[]
+      }
+      sumup_save_merchant: {
+        Args: { _confirm_nimpos?: boolean; _row: Json }
+        Returns: string
       }
       svensk_dag: { Args: { _grans?: string; _ts: string }; Returns: string }
       te_effective_leaf: { Args: { _id: string }; Returns: string }

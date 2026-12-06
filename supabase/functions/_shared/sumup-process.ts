@@ -33,6 +33,8 @@ export type SumupMerchantRow = {
   store_id: string;
   legal_entity_id: string | null;
   currency: string;
+  api_key_env: string;
+  fail_streak: number;
 };
 
 type MovementRow = {
@@ -658,11 +660,12 @@ export async function processQueue(
 
   const merchants = new Map<string, SumupMerchantRow>();
   const results: ProcessResult[] = [];
+  const missingKeys = new Set<string>();
   for (const ev of (events ?? []) as SumupEventRow[]) {
     if (!merchants.has(ev.merchant_code)) {
       const { data: m } = await db
         .from("sumup_merchants")
-        .select("merchant_code, store_id, legal_entity_id, currency")
+        .select("merchant_code, store_id, legal_entity_id, currency, api_key_env, fail_streak")
         .eq("merchant_code", ev.merchant_code)
         .maybeSingle();
       if (!m) {
@@ -677,7 +680,20 @@ export async function processQueue(
       merchants.set(ev.merchant_code, m as SumupMerchantRow);
     }
     const merchant = merchants.get(ev.merchant_code);
-    if (merchant) results.push(await processSumupEvent(db, ev, merchant));
+    if (!merchant) continue;
+    try {
+      if (!Deno.env.get(merchant.api_key_env)) {
+        const message = `${merchant.api_key_env} saknas`;
+        if (!missingKeys.has(ev.merchant_code)) {
+          missingKeys.add(ev.merchant_code);
+          await db.from("sumup_poll_runs").insert({ mode: opts.mode ?? "sales", merchant_code: ev.merchant_code, started_at: new Date().toISOString(), finished_at: new Date().toISOString(), changes_since: new Date().toISOString(), test_mode: ev.test_mode, status: "fel", error_count: 1, error_code: "auth", message });
+          await db.from("sumup_merchants").update({ fail_streak: merchant.fail_streak + 1, last_error: message, last_polled_at: new Date().toISOString() }).eq("merchant_code",ev.merchant_code);
+        }
+        results.push({ event_id: ev.id, external_id: ev.external_id, status: "fel", message });
+        continue;
+      }
+      results.push(await processSumupEvent(db, ev, merchant));
+    } catch(e: any) { results.push({ event_id: ev.id, external_id: ev.external_id, status: "fel", message: e.message }); }
   }
   return results;
 }

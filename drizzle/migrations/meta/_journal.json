@@ -855,6 +855,27 @@
       "when": 1796562173999,
       "tag": "0121_sumup_sales_not_stocked_sku_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1796562860411,
+      "tag": "0122_sumup_sweden_profiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1796563503644,
+      "tag": "0123_sumup_today_bounded_reads",
+      "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1796563601211,
+      "tag": "0124_sumup_payment_audit_and_activation_lock",
+      "breakpoints": true
     }
   ]
 }

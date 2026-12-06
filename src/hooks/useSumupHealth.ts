@@ -20,6 +20,10 @@ export type SumupMerchant = {
   fail_streak: number;
   last_error: string | null;
   sales_sync_from: string;
+  api_key_env: string;
+  timezone: string;
+  external_payment_means: string;
+  stores?: { name: string } | null;
 };
 
 export type SumupRun = {
@@ -48,9 +52,9 @@ export type SumupOpeningHour = {
 };
 
 /** Tyst kassa-larm gäller bara inom butikens öppettid (Zürich-tid). */
-export function isOpenNow(hours: SumupOpeningHour[], now = new Date()): boolean {
+export function isOpenNow(hours: SumupOpeningHour[], now = new Date(), timeZone = "Europe/Stockholm"): boolean {
   const parts = new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "Europe/Zurich",
+    timeZone,
     hour12: false,
     weekday: "short",
     hour: "2-digit",
@@ -77,7 +81,7 @@ export function useSumupHealth() {
     refetchInterval: 60_000,
     queryFn: async () => {
       const [merchants, runs, queue, unmatched, salesStats] = await Promise.all([
-        supabase.from("sumup_merchants").select("*").order("merchant_code"),
+        supabase.from("sumup_merchants").select("*,stores(name)").order("merchant_code"),
         supabase
           .from("sumup_poll_runs")
           .select("*")
@@ -104,33 +108,29 @@ export function useSumupHealth() {
         hours = (data ?? []) as SumupOpeningHour[];
       }
 
-      // Andel kvitton med artikelrader idag (Zürich-tid) per butik. Slår kassan
-      // bara in belopp saknas varukorgen och lagret kan inte dras.
-      const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Zurich" }).format(
-        new Date(),
-      );
       const basket: Record<string, { total: number; withItems: number }> = {};
-      const { data: txToday } = await supabase
-        .from("pos_transactions")
-        .select("id, store_id")
-        .eq("source", "sumup")
-        .gte("occurred_at", `${today}T00:00:00`)
-        .lte("occurred_at", `${today}T23:59:59.999`);
-      const txIds = (txToday ?? []).map((t: any) => t.id);
-      let withItems = new Set<string>();
-      if (txIds.length) {
-        const { data: items } = await supabase
-          .from("pos_transaction_items")
-          .select("transaction_id, review_status")
-          .in("transaction_id", txIds)
-          .neq("review_status", "utan_artikelrader");
-        withItems = new Set((items ?? []).map((i: any) => i.transaction_id));
-      }
-      for (const t of txToday ?? []) {
-        const key = (t as any).store_id ?? "";
-        basket[key] = basket[key] ?? { total: 0, withItems: 0 };
-        basket[key].total += 1;
-        if (withItems.has((t as any).id)) basket[key].withItems += 1;
+      for (const merchant of merchants.data ?? []) {
+        const today = new Intl.DateTimeFormat("sv-SE", { timeZone: merchant.timezone }).format(new Date());
+        const rows: { id: string; occurred_at: string }[] = [];
+        // Wide UTC range, exact local-day filter, stable paginated reads.
+        const base = Date.parse(`${today}T00:00:00Z`);
+        for (let offset = 0; ; offset += 500) {
+          const { data, error } = await supabase.from("pos_transactions").select("id,occurred_at").eq("source","sumup").eq("store_id",merchant.store_id).eq("test_mode",false).gte("occurred_at",new Date(base-86400000).toISOString()).lt("occurred_at",new Date(base+2*86400000).toISOString()).order("id").range(offset,offset+499);
+          if (error) throw error;
+          rows.push(...(data ?? []).filter(t => new Intl.DateTimeFormat("sv-SE", { timeZone: merchant.timezone }).format(new Date(t.occurred_at)) === today));
+          if ((data?.length ?? 0) < 500) break;
+        }
+        const withItems = new Set<string>();
+        for (let offset=0; offset<rows.length; offset+=100) {
+          const ids=rows.slice(offset,offset+100).map(t=>t.id);
+          for(let itemOffset=0;;itemOffset+=500) {
+            const { data, error } = await supabase.from("pos_transaction_items").select("id,transaction_id").in("transaction_id",ids).neq("review_status","utan_artikelrader").order("id").range(itemOffset,itemOffset+499);
+            if(error) throw error;
+            for(const item of data ?? []) withItems.add(item.transaction_id);
+            if((data?.length ?? 0)<500) break;
+          }
+        }
+        basket[merchant.store_id]={total:rows.length,withItems:withItems.size};
       }
 
       const events = queue.data ?? [];
@@ -354,7 +354,7 @@ export function useSumupReviewLines(limit = 50) {
         .select(
           "id, product_name, quantity, unit, quantity_source, review_status, line_total_ore, transaction_id, pos_transactions!inner(source, occurred_at, currency, external_receipt_no)",
         )
-        .in("review_status", ["unmatched", "unknown_quantity", "okopplad", "okand_enhet"])
+        .in("review_status", ["unmatched", "unknown_quantity", "okopplad", "okand_enhet", "moms_saknas", "lager_saknas"])
         .eq("pos_transactions.source", "sumup")
         .order("id", { ascending: false })
         .limit(limit);

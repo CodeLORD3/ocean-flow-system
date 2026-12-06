@@ -100,3 +100,9 @@
 - [x] Atomisk SALE-bearbetning: 221 kvitton, 51 rörelser, 592 okopplade. Avstämning 74 kvitton och 5 070,96 CHF båda sidor, 0 diff. Två aktiva autentiserade jobb.
 - [x] SumUp-status, SKU-koppling och ej lagerförd; 29 tester och rollback-prov godkända; dokumenterade verkliga exempel.
 - [ ] Full inloggad SumUp-sidkontroll: inget appkonto matchar beställaren; inga rättigheter utökade. Separat TS-kontroll ej manuellt körd (automatiskt bygge utan fel).
+
+## SumUp S2b Sverige
+- [x] Profilnycklar, butikstidszon, SEK/moms/betalsätt/dricks och testläge samt inaktiv Eriksberg-pilot.
+- [x] Adminpanel, Nimpos-bekräftelse och status per profil; inloggat testkonto 390/1280 px verifierade nyckeltest och formulär.
+- [x] 39 Deno-tester och rollback-prov; verklig poll HTTP 200 (0 nya/fel), saknad pilotnyckel, admin-torrkörning och dagsrapport 1326,98/24 + 4841,22/56, 5 dec 5070,96/74; två jobb oförändrade; bevis i docs/sumup-integration.md.
+- [ ] Separat full projekt-TypeScript-kontroll: manuellt körning tillåts inte i denna miljö; automatiskt bygge visar build OK, inte ett verifierat fullständigt typecheck-resultat.

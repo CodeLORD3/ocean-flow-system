@@ -256,6 +256,8 @@ export class SumupClient {
     return this.request(`/v1.0/merchants/${encodeURIComponent(merchantCode)}/sales/${encodeURIComponent(id)}`);
   }
 
+  me(): Promise<any> { return this.request("/v0.1/me"); }
+
   /**
    * Sidad historik. `changes_since` gör hämtningen inkrementell; vi paginerar
    * via länkarna i svaret (`links[].rel === "next"`) tills de tar slut.
@@ -355,6 +357,7 @@ export function interpretSaleItem(raw: any) {
     catalogReference: raw.references?.catalog_reference ?? null, features: raw.features ?? [],
     unitPriceMinor: raw.price?.unit_amount, lineTotalMinor: raw.price?.total_gross_amount_final,
     vatRate: Number(raw.price?.taxes_final?.[0]?.percentage ?? 0) / 100000,
+    reviewStatus: raw.price?.taxes_final?.length ? (unknown ? "okand_enhet" : "ok") : "moms_saknas",
   };
 }
 
@@ -367,16 +370,16 @@ export function saleTransactionCode(sale: any): string | null {
   return null;
 }
 
-export function zurichDate(now = new Date()): string {
-  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Zurich", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+export function profileDate(now = new Date(), timeZone = "Europe/Stockholm"): string {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
 
-export function zurichDayBounds(date: string) {
+export function profileDayBounds(date: string, timeZone = "Europe/Stockholm") {
   const midnight = (day: string) => {
     const utc = Date.parse(day + "T00:00:00Z");
     let guess = utc;
     for (let i = 0; i < 3; i++) {
-      const parts = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Zurich", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(new Date(guess));
+      const parts = new Intl.DateTimeFormat("sv-SE", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(new Date(guess));
       const get = (type: string) => parts.find(p => p.type === type)?.value ?? "00";
       const rendered = Date.parse(`${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}:${get("second")}Z`);
       guess += utc - rendered;
@@ -387,6 +390,6 @@ export function zurichDayBounds(date: string) {
   return { from: midnight(date), to: midnight(next) };
 }
 
-export function isZurichReconcileTime(now = new Date()): boolean {
-  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Zurich", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now) === "03:30";
+export function isProfileReconcileTime(now = new Date(), timeZone = "Europe/Stockholm"): boolean {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now) === "03:30";
 }

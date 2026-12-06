@@ -9,8 +9,8 @@ import {
   scrubCard,
   interpretSaleItem,
   saleTransactionCode,
-  zurichDayBounds,
-  isZurichReconcileTime,
+  profileDayBounds,
+  isProfileReconcileTime,
   SumupClient,
 } from "../_shared/sumup.ts";
 
@@ -180,9 +180,9 @@ Deno.test("Sales unknown weight flagged", () => { assertEquals(interpretSaleItem
 Deno.test("Sales pieces and missing unit stay pieces", () => { assertEquals(interpretSaleItem({ quantity: 2 }).unit, "st"); });
 Deno.test("Sales payment cards scrub recursively", () => { assertEquals(scrubCard({ payments: [{ card: { last_4_digits: "1234", brand: "visa" } }] }), { payments: [{ card: { brand: "visa" } }] }); });
 Deno.test("Sales code parses real charge URN without storing URN as receipt", () => { assertEquals(saleTransactionCode({ payments: [{ reference: "urn:sumup:charge:TAAA7UUKX37;1" }] }), "TAAA7UUKX37"); assertEquals(saleTransactionCode({ payments: [{ reference: "n/a" }] }), null); });
-Deno.test("Zürich winter day", () => { assertEquals(zurichDayBounds("2026-12-01"), { from: "2026-11-30T23:00:00.000Z", to: "2026-12-01T23:00:00.000Z" }); });
-Deno.test("Zürich DST day is 23 hours", () => { const b = zurichDayBounds("2026-03-29"); assertEquals(Date.parse(b.to) - Date.parse(b.from), 23 * 3600000); });
-Deno.test("Zürich 03:30 uses winter/summer UTC correctly", () => { assertEquals(isZurichReconcileTime(new Date("2026-12-06T02:30:00Z")), true); assertEquals(isZurichReconcileTime(new Date("2026-07-06T01:30:00Z")), true); assertEquals(isZurichReconcileTime(new Date("2026-12-06T03:30:00Z")), false); });
+Deno.test("Zürich winter day", () => { assertEquals(profileDayBounds("2026-12-01", "Europe/Zurich"), { from: "2026-11-30T23:00:00.000Z", to: "2026-12-01T23:00:00.000Z" }); });
+Deno.test("Zürich DST day is 23 hours", () => { const b = profileDayBounds("2026-03-29", "Europe/Zurich"); assertEquals(Date.parse(b.to) - Date.parse(b.from), 23 * 3600000); });
+Deno.test("Zürich 03:30 uses winter/summer UTC correctly", () => { assertEquals(isProfileReconcileTime(new Date("2026-12-06T02:30:00Z")), true); assertEquals(isProfileReconcileTime(new Date("2026-07-06T01:30:00Z")), true); assertEquals(isProfileReconcileTime(new Date("2026-12-06T03:30:00Z")), false); });
 Deno.test("Sales search headers and pagination", async () => {
   const original = globalThis.fetch; let calls = 0;
   globalThis.fetch = (async (_input: any, init: any) => {
@@ -225,3 +225,14 @@ Deno.test("SALE dispatch uses atomic RPC, never legacy PAYMENT writer", async ()
   const result = await processSumupEvent(db as any, { id: "sale-event", event_type: "SALE" } as any, {} as any);
   assertEquals(called, true); assertEquals(result.movements, 1);
 });
+
+Deno.test("Stockholm day and summer reconciliation are timezone-aware", () => {
+  assertEquals(profileDayBounds("2026-12-02", "Europe/Stockholm"), { from: "2026-12-01T23:00:00.000Z", to: "2026-12-02T23:00:00.000Z" });
+  assertEquals(isProfileReconcileTime(new Date("2026-07-06T01:30:00Z"), "Europe/Stockholm"), true);
+  assertEquals(isProfileReconcileTime(new Date("2026-07-06T02:30:00Z"), "Europe/Stockholm"), false);
+});
+Deno.test("SEK final NET line uses gross and Swedish VAT", () => {
+  const line = interpretSaleItem({ quantity: 0.724, unit_of_measure: { unit_id: "weight.kilogram" }, price: { unit_amount: 20000, total_gross_amount_final: 15000, taxes_final: [{ percentage: 6000 }] } });
+  assertEquals(line.quantity, 0.724); assertEquals(line.vatRate, 0.06); assertEquals(line.lineTotalMinor, 15000);
+});
+Deno.test("Missing final VAT requires review", () => { assertEquals(interpretSaleItem({ quantity: 1 }).reviewStatus,"moms_saknas"); });

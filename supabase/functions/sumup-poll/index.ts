@@ -67,14 +67,53 @@ type Merchant = {
   last_success_at: string | null;
   fail_streak: number;
   sales_sync_from: string;
+  api_key_env: string;
+  timezone: string;
+  external_payment_means: string;
 };
 
-function keyFor(m: Merchant): string | null {
-  return (
-    (m.test_mode
-      ? Deno.env.get("SUMUP_API_KEY_SANDBOX") ?? Deno.env.get("SUMUP_API_KEY")
-      : Deno.env.get("SUMUP_API_KEY")) ?? null
-  );
+function keyFor(m: Merchant): string | null { return Deno.env.get(m.api_key_env) ?? null; }
+
+async function requireAdmin(req: Request, db: SupabaseClient): Promise<boolean> {
+  const { data } = await db.auth.getUser((req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, ""));
+  if (!data.user) return false;
+  const [admin, platform] = await Promise.all([db.rpc("has_role", { _user_id: data.user.id, _role: "admin" }), db.rpc("is_platform_admin", { _user_id: data.user.id })]);
+  return admin.data === true || platform.data === true;
+}
+
+async function dryRunSale(db: SupabaseClient, m: Merchant, sale: any) {
+  const { data: financial, error } = await db.rpc("sumup_sale_financials", { s: scrubCard(sale), external_means: m.external_payment_means });
+  if (error) throw error;
+  const lines = [];
+  for (const raw of sale.items) {
+    const line = interpretSaleItem(raw);
+    let product = null;
+    let matchedBy = "okopplad";
+    let notStocked = raw.type !== "CATALOG";
+    if (raw.type === "CATALOG") {
+      if (line.sku) {
+        const { data, error } = await db.from("products").select("id,sku,name,unit").ilike("sku", line.sku.replace(/[%_]/g, c => "\\" + c)).order("id").limit(1).maybeSingle();
+        if (error) throw error;
+        product = data; if (product) matchedBy = "sku";
+      }
+      let mapping = null;
+      if (!product && line.catalogReference) {
+        const { data, error } = await db.from("sumup_product_map").select("product_id,not_stocked").eq("merchant_code", m.merchant_code).eq("catalog_reference",line.catalogReference).order("id").limit(1).maybeSingle();
+        if (error) throw error; mapping = data;
+      }
+      if (!mapping) {
+        const { data, error } = await db.from("sumup_product_map").select("product_id,not_stocked,merchant_code").or(`merchant_code.eq.${m.merchant_code},merchant_code.is.null`).eq("external_name_key",line.cleanName.toLowerCase()).order("merchant_code", { nullsFirst: false }).order("id").limit(1).maybeSingle();
+        if (error) throw error; mapping = data;
+      }
+      notStocked = !!mapping?.not_stocked;
+      if (!product && mapping?.product_id) {
+        const { data, error } = await db.from("products").select("id,sku,name,unit").eq("id",mapping.product_id).maybeSingle();
+        if (error) throw error; product = data; matchedBy = "mappning";
+      }
+    }
+    lines.push({ ...line, vatRate: sale.tax_mode === "NO_TAX" ? 0 : line.vatRate, reviewStatus: sale.tax_mode === "NO_TAX" ? "moms_saknas" : line.reviewStatus, product, matched_by: matchedBy, not_stocked: notStocked });
+  }
+  return { ...financial, currency: sale.currency.code, total_ore: sale.price.gross_amount, lines, dry_run: true };
 }
 
 /* --------------------------------------------------------------- produktmatch */
@@ -179,8 +218,8 @@ async function pollMerchant(db: SupabaseClient, m: Merchant, sinceOverride?: str
 
   if (!key) {
     run.status = "fel";
-    run.error_code = "saknad_nyckel";
-    run.message = m.test_mode ? "SUMUP_API_KEY_SANDBOX saknas" : "SUMUP_API_KEY saknas";
+    run.error_code = "auth";
+    run.message = `${m.api_key_env} saknas`;
     await finishRun(db, m, run, null);
     return run;
   }
@@ -310,7 +349,7 @@ async function pollSales(db: SupabaseClient, m: Merchant, startOverride?: string
   let latest: string | null = null;
   try {
     const key = keyFor(m);
-    if (!key) throw { code: "saknad_nyckel", status: 500, message: "API-nyckel saknas" };
+    if (!key) throw { code: "auth", status: 400, message: `${m.api_key_env} saknas` };
     const client = new SumupClient(key);
     const hits = await client.searchSales(m.merchant_code, start, end);
     run.search_count = hits.length;
@@ -349,10 +388,11 @@ Deno.serve(async (req) => {
   } catch (_e) {
     body = {};
   }
-  const parsed = z.object({ action: z.enum(["poll", "probe", "probe_sale", "health"]).default("poll"),
+  const parsed = z.object({ action: z.enum(["poll", "probe", "probe_sale", "health", "dry_run_sale"]).default("poll"),
     mode: z.enum(["sales", "transactions"]).default("sales"), merchant_code: z.string().min(1).max(64).optional(),
     sale_id: z.string().min(1).max(255).optional(), transaction_id: z.string().min(1).max(255).optional(),
     start_date: z.string().datetime({ offset: true }).optional(), end_date: z.string().datetime({ offset: true }).optional(),
+    sale: z.object({ currency: z.object({ code: z.string().length(3), scale: z.number().int().min(0).max(6) }), tax_mode: z.enum(["GROSS","NET","NO_TAX"]), price: z.object({ gross_amount: z.number().int(), taxes: z.array(z.object({ percentage: z.number(), tax_amount: z.number().int(), net_amount: z.number().int(), gross_amount: z.number().int() }).passthrough()).optional() }).passthrough(), items: z.array(z.object({ type: z.enum(["CATALOG","CUSTOM","FEE","DEPOSIT","GIFT_CARD"]), name: z.string().max(1024), quantity: z.number().finite(), price: z.object({ unit_amount: z.number().int(), total_gross_amount_final: z.number().int(), taxes_final: z.array(z.object({ percentage: z.number() }).passthrough()).optional() }).passthrough() }).passthrough()).max(1000), payments: z.array(z.object({ method: z.string(), amount: z.number().int(), status: z.string() }).passthrough()).max(100) }).passthrough().optional(),
     changes_since: z.string().datetime({ offset: true }).optional() }).safeParse(body);
   if (!parsed.success) return json({ error: parsed.error.flatten() }, 400);
   body = parsed.data;
@@ -360,14 +400,23 @@ Deno.serve(async (req) => {
   const cronFailure = authenticateCronRequest(req);
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const serviceRequest = !!serviceKey && req.headers.get("Authorization") === `Bearer ${serviceKey}`;
-  if ((action === "probe" || action === "probe_sale" || action === "health" || (cronFailure && !serviceRequest)) && !(await requireStaff(req, db))) return json({ error: "unauthorized" }, 401);
+  if (action !== "dry_run_sale" && (action === "probe" || action === "probe_sale" || action === "health" || (cronFailure && !serviceRequest)) && !(await requireStaff(req, db)) && !(await requireAdmin(req, db))) return json({ error: "unauthorized" }, 401);
+
+  if (action === "dry_run_sale") {
+    if (!(await requireAdmin(req, db))) return json({ error: "Endast administratör" }, 403);
+    if (!body.merchant_code || !body.sale) return json({ error: "merchant_code och sale krävs" }, 400);
+    const { data: m } = await db.from("sumup_merchants").select("*").eq("merchant_code",body.merchant_code).maybeSingle();
+    if (!m) return json({ error: "Okänd profil" },404);
+    if (body.sale.currency.code !== m.currency) return json({ error: "valutaavvikelse" },400);
+    try { return json(await dryRunSale(db,m,body.sale)); } catch(e: any) { return json({ error: e.message },400); }
+  }
 
   if (action === "probe_sale") {
     if (!body.merchant_code || !body.sale_id) return json({ error: "merchant_code och sale_id krävs" }, 400);
     const { data: merchant } = await db.from("sumup_merchants").select("*").eq("merchant_code", body.merchant_code).maybeSingle();
     if (!merchant) return json({ error: "Okänd handlare" }, 404);
     const key = keyFor(merchant);
-    if (!key) return json({ error: "API-nyckel saknas" }, 400);
+    if (!key) { await finishRun(db, merchant, { mode: body.mode, merchant_code: merchant.merchant_code, started_at: new Date().toISOString(), changes_since: new Date().toISOString(), test_mode: merchant.test_mode, status: "fel", error_count: 1, http_status: 400, error_code: "auth", message: `${merchant.api_key_env} saknas` }, null); return json({ error: `${merchant.api_key_env} saknas i Cloud`, http_status: 400 }, 200); }
     try {
       const sale = await new SumupClient(key).sale(body.merchant_code, body.sale_id);
       return json({ sale: scrubCard(sale), tolkning: (sale.items ?? []).map(interpretSaleItem) });
@@ -375,10 +424,10 @@ Deno.serve(async (req) => {
   }
 
   if (action === "probe") {
-    if (!(await requireStaff(req, db))) return json({ error: "unauthorized" }, 401);
+    if (!(await requireStaff(req, db)) && !(await requireAdmin(req, db))) return json({ error: "unauthorized" }, 401);
     const merchantCode = String(body?.merchant_code ?? "");
     const txId = String(body?.transaction_id ?? "");
-    if (!merchantCode || !txId) return json({ error: "merchant_code och transaction_id krävs" }, 400);
+    if (!merchantCode) return json({ error: "merchant_code krävs" }, 400);
 
     const { data: merchant } = await db
       .from("sumup_merchants")
@@ -387,10 +436,11 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (!merchant) return json({ error: "okänd merchant_code" }, 404);
     const key = keyFor(merchant as Merchant);
-    if (!key) return json({ error: "API-nyckel saknas" }, 400);
+    if (!key) { await finishRun(db, merchant, { mode: body.mode, merchant_code: merchant.merchant_code, started_at: new Date().toISOString(), changes_since: new Date().toISOString(), test_mode: merchant.test_mode, status: "fel", error_count: 1, http_status: 400, error_code: "auth", message: `${merchant.api_key_env} saknas` }, null); return json({ error: `${merchant.api_key_env} saknas i Cloud`, http_status: 400 }, 200); }
 
     const client = new SumupClient(key);
     try {
+      if (!txId) { const me = await client.me(); const code = me.merchant_profile?.merchant_code ?? me.merchant_code ?? null; return json({ http_status: 200, merchant_code: code, warning: code !== merchantCode ? `nyckeln tillhör ${code}` : null }); }
       const tx = await client.transaction(merchantCode, txId);
       let receipt: unknown = null;
       try {
@@ -415,12 +465,12 @@ Deno.serve(async (req) => {
         },
       });
     } catch (e: any) {
-      return json({ error: e?.message ?? String(e), status: e?.status ?? null }, 502);
+      return json({ error: e?.message ?? String(e), http_status: e?.status ?? null }, 200);
     }
   }
 
   if (action === "health") {
-    if (!(await requireStaff(req, db))) return json({ error: "unauthorized" }, 401);
+    if (!(await requireStaff(req, db)) && !(await requireAdmin(req, db))) return json({ error: "unauthorized" }, 401);
     const { data: merchants } = await db.from("sumup_merchants").select("*").eq("active", true);
     const { data: runs } = await db
       .from("sumup_poll_runs")
@@ -441,11 +491,12 @@ Deno.serve(async (req) => {
   const sinceOverride = body?.changes_since ? String(body.changes_since) : null;
   const results = [];
   for (const m of (merchants ?? []) as Merchant[]) {
-    results.push(body.mode === "sales" ? await pollSales(db, m, body.start_date, body.end_date) : await pollMerchant(db, m, sinceOverride));
+    try { results.push(body.mode === "sales" ? await pollSales(db, m, body.start_date, body.end_date) : await pollMerchant(db, m, sinceOverride)); }
+    catch (e: any) { results.push({ merchant_code: m.merchant_code, status: "fel", message: e.message }); }
   }
   const processing = [];
   if (body.mode === "sales" && !cronFailure) {
-    for (const m of (merchants ?? []).filter((m: any) => results.some(r => r.merchant_code === m.merchant_code && r.status === "ok"))) processing.push(...await processQueue(db, { merchantCode: m.merchant_code, mode: "sales", limit: 500 }));
+    for (const m of (merchants ?? []).filter((m: any) => results.some(r => r.merchant_code === m.merchant_code && r.status === "ok"))) { try { processing.push(...await processQueue(db, { merchantCode: m.merchant_code, mode: "sales", limit: 500 })); } catch(e: any) { processing.push({ merchant_code: m.merchant_code, status: "fel", message: e.message }); } }
   }
   return json({ ok: results.every(r => r.status === "ok"), merchants: results.length, results, processing });
 });

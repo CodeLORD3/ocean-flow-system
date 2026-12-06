@@ -53,6 +53,8 @@ export const PAYMENT_LABEL: Record<string, string> = {
   cash: "Kontant",
   invoice: "Faktura",
   other: "Övrigt",
+  external: "Extern",
+  gift_card: "Presentkort",
 };
 
 /** Dagsaggregat för en butik — används av både livevyn och dagsrapporten. */
