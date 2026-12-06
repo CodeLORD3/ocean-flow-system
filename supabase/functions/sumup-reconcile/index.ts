@@ -14,6 +14,7 @@ import { reconcileSales } from "../_shared/sumup-sales-reconcile.ts";
 import { z } from "npm:zod@3";
 import { SumupClient, majorToMinor, scrubCard, isProfileReconcileTime } from "../_shared/sumup.ts";
 import { processQueue } from "../_shared/sumup-process.ts";
+import { syncPayouts, syncRefundEvents } from "../_shared/sumupS3.ts";
 
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
@@ -244,6 +245,7 @@ Deno.serve(async (req) => {
   if (error) return json({ error: error.message }, 500);
 
   const rows = [];
+  const s3Results = [];
   for (const m of (merchants ?? []) as Merchant[]) {
     if (body.scheduled && !isProfileReconcileTime(new Date(), m.timezone)) continue;
     const date = body.date ?? yesterdayIso(m.timezone);
@@ -257,6 +259,11 @@ Deno.serve(async (req) => {
         throw new Error(message);
       }
       row = body.mode === "sales" ? await reconcileSales(db, m, date, key) : await reconcileMerchant(db, m, date);
+      const refunds = await syncRefundEvents(db, m, key);
+      const payouts = await syncPayouts(db, m, key);
+      if (payouts.http_status !== 200) throw new Error(`Utbetalningar HTTP ${payouts.http_status}`);
+      // S3 results are returned separately; no arbitrary keys enter the recon table.
+      s3Results.push({ merchant_code: m.merchant_code, refunds, payouts });
     } catch (e: any) {
       row = { merchant_code: m.merchant_code, recon_date: date, currency: m.currency, status: "fel", message: String(e.message ?? e) };
     }
@@ -264,5 +271,5 @@ Deno.serve(async (req) => {
     rows.push(row);
   }
 
-  return json({ ok: rows.every(r => r.status !== "fel"), date: body.date ?? null, merchants: rows.length, results: rows });
+  return json({ ok: rows.every(r => r.status !== "fel"), date: body.date ?? null, merchants: rows.length, results: rows, s3: s3Results });
 });

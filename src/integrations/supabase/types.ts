@@ -5211,6 +5211,7 @@ export type Database = {
           id: string
           largest_sale: number | null
           net_sales: number | null
+          pos_chargebacks_minor: number
           pos_gross_sales: number | null
           pos_largest_sale: number | null
           pos_net_sales: number | null
@@ -5238,6 +5239,7 @@ export type Database = {
           id?: string
           largest_sale?: number | null
           net_sales?: number | null
+          pos_chargebacks_minor?: number
           pos_gross_sales?: number | null
           pos_largest_sale?: number | null
           pos_net_sales?: number | null
@@ -5264,6 +5266,7 @@ export type Database = {
           id?: string
           largest_sale?: number | null
           net_sales?: number | null
+          pos_chargebacks_minor?: number
           pos_gross_sales?: number | null
           pos_largest_sale?: number | null
           pos_net_sales?: number | null
@@ -15166,10 +15169,12 @@ export type Database = {
           external_sku: string | null
           id: string
           line_total_ore: number
+          list_price_ore: number | null
           lot_id: string | null
           matched_by: string | null
           movement_id: string | null
           pos_unit: string | null
+          price_deviation_ore: number | null
           product_id: string | null
           product_name: string
           quantity: number
@@ -15194,10 +15199,12 @@ export type Database = {
           external_sku?: string | null
           id?: string
           line_total_ore: number
+          list_price_ore?: number | null
           lot_id?: string | null
           matched_by?: string | null
           movement_id?: string | null
           pos_unit?: string | null
+          price_deviation_ore?: number | null
           product_id?: string | null
           product_name: string
           quantity: number
@@ -15221,10 +15228,12 @@ export type Database = {
           external_sku?: string | null
           id?: string
           line_total_ore?: number
+          list_price_ore?: number | null
           lot_id?: string | null
           matched_by?: string | null
           movement_id?: string | null
           pos_unit?: string | null
+          price_deviation_ore?: number | null
           product_id?: string | null
           product_name?: string
           quantity?: number
@@ -15308,6 +15317,7 @@ export type Database = {
           payment_details: Json | null
           payment_method: string
           receipt_no: number
+          refund_source: string | null
           reversed_transaction_id: string | null
           shift_id: string | null
           source: string
@@ -15335,6 +15345,7 @@ export type Database = {
           payment_details?: Json | null
           payment_method: string
           receipt_no?: number
+          refund_source?: string | null
           reversed_transaction_id?: string | null
           shift_id?: string | null
           source?: string
@@ -15361,6 +15372,7 @@ export type Database = {
           payment_details?: Json | null
           payment_method?: string
           receipt_no?: number
+          refund_source?: string | null
           reversed_transaction_id?: string | null
           shift_id?: string | null
           source?: string
@@ -22635,6 +22647,54 @@ export type Database = {
           },
         ]
       }
+      sumup_payouts: {
+        Row: {
+          amount_minor: number
+          currency: string
+          fee_minor: number
+          fetched_at: string
+          merchant_code: string
+          payout_date: string
+          payout_id: string
+          raw: NonNullable<Json>
+          status: string
+          transaction_count: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount_minor: number
+          currency: string
+          fee_minor: number
+          fetched_at?: string
+          merchant_code: string
+          payout_date: string
+          payout_id: string
+          raw?: NonNullable<Json>
+          status: string
+          transaction_count?: number | null
+        }
+        Update: {
+          amount_minor?: number
+          currency?: string
+          fee_minor?: number
+          fetched_at?: string
+          merchant_code?: string
+          payout_date?: string
+          payout_id?: string
+          raw?: NonNullable<Json>
+          status?: string
+          transaction_count?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sumup_payouts_merchant_code_fkey"
+            columns: ["merchant_code"]
+            isOneToOne: false
+            referencedRelation: "sumup_merchants"
+            referencedColumns: ["merchant_code"]
+          },
+        ]
+      }
       sumup_poll_runs: {
         Row: {
           changes_since: string | null
@@ -29196,6 +29256,19 @@ export type Database = {
         Returns: Json
       }
       sumup_name_key: { Args: { _name: string }; Returns: string }
+      sumup_original_sale: {
+        Args: { _at: string; _merchant: string; _sale: Json }
+        Returns: string
+      }
+      sumup_payment_reference: { Args: { _reference: string }; Returns: string }
+      sumup_price_deviates: {
+        Args: { _actual: number; _list: number }
+        Returns: boolean
+      }
+      sumup_process_refund: {
+        Args: { _merchant: string; _refund: Json }
+        Returns: Json
+      }
       sumup_process_sale: { Args: { _event_id: string }; Returns: Json }
       sumup_report_payments: { Args: { details: Json }; Returns: Json }
       sumup_robot_token_create: {
@@ -29208,6 +29281,7 @@ export type Database = {
         Returns: string
       }
       sumup_robot_token_revoke: { Args: { _id: string }; Returns: boolean }
+      sumup_s3_status: { Args: Record<PropertyKey, never>; Returns: Json }
       sumup_sale_financials: {
         Args: { external_means: string; s: Json }
         Returns: Json

@@ -9,7 +9,7 @@ import { downloadCsv } from '@/lib/sumupCatalog';
 
 const number = (n: number, digits = 0) => n.toLocaleString('sv-SE', { minimumFractionDigits: digits, maximumFractionDigits: digits }).replace(/\u00a0/g, ' ');
 function SellerNumbers({ row, currency }: { row: SellerTotals; currency: string }) {
-  return <dl className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-3 text-xs sm:grid-cols-3 lg:grid-cols-6">{SELLER_COLUMNS.map(([label, key]) => <div key={key} className="min-w-0"><dt className="text-muted-foreground">{label}</dt><dd className="break-words font-mono text-sm tabular-nums">{key.endsWith('_minor') ? `${number(row[key] / 100, 2)} ${currency}` : key.endsWith('_pct') ? `${number(row[key], 2)} %` : number(row[key])}</dd></div>)}</dl>;
+  return <dl className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-3 text-xs sm:grid-cols-3 lg:grid-cols-6">{SELLER_COLUMNS.map(([label, key]) => <div key={key} className="min-w-0"><dt className="text-muted-foreground">{label}</dt><dd className="break-words font-mono text-sm tabular-nums">{key.endsWith('_minor') ? `${number((row[key] ?? 0) / 100, 2)} ${currency}` : key.endsWith('_pct') ? `${number(row[key] ?? 0, 2)} %` : number(row[key] ?? 0)}</dd></div>)}</dl>;
 }
 export function SumupSellers() {
   const access = useSellerAccess();

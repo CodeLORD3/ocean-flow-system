@@ -132,11 +132,11 @@ export function PosLineReview() {
                       </Badge>
                     )}
                     <Badge variant="outline" className="text-[10px]">
-                      {l.review_status}
+                      {l.review_status === 'retur_okopplad' ? 'Retur utan originalkvitto' : l.review_status === 'prisavvikelse' ? 'Prisavvikelse' : l.review_status}
                     </Badge>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  {!['retur_okopplad', 'prisavvikelse'].includes(l.review_status) && <div className="flex flex-wrap items-center gap-1.5">
                     {sugg.map(({ p }) => (
                       <Button
                         key={p.id}
@@ -178,7 +178,7 @@ export function PosLineReview() {
                         Godkänn som den kom
                       </Button>
                     )}
-                  </div>
+                  </div>}
                 </div>
               );
             })}

@@ -280,8 +280,10 @@ export class SumupClient {
         | string
         | undefined;
       if (!next || batch.length === 0) break;
+      if (page === maxPages - 1) throw { status: 502, code: "history_ofullstandig", message: "Transaktionshistoriken nådde sidgränsen" };
       // SumUp svarar med enbart frågesträngen ("changes_since=...&oldest_ref=..."),
       // så sökvägen måste sättas tillbaka innan nästa sida hämtas.
+      if (next.startsWith("http") && new URL(next).origin !== SUMUP_BASE) throw { status: 502, code: "invalid_history_link", message: "Ogiltig historiklänk" };
       path = next.startsWith("http")
         ? next.replace(SUMUP_BASE, "")
         : next.startsWith("/")

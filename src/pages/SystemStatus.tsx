@@ -13,6 +13,7 @@ import ImageCompressionCard from "@/components/admin/ImageCompressionCard";
 import SupplierDocumentsCard from "@/components/admin/SupplierDocumentsCard";
 import { PosHealthCard } from "@/components/poslive/PosHealthCard";
 import { SumupHealthCard } from "@/components/poslive/SumupHealthCard";
+import { SumupPayoutCard } from "@/components/poslive/SumupS3Cards";
 import { SumupProfiles } from "@/components/poslive/SumupProfiles";
 import { SumupCatalogImportCard } from "@/components/poslive/SumupCatalogImportCard";
 import { PosLineReview } from "@/components/poslive/PosLineReview";
@@ -172,6 +173,7 @@ export default function SystemStatus() {
         <TelefonistStatusCard />
         <PosHealthCard />
         <SumupHealthCard />
+        <SumupPayoutCard />
         <SumupCatalogImportCard />
         <SumupProfiles />
 

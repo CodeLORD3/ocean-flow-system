@@ -32,7 +32,7 @@ describe('SumUp seller aggregates', () => {
     expect(total.unmapped_pct).toBeCloseTo(2 / 11 * 100);
   });
   it('empty results do not create fictitious sales', () => {
-    expect(totalSellerRows([])).toEqual({ receipts: 0, sales_minor: 0, average_minor: 0, discount_minor: 0, return_count: 0, return_minor: 0, custom_minor: 0, custom_pct: 0, line_count: 0, unmapped_lines: 0, unmapped_pct: 0 });
+    expect(totalSellerRows([])).toEqual({ receipts: 0, sales_minor: 0, average_minor: 0, discount_minor: 0, return_count: 0, return_minor: 0, custom_minor: 0, custom_pct: 0, line_count: 0, unmapped_lines: 0, unmapped_pct: 0, price_change_count: 0, price_change_minor: 0 });
   });
   it('week starts Monday in the store timezone', () => {
     expect(sellerWeek(new Date('2026-12-06T23:30:00Z'), 'Europe/Zurich')).toEqual({ from: '2026-12-07', to: '2026-12-07' });

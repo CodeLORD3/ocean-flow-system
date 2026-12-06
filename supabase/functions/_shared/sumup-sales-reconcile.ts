@@ -9,21 +9,27 @@ export async function reconcileSales(db: SupabaseClient, m: any, date: string, k
   const client = new SumupClient(key);
   const wanted = from < bounds.to ? await client.searchSales(m.merchant_code, from, bounds.to) : [];
   const hits = wanted.filter(s => Date.parse(s.closed_at) >= Date.parse(from) && Date.parse(s.closed_at) < Date.parse(bounds.to));
+  const chargedHits = new Set((await client.searchSales(m.merchant_code, from, bounds.to, ["CHARGED_BACK"])).map(s => s.id));
   const missing: string[] = [];
   let refetched = 0;
   for (const hit of hits) {
-    const { data: seen, error } = await db.from("sumup_events").select("id").eq("merchant_code", m.merchant_code).eq("external_id", hit.id).maybeSingle();
+    const { data: seen, error } = await db.from("sumup_events").select("id,payload").eq("merchant_code", m.merchant_code).eq("external_id", hit.id).maybeSingle();
     if (error) throw error;
-    if (seen) continue;
+    if (seen) {
+      if (chargedHits.has(hit.id)) {
+        const { error: markError } = await db.from("sumup_events").update({ payload: { ...seen.payload, _sumup_chargeback: true } }).eq("id", seen.id); if (markError) throw markError;
+      }
+      continue;
+    }
     const sale = await client.sale(m.merchant_code, hit.id);
-    const { error: insertError } = await db.from("sumup_events").insert({ merchant_code: m.merchant_code, external_id: sale.id, event_type: "SALE", payload: scrubCard(sale), transaction_code: saleTransactionCode(sale), occurred_at: sale.closed_at, test_mode: m.test_mode, status: "koad" });
+    const { error: insertError } = await db.from("sumup_events").insert({ merchant_code: m.merchant_code, external_id: sale.id, event_type: "SALE", payload: { ...scrubCard(sale), _sumup_chargeback: chargedHits.has(sale.id) }, transaction_code: saleTransactionCode(sale), occurred_at: sale.closed_at, test_mode: m.test_mode, status: "koad" });
     if (insertError && insertError.code !== "23505") throw insertError;
     if (!insertError) { missing.push(hit.id); refetched++; }
   }
   await processQueue(db, { merchantCode: m.merchant_code, mode: "sales", limit: 500 });
   const local: any[] = [];
   for (let offset = 0; ; offset += 1000) {
-    const { data, error } = await db.from("pos_transactions").select("id,external_id,total_ore,currency").eq("source", "sumup").eq("store_id", m.store_id).eq("currency", m.currency).eq("test_mode", m.test_mode).gte("occurred_at", from).lt("occurred_at", bounds.to).order("id").range(offset, offset + 999);
+    const { data, error } = await db.from("pos_transactions").select("id,external_id,total_ore,currency").eq("source", "sumup").eq("store_id", m.store_id).eq("currency", m.currency).eq("test_mode", m.test_mode).not("external_id", "like", "refund:%").gte("occurred_at", from).lt("occurred_at", bounds.to).order("id").range(offset, offset + 999);
     if (error) throw error;
     local.push(...(data ?? []));
     if ((data?.length ?? 0) < 1000) break;

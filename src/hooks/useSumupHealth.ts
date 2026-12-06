@@ -357,7 +357,7 @@ export function useSumupReviewLines(limit = 50) {
         .select(
           "id, product_name, quantity, unit, quantity_source, review_status, line_total_ore, transaction_id, pos_transactions!inner(source, occurred_at, currency, external_receipt_no)",
         )
-        .in("review_status", ["unmatched", "unknown_quantity", "okopplad", "okand_enhet", "moms_saknas", "lager_saknas"])
+        .in("review_status", ["unmatched", "unknown_quantity", "okopplad", "okand_enhet", "moms_saknas", "lager_saknas", "retur_okopplad", "prisavvikelse"])
         .eq("pos_transactions.source", "sumup")
         .order("id", { ascending: false })
         .limit(limit);

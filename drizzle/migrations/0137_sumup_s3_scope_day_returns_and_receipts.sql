@@ -1,0 +1,1 @@
+DO $$ DECLARE d text; BEGIN SELECT pg_get_functiondef('public.pos_day_summary(uuid,date)'::regprocedure) INTO d; d:=replace(d,'status IN (''completed'',''reversed'') AND NOT sumup_chargeback','(status=''completed'' OR (source=''sumup'' AND status=''reversed'')) AND NOT (source=''sumup'' AND sumup_chargeback)'); EXECUTE d; END $$;

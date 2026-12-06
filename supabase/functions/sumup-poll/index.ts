@@ -30,6 +30,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { authenticateCronRequest } from "../_shared/cron-auth.ts";
 import { processQueue } from "../_shared/sumup-process.ts";
 import { fetchMemberLabels } from "../_shared/sumupMembers.ts";
+import { syncPayouts } from "../_shared/sumupS3.ts";
 import { z } from "npm:zod@3";
 
 const json = (body: unknown, status = 200) =>
@@ -353,17 +354,24 @@ async function pollSales(db: SupabaseClient, m: Merchant, startOverride?: string
     if (!key) throw { code: "auth", status: 400, message: `${m.api_key_env} saknas` };
     const client = new SumupClient(key);
     const hits = await client.searchSales(m.merchant_code, start, end);
+    const charged = new Set((await client.searchSales(m.merchant_code, start, end, ["CHARGED_BACK"])).map(s => s.id));
     run.search_count = hits.length;
     for (const hit of hits) {
       if (new Date(hit.closed_at).getTime() < floor) continue;
-      const { data: seen, error: readError } = await db.from("sumup_events").select("id").eq("merchant_code", m.merchant_code).eq("external_id", hit.id).maybeSingle();
+      const { data: seen, error: readError } = await db.from("sumup_events").select("id,payload").eq("merchant_code", m.merchant_code).eq("external_id", hit.id).maybeSingle();
       if (readError) throw readError;
-      if (seen) { run.duplicate_count++; continue; }
+      if (seen) {
+        if (charged.has(hit.id)) {
+          const { error: markError } = await db.from("sumup_events").update({ payload: { ...seen.payload, _sumup_chargeback: true } }).eq("id", seen.id); if (markError) throw markError;
+          const { error } = await db.from("pos_transactions").update({ sumup_chargeback: true }).eq("source", "sumup").eq("external_id", hit.id).eq("store_id", m.store_id); if (error) throw error;
+        }
+        run.duplicate_count++; continue;
+      }
       const sale = await client.sale(m.merchant_code, hit.id);
       run.fetched_count++;
       if (new Date(sale.closed_at).getTime() < floor) continue;
       const { error } = await db.from("sumup_events").insert({ merchant_code: m.merchant_code, external_id: sale.id,
-        event_type: "SALE", payload: scrubCard(sale), occurred_at: sale.closed_at, transaction_code: saleTransactionCode(sale), status: "koad", test_mode: m.test_mode });
+        event_type: "SALE", payload: { ...scrubCard(sale), _sumup_chargeback: charged.has(hit.id) }, occurred_at: sale.closed_at, transaction_code: saleTransactionCode(sale), status: "koad", test_mode: m.test_mode });
       if (error?.code === "23505") { run.duplicate_count++; continue; }
       if (error) throw error;
       run.queued_count++;
@@ -389,7 +397,7 @@ Deno.serve(async (req) => {
   } catch (_e) {
     body = {};
   }
-  const parsed = z.object({ action: z.enum(["poll", "probe", "probe_sale", "health", "dry_run_sale", "members"]).default("poll"),
+  const parsed = z.object({ action: z.enum(["poll", "probe", "probe_sale", "health", "dry_run_sale", "members", "payouts"]).default("poll"),
     mode: z.enum(["sales", "transactions"]).default("sales"), merchant_code: z.string().min(1).max(64).optional(),
     sale_id: z.string().min(1).max(255).optional(), transaction_id: z.string().min(1).max(255).optional(),
     start_date: z.string().datetime({ offset: true }).optional(), end_date: z.string().datetime({ offset: true }).optional(),
@@ -402,6 +410,18 @@ Deno.serve(async (req) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const serviceRequest = !!serviceKey && req.headers.get("Authorization") === `Bearer ${serviceKey}`;
   if (action !== "dry_run_sale" && (action === "probe" || action === "probe_sale" || action === "health" || (cronFailure && !serviceRequest)) && !(await requireStaff(req, db)) && !(await requireAdmin(req, db))) return json({ error: "unauthorized" }, 401);
+
+  if (action === "payouts") {
+    if (!(await requireAdmin(req, db))) return json({ error: "Endast administratör" }, 403);
+    if (!body.merchant_code) return json({ error: "merchant_code krävs" }, 400);
+    const scoped = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_ANON_KEY") ?? "", { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } }, auth: { persistSession: false } });
+    const { error: denied } = await scoped.rpc("sumup_cashier_admin", { _merchant_code: body.merchant_code });
+    if (denied) return json({ error: "Ingen åtkomst till profilen" }, 403);
+    const { data: merchant } = await db.from("sumup_merchants").select("*").eq("merchant_code", body.merchant_code).maybeSingle();
+    if (!merchant) return json({ error: "Okänd profil" }, 404);
+    const key = keyFor(merchant); if (!key) return json({ error: "Profilnyckel saknas", http_status: 400 }, 400);
+    try { return json(await syncPayouts(db, merchant, key)); } catch { return json({ error: "Utbetalningar kunde inte hämtas eller sparas" }, 502); }
+  }
 
   if (action === "members") {
     if (!(await requireAdmin(req, db))) return json({ error: "Endast administratör" }, 403);

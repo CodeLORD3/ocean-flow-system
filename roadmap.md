@@ -1,5 +1,11 @@
 # Roadmap
 
+## Etapp S3
+- [x] Originalkopplade returer via payments.reference, idempotenta REFUND-händelser och chargebacks utan ny lagerrörelse; rollbackprov godkända.
+- [x] HTTP 200, 398 verkliga utbetalningsposter / 35 163,63 CHF / 719,90 CHF avgift; omkörning 398→398, profilkort verifierat.
+- [x] Historiskt listpris och −3077 för DE-001 vid 350 mot 380,77; listpris ingen flagga, dag/kassör/granskning och Zollikon Ingen prislista.
+- [x] Återställningsprov A–C, inloggad mobil/dator, 83 Vitest + 39 Deno-prov, dokumentation och städning. Partimotrörelsen provades med tydligt simulerat underlag eftersom verkliga Sale-rader saknar lot_id.
+
 ## S4b komplettering
 - [ ] Full projekt-typkontroll: blockerad av miljöns förbud mot manuell typkontroll; sparade checks saknar typresultat. Automatisk byggstatus godkänd.
 - [x] Aktuell säljarvy 2–5 december: 221 kvitton/22 308,12 CHF; nytt SALE-rollbackprov 221→222→221; personalrollprov 0 rader/403 vid ändring.

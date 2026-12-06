@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SumupProductMapping } from "./SumupProductMapping";
 import { SumupLineReview } from "./SumupLineReview";
+import { SumupS3Details } from "./SumupS3Cards";
 import {
   isOpenNow,
   useSumupHealth,
@@ -260,6 +261,7 @@ export function SumupHealthCard() {
             {[data?.salesToday.find(s => s.store_id === m.store_id) ?? { store_id: m.store_id, total_rows: 0, custom_rows: 0, unmatched_rows: 0 }].map(s => <div key={s.store_id} className="font-mono tabular-nums break-words">
               CUSTOM idag: {s.custom_rows} av {s.total_rows} ({s.total_rows ? (100 * s.custom_rows / s.total_rows).toLocaleString("sv-SE", { maximumFractionDigits: 1 }) : "0"} %) · <Button variant="link" className="h-auto p-0 font-mono text-xs" onClick={() => setReviewOpen(true)}>{s.unmatched_rows} okopplade rader</Button>
             </div>)}
+            <SumupS3Details merchantCode={m.merchant_code} />
             {(() => {
               const b = data?.basketToday?.[m.store_id];
               if (!b || !b.total) {

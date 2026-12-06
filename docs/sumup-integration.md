@@ -810,3 +810,47 @@ Det äldre `cashier_id`-fältet hade en referens till `pos_cashiers`. Den ersatt
 - Ingen äldre 703-radersfil hittades i projektet eller bland sparade provfiler; databasens verkliga snapshot har **163 rader**. Begärt alternativ användes: **tydligt syntetisk CSV med 47 kolumner och fem verkliga SKU**, sparad i `test/fixtures/sumup-synthetic-outside-pos-5.csv`. Kassavaror: **DE-msobz4co, DE-001, DE-001-1KG**. Utanför: **BRO-025 (Bröd & Bakverk), GOD-001 (Godis & Choklad)**. Inloggad avstämning för **MV3QH48B** visade **3 stämmer, `outside_pos_count=2`, 0 pris-/moms-/enhetsavvikelser, 0 okända/SKU-lösa**. De **160 saknade** är övriga artiklar i den fulla 163-raderskatalogen, inte ett fel i femradersprovet. Snapshoten ersattes inte.
 - Full manuell `oj typecheck -b --noEmit` är förbjuden av denna miljös instruktioner och kördes därför **inte**; inget verifierat exit 0 påstås. Sparade projektchecks för 599df56a var tomma (`checks=[]`). Automatisk preview-build var godkänd; detta ersätter inte full typkontroll.
 - Nytt inloggat personalrollprov utan admin/plattformsadmin: **`all=false`, `own=false`, HTTP 200 / 0 rapportrader / 0 kassörrader**, ändringsförsök **403 ”Endast administratör”**. **77 av 77 tester i nio filer**, samt **39 av 39 befintliga Deno-prov** (32 fristående + 7 svenska finansiella databasprov), passerade. Syntetiska avstämningar, provroller/scopes och provpersonal städades; slutkontroll gav **0** provposter i samtliga berörda tabeller, **221** sales/delad kassör och **163** verkliga snapshotrader.
+
+## Etapp S3: returer, chargebacks, utbetalningar och prisavvikelse
+
+Byggd ovanpå **587a3bd5**. Receipts hämtas redan i S2 och har inte byggts om. Ingen bankmatchning, Fortnox-/Shopify-/Nimposändring eller prispublicering ingår.
+
+### A. Returer och chargebacks
+
+- Kontrollerad specifikation: `https://raw.githubusercontent.com/sumup/sumup-openapi/main/openapi.yaml`, läst 6 december 2026. **Sale har inget refund_of/original_sale_id/parent_sale_id eller motsvarande originalfält.** Dokumenterat kopplingsfält är **`Sale.payments[].reference`**, beskrivet som betalningsreferens/transaktionskod. `urn:sumup:charge:<kod>;…` normaliseras till koden. Koppling görs till exakt en original-SALE i samma merchant via payment_details eller originalets sparade payments; annars exakt samma icke-tomma CATALOG-SKU-uppsättning inom 30 dagar. Flera möjliga original lämnas **okopplade**, inte ”senaste” på chans.
+- Negativt total eller `payments[].type=unreferenced_refund` ger negativ transaktion och `reversed_transaction_id` när original hittas. Partibunden motrörelse går enbart via **stock_movements** mot originalets negativa rörelser, på deras lot/location, högst originalets kvarvarande mängd efter tidigare returer. Saknat parti ger fortsatt motrörelse utan parti; ingen lot gissas. Saknat original ger `retur_okopplad`, synligt i PosLineReview. Där visas retur-/prisstatus utan produktkopplingsknappar som annars felaktigt skulle kvittera dessa avvikelser.
+- Nattavstämningen läser 7 dagars Transactions history och skickar en begränsad REFUND-payload till service-only `sumup_process_refund`. Nyckel **source=sumup + external_id=refund:<normaliserad transaktionskod>**. Negativ SALE med samma referens räknas inte igen. Fristående kortretur blir negativ, card, `refund_source=transactions_event`, utan artikelrader; den visas i statuslistan när original saknas.
+- CHARGED_BACK upptäcks med Sales search-filter och markeras **innan** en ny eller ännu köad SALE bearbetas, så ingen lagerrörelse skapas. Redan bearbetad försäljning som senare chargebackas ändrar inga historiska lagerrörelser. Systemstatus visar chargebacks separat. Både `pos_day_summary` och `daily_report_fill_pos` utesluter dem ur kassans försäljning; `daily_reports.pos_chargebacks_minor` räknar beloppet separat. Manuella rapporttal lämnas orörda. Andra kassakällors regler bevaras.
+
+### B. Utbetalningar
+
+- Verifierad OpenAPI-endpoint är **GET `/v1.0/merchants/{merchant_code}/payouts`**, inte en gissad financials-adress. `start_date/end_date` inkluderar 14 lokala kalenderdagar. Limit 9999; uppnådd gräns stoppas som ofullständigt svar. Utbetalningar hämtas nattligen och med admin-action **payouts** i sumup-poll (serverkontrollerad profilåtkomst).
+- Upsertnyckel **merchant_code+payout_id**. `raw` byggs som allowlist av id/type/amount/date/currency/fee/status/transaction_code, aldrig bank-/kontouppgifter eller API-nyckel. SumUps svar saknar här transaction_count: **NULL / ”Antal ej angivet”**, inte ett påhittat antal. Det är API-utbetalningsposter, inte bevis för 398 separata banköverföringar. Kortet visar en rad per API-id och har begränsad lodrät rullning.
+
+Verklig hämtning **MCNGCU6L**, period **23 november–6 december 2026**: **HTTP 200, 398 PAYOUT-poster, 0 avdragsposter**.
+
+| Datum | API-poster | Belopp CHF | Avgift CHF |
+|---|---:|---:|---:|
+| 24 november 2026 | 194 | 16 697,67 | 334,04 |
+| 1 december 2026 | 204 | 18 465,96 | 385,86 |
+| **Totalt** | **398** | **35 163,63** | **719,90** |
+
+Omkörning: **HTTP 200 / 398 hämtade, före 398 sparade / efter 398 sparade**, inga dubbletter. Utbetalningarna behölls som verklig affärsdata.
+
+### C. Prisavvikelser
+
+- En CATALOG-rad med produkt jämförs server-side vid sparande med aktiv prislista för butikens land, senaste `valid_from` som inte är framtida på den lokala försäljningsdagen; lika giltighet avgörs med senaste `published_at`. Giltigt butiksundantag vinner över listpriset. Pris ≤1 eller saknat pris ger ingen flagga. Testläge analyseras men skriver inte lager eller skarp statistik.
+- `list_price_ore` sparar gällande enhetspris. **Strikt över 1 % ELLER strikt över 100 minsta valutaenheter** ger `price_deviation_ore=unit_price_ore-list_price_ore`; exakt 1 % och exakt 100 flaggas inte när båda gränserna hålls. `review_status=prisavvikelse` endast om tidigare status är ok; andra fel skrivs inte över. Systemstatus visar antal och signerad summa per profil/dag, S4b visar antal och signerad summa per kassör. Zollikon har en tom aktiv listbehållare men **inga riktiga listprisrader**, därför visas **”Ingen prislista”**.
+
+### Acceptans 6 december 2026
+
+1. **Returprov mot verklig Sale** `b4df9610-ed6f-4b6b-a0f7-f44187c6573a`: referensen `payments[].reference` kopplade **−27,50 CHF** till originaltransaktionen `f938c7d3-bc43-43b4-ac00-697f1f8dbf39`. **0 av de verkliga Zollikon-SALE-raderna hade lot_id**; partibevis kan därför inte hävdas som verkligt. En tydligt **simulerad negativ originalrörelse** på befintligt parti `f88dbf02-1717-4c22-a260-8a9ed4b86034` lades endast inom rollbackprovet, och returen gav **+3 st på samma parti**. Ursprunglig rörelse ändrades inte; både simulation och retur återställdes.
+2. **REFUND-prov**: `refund:S3-refund-rollback`, **−25,00 CHF**, card, transactions_event, inga artikelrader. Andra körning gav **duplikat**. Separat prov verifierade att negativ Sale med samma URN-normaliserade referens inte dubbleras. Återställt.
+3. **Chargeback-prov 27,50 CHF**: **0 lagerrörelser**, dagsummans försäljning oförändrad och separat chargebackfält **2750**. Även en syntetisk dagsrapport verifierades och rullades tillbaka. En tillfällig UI-SALE utan kassör eller artikelrader visades inloggat som **Chargebacks (1) / 27,50 CHF**, därefter borttagen. Ingen verklig chargeback skapades.
+4. **Utbetalningar**: verkliga siffror i tabellen ovan; inloggad statusvy läste tillbaka **398** poster. Inga kontouppgifter exponerades eller lagrades.
+5. **Eriksberg DE-001 test-SALE**: **350,00 kr/kg mot 380,77**, `list_price_ore=38077`, **price_deviation_ore=−3077**, status **prisavvikelse**. Samma produkt till **380,77** hade NULL-avvikelse och status **ok**. Båda återställda. Zollikon visade **Ingen prislista**. S4b:s nya prisändringsfält verifierades i vyn.
+6. **Tester:** **83/83 Vitest-tester i 10 filer**, varav **6 nya S3-enhetstester**, samt **39/39 befintliga Deno-prov**. Databasprov verifierade koppling, partimotrörelse, REFUND-idempotens, normaliserad referens, chargebacklistan, dagsrapport och prisgränsen; sparade i `test/sumupS3Rollback.sql`. Mobil **390 px**: ingen sidscroll och inga pageerrors. Automatiska typfel rättades och senaste automatiska kontrollen visade **build OK**; separat manuell full typkontroll tillåts inte här, därför inget påstått exit 0.
+
+**Återstår:** bankmatchning av utbetalningar och första verkliga returen med verkligt originalparti. Schemalagd nattkörning är implementerad men klocktidskörningen har inte inväntats; utbetalningshämtningen kördes på riktigt via admin-action.
+
+Slutstädning kontrollerad: **0 S3-testpersonal/roller/scopes/händelser/transaktioner/rörelser/rapporter**. Verkliga data kvar: **221 SALE / 22 308,12 CHF, 0 negativa, 0 chargebacks**, delad kassör fortfarande **221 / shared=true / staff_id=NULL**. **398 verkliga utbetalningsposter** behölls. Ingen API-nyckel skapades, redovisades eller lagrades i apptabeller.
