@@ -677,7 +677,7 @@ Valfria fält: `file_sha256` (från `X-Catalog-Sha256`) och `screenshot_url` (ht
 - `sumup_merchants.catalog_robot_enabled` (standard av), redigeras i SumUp-profiler.
 
 **Larm (widget Katalogimport SumUp i Systemstatus)**
-- (a) Roboten aktiverad, klockan har passerat 07:00 lokal tid och ingen lyckad import finns i dag. En lyckad import senare samma dag släcker larmet.
+- (a) Roboten aktiverad, klockan har passerat 10:00 lokal tid och ingen lyckad import finns i dag. En lyckad import senare samma dag släcker larmet.
 - (b) Senaste import har status fel.
 - (c) `rows_sent` i senaste import skiljer sig från senaste exportens rader.
 

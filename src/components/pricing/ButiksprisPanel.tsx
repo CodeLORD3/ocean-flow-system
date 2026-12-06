@@ -1,5 +1,6 @@
 import {useState} from 'react';
-import {RefreshCw,Save,Search} from 'lucide-react';
+import {Link} from 'react-router-dom';
+import {Play,RefreshCw,Save,Search} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {Checkbox} from '@/components/ui/checkbox';
@@ -7,7 +8,7 @@ import {Switch} from '@/components/ui/switch';
 import {Select,SelectContent,SelectItem,SelectTrigger,SelectValue} from '@/components/ui/select';
 import {toast} from '@/hooks/use-toast';
 import {canPublishButikspris,type ButiksprisRow} from '@/lib/butikspris';
-import {useButikspris,useButiksprisAdmin,useButiksprisSettings,usePublishButikspris,useSetButiksprisTg,useSetButiksprisActive} from '@/hooks/useButikspris';
+import {useButikspris,useButiksprisAdmin,useButiksprisSettings,usePublishButikspris,useSetButiksprisTg,useSetButiksprisActive,useRunButiksprisNow} from '@/hooks/useButikspris';
 const ORSAK={ingen_kostnad:'ingen kostnad',platshallarkostnad:'platshållarkostnad (under 10 kr)'};
 const STATUS={nytt:'Nytt',andring:'Ändring',oforandrat:'Oförändrat',stopp:'Stopp',saknar_kostnad:'Saknar kostnad'};
 const SOURCE={day_price:'Dagspris',cost_price:'Reservpris',rek_butik:'Rek. butik'};
@@ -17,7 +18,7 @@ export function ButiksprisPanel(){
  const {data:admin=false}=useButiksprisAdmin();
  const {data,isLoading,error,refetch}=useButikspris(admin);
  const {data:settings,error:settingsError}=useButiksprisSettings(admin);
- const publish=usePublishButikspris();const saveTg=useSetButiksprisTg();const setActive=useSetButiksprisActive();
+ const publish=usePublishButikspris();const saveTg=useSetButiksprisTg();const setActive=useSetButiksprisActive();const runNow=useRunButiksprisNow();const [runResult,setRunResult]=useState<{published:number;skipped_count:number;stops:number}|null>(null);
  const [search,setSearch]=useState('');const [category,setCategory]=useState('all');const [source,setSource]=useState('all');const [status,setStatus]=useState('all');
  const [selected,setSelected]=useState<Set<string>>(new Set());const [confirmed,setConfirmed]=useState<Set<string>>(new Set());const [limit,setLimit]=useState(40);const [tgValues,setTgValues]=useState<Record<string,string>>({});
  const rows=data?.rows??[];const categories=[...new Set(rows.map(r=>r.kategori))].sort((a,b)=>a.localeCompare(b,'sv'));
@@ -34,7 +35,8 @@ export function ButiksprisPanel(){
   <div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-heading text-xl font-semibold">Butikspris ur dagspris</h2><p className="text-sm text-muted-foreground">{data?.listName} · Göteborg/Väst · {data?.date}</p></div><Button variant="ghost" size="icon" aria-label="Läs om prisförslag" onClick={()=>void refetch()}><RefreshCw className="h-4 w-4"/></Button></div>
   {(error||settingsError)&&<p role="alert" className="text-destructive">{message(error??settingsError)}</p>}{isLoading&&<p>Beräknar prisförslag…</p>}
   <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">{Object.entries(STATUS).map(([key,label])=><div key={key}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="font-mono text-xl tabular-nums">{rows.filter(r=>r.status===key).length}</dd></div>)}</dl>
-  <div className="flex flex-wrap items-center gap-3"><Switch aria-label="Daglig körning 05:10" checked={settings?.active??false} disabled={setActive.isPending} onCheckedChange={async active=>{try{await setActive.mutateAsync(active);}catch(error){toast({title:'Kunde inte ändra dagskörningen',description:message(error),variant:'destructive'});}}}/><span className="font-medium">Daglig körning 05:10</span></div>
+  <div className="flex flex-wrap items-center gap-3"><Switch aria-label="Daglig körning 09:30" checked={settings?.active??false} disabled={setActive.isPending} onCheckedChange={async active=>{try{await setActive.mutateAsync(active);}catch(error){toast({title:'Kunde inte ändra dagskörningen',description:message(error),variant:'destructive'});}}}/><span className="font-medium">Daglig körning 09:30</span><Button size="sm" variant="outline" disabled={runNow.isPending} onClick={async()=>{try{const r=await runNow.mutateAsync();setRunResult(r);toast({title:'Körningen klar',description:`${r.published} publicerade, ${r.skipped_count} hoppade, ${r.stops} stopp.`});}catch(error){toast({title:'Körningen misslyckades',description:message(error),variant:'destructive'});}}}><Play className="mr-1 h-4 w-4"/>{runNow.isPending?'Kör…':'Kör nu'}</Button></div>
+  {runResult&&<div role="status" className="flex flex-wrap items-center gap-3 text-sm"><span className="font-mono tabular-nums">Publicerade {runResult.published} · Hoppade {runResult.skipped_count} · Stopp {runResult.stops}</span><Link className="font-medium text-primary underline" to="/pos-live?flik=prices&profil=MRH1WK0Q">Exportera katalogen nu</Link></div>}
   <p className="text-xs text-muted-foreground">Publicerar automatiskt bara rader med källa dagspris (aktiva partier) utan stopp; reservprisbaserade och stoppade rader kräver alltid manuell publicering.</p>
   <details><summary className="cursor-pointer font-medium">TG per kategori</summary><div className="mt-3 divide-y divide-border">{categories.map(cat=>{const row=rows.find(r=>r.kategori===cat);const rule=settings?.rules.find(r=>r.category===cat&&r.active&&r.valid_from<=(data?.date??''));return <div key={cat} className="flex flex-wrap items-center justify-between gap-2 py-2"><div className="min-w-0 break-words text-sm">{cat}<span className="ml-2 text-xs text-muted-foreground">{rule?'Regel':'Marginalmål Väst'}</span></div><div className="flex items-center gap-2"><Input aria-label={`TG ${cat}`} type="text" inputMode="decimal" className="w-20 text-right font-mono tabular-nums" value={tgValues[cat]??String(row?.tg??'')} onChange={e=>setTgValues(v=>({...v,[cat]:e.target.value.replace(/[^0-9,.]/g,'')}))}/><span>%</span><Button variant="ghost" size="icon" aria-label={`Spara TG ${cat}`} disabled={saveTg.isPending} onClick={async()=>{try{const value=Number((tgValues[cat]??String(row?.tg)).replace(',','.'));if(!Number.isFinite(value)||value<0||value>=100)throw new Error('TG måste vara minst 0 och under 100.');await saveTg.mutateAsync({category:cat,value});toast({title:'Kategori-TG sparad'});}catch(error){toast({title:'Kunde inte spara TG',description:message(error),variant:'destructive'});}}}><Save className="h-4 w-4"/></Button></div></div>;})}</div></details>
   <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"><div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground"/><Input aria-label="Sök butikspris" placeholder="Sök namn eller SKU" value={search} className="pl-9" onChange={e=>{setSearch(e.target.value);setLimit(40);}}/></div>

@@ -6,15 +6,15 @@ const localParts = (d: Date, tz: string) => {
   return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) % 24 };
 };
 
-/** Larm (a) klockan är 07 eller senare lokal tid och ingen lyckad import finns i dag (en sen lyckad import släcker larmet) lokal tid när roboten är på, (b) senaste import fel, (c) rows_sent ≠ senaste exportens rader. runs: nyast först. */
+/** Larm (a) klockan är 10 eller senare lokal tid och ingen lyckad import finns i dag (en sen lyckad import släcker larmet) lokal tid när roboten är på, (b) senaste import fel, (c) rows_sent ≠ senaste exportens rader. runs: nyast först. */
 export function catalogImportAlarms(m: Profile, runs: CatalogRun[], now: Date): string[] {
   const list: string[] = [];
   const mine = runs.filter(r => r.merchant_code === m.merchant_code);
   const imp = mine.find(r => r.kind === "import");
   const exp = mine.find(r => r.kind === "export");
   const today = localParts(now, m.timezone);
-  if (m.catalog_robot_enabled && today.hour >= 7 && !mine.some(r => r.kind === "import" && r.status === "ok" && localParts(new Date(r.started_at), m.timezone).date === today.date))
-    list.push("Roboten är aktiverad men ingen lyckad katalogimport har kommit i dag (gräns 07:00)");
+  if (m.catalog_robot_enabled && today.hour >= 10 && !mine.some(r => r.kind === "import" && r.status === "ok" && localParts(new Date(r.started_at), m.timezone).date === today.date))
+    list.push("Roboten är aktiverad men ingen lyckad katalogimport har kommit i dag (gräns 10:00)");
   if (imp?.status === "fel") list.push(`Senaste katalogimporten misslyckades${imp.message ? ` — ${imp.message}` : ""}`);
   if (imp && exp && imp.rows != null && exp.rows != null && imp.rows !== exp.rows) list.push(`Importen skickade ${imp.rows} rader men senaste exporten hade ${exp.rows}`);
   return list;

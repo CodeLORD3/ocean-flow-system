@@ -173,7 +173,7 @@ export default function PosLive() {
         </div>
       </div>
 
-      <Tabs defaultValue="live">
+      <Tabs defaultValue={new URLSearchParams(window.location.search).get("flik") ?? "live"}>
         <TabsList>
           <TabsTrigger value="live">Live</TabsTrigger>
           <TabsTrigger value="receipts">Kvitton</TabsTrigger>

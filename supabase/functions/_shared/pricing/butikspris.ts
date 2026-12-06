@@ -55,4 +55,4 @@ export function canPublishButikspris(row:ButiksprisRow,confirmed=false,daily=fal
   (row.status!=='stopp'||confirmed)&&(!daily||(row.kalla==='day_price'&&(row.status==='nytt'||row.status==='andring')));
 }
 export function stockholmPriceDate(now=new Date()) { return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',year:'numeric',month:'2-digit',day:'2-digit'}).format(now); }
-export function isButiksprisDailyHour(now=new Date()) { return Number(new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',hour:'2-digit',hour12:false}).format(now))===5; }
+export function isButiksprisDailyHour(now=new Date()) { return Number(new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',hour:'2-digit',hour12:false}).format(now))===9; }

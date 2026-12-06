@@ -15,7 +15,7 @@ const errorMessage = (error: unknown) => error instanceof Error ? error.message 
 
 export function SumupCatalogPanel() {
   const fileRef = useRef<HTMLInputElement>(null);
-  const [merchantCode, setMerchantCode] = useState("");
+  const [merchantCode, setMerchantCode] = useState(() => new URLSearchParams(window.location.search).get("profil") ?? "");
   const [diff, setDiff] = useState<(CatalogDiff & { filename: string; merchantCode: string }) | null>(null);
   const [busy, setBusy] = useState(false);
   const [priceLimit, setPriceLimit] = useState(40);

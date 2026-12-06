@@ -7,6 +7,7 @@ import { canPublishButikspris, isButiksprisDailyHour } from '../_shared/pricing/
 const bodySchema=z.discriminatedUnion('action',[
  z.object({action:z.literal('daily')}).strict(),
  z.object({action:z.literal('preview')}).strict(),
+ z.object({action:z.literal('run_now')}).strict(),
  z.object({action:z.literal('publish'),rows:z.array(z.object({product_id:z.string().uuid(),expected_price:z.number().finite().positive(),expected_current:z.number().finite(),confirmed:z.boolean().default(false)}).strict()).min(1).max(2000)}).strict(),
 ]);
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...corsHeaders,'Content-Type':'application/json'}});
@@ -35,12 +36,13 @@ Deno.serve(async request=>{
   const body=parsed.data;
   if(isCron&&body.action!=='daily')return json({error:'Schemaläggaren får bara köra daily.'},403);
   daily=body.action==='daily';
-  if(daily){
-   const {data,error}=await client.from('price_publish_log').insert({target:'kassa',status:'kör',request:{kind:'butikspris_run',started_at:started,actor}}).select('id').single();
+  const runNow=body.action==='run_now';
+  if(daily||runNow){
+   const {data,error}=await client.from('price_publish_log').insert({target:'kassa',status:'kör',request:{kind:'butikspris_run',started_at:started,actor,trigger:runNow?'kor_nu':'schema'}}).select('id').single();
    if(error)throw error;runId=data.id;
    const {data:setting,error:settingError}=await client.from('system_settings').select('value').eq('key','butikspris_dagspris_aktivt').maybeSingle();
    if(settingError)throw settingError;
-   const skipped=setting?.value!==true?'Butikspris ur dagspris är avstängt':!isButiksprisDailyHour()?'Inte 05:10 svensk tid':null;
+   const skipped=runNow?null:setting?.value!==true?'Butikspris ur dagspris är avstängt':!isButiksprisDailyHour()?'Inte 09:30 svensk tid':null;
    if(skipped){
     const summary={kind:'butikspris_run',started_at:started,finished_at:new Date().toISOString(),published:0,skipped,skipped_count:0,stops:0};
     const {error:logError}=await client.from('price_publish_log').update({status:'skipped',request:summary,response:{skipped}}).eq('id',runId);
@@ -63,11 +65,11 @@ Deno.serve(async request=>{
    if(error)throw error;result=data;
   }
   if(runId){
-   const summary={kind:'butikspris_run',started_at:started,finished_at:new Date().toISOString(),published:selected.length,skipped_count:built.rows.length-selected.length,stops:built.rows.filter(r=>r.status==='stopp').length};
+   const summary={kind:'butikspris_run',trigger:runNow?'kor_nu':'schema',actor,started_at:started,finished_at:new Date().toISOString(),published:selected.length,skipped_count:built.rows.length-selected.length,stops:built.rows.filter(r=>r.status==='stopp').length};
    const {error}=await client.from('price_publish_log').update({status:'ok',request:summary,response:result}).eq('id',runId);
    if(error)throw error;
   }
-  return json({published:selected.length,result,run_id:runId});
+  return json({published:selected.length,skipped_count:built.rows.length-selected.length,stops:built.rows.filter(r=>r.status==='stopp').length,result,run_id:runId});
  }catch(error){
   const message=error instanceof Error?error.message:typeof error==='object'&&error!==null&&'message' in error?String(error.message):'Körningen misslyckades.';
   if(runId)await client.from('price_publish_log').update({status:'fel',error:message,request:{kind:'butikspris_run',started_at:started,finished_at:new Date().toISOString()}}).eq('id',runId);
