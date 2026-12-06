@@ -1,5 +1,11 @@
 # Roadmap
 
+## Butikspris S1b
+- [ ] Gemensam kostnads-/momsberäkning, slutavrundning, stoppregler och kategori-TG.
+- [ ] Adminpanel, atomisk publicering via pos_publish_prices med historik/logg, avstängd 05:10-körning.
+- [ ] Verkliga beräkningsexempel, tester, skipped/cron, dokumentation och exakt en avsedd panelpublicering.
+- [ ] Katalogens läsning av senaste pris: S1 läser äldre rader som separata SKU; väntar på tillåtelse för minimal katalogrättning före publiceringsprovet.
+
 ## SumUp S1 katalog
 - [x] Profilbaserad paginerad katalog, aktuell CSV-mall och uteslutningslista utan prisändringar.
 - [x] SKU-avstämning med moms/enhet, profilspecifik historik och additiva räknare.
