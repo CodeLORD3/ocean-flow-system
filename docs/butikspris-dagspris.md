@@ -149,10 +149,10 @@ Git-statistik före detta statistikavsnitt (`git diff d3f8935c --stat`, inkluder
 Kedja: inrapportering klar 09:30 → butikspris ur dagspris 09:30 → roboten hämtar och importerar katalogen 09:35 → klart i kassan före 10:00.
 
 - Cronjobbet `butikspris-dagspris` körs `30 7,8 * * *` UTC; funktionen publicerar bara när klockan är 09 i Europe/Stockholm (sommar 07:30 UTC, vinter 08:30 UTC). Brytaren heter "Daglig körning 09:30".
-- "Kör nu" (admin) kör samma urval som dagskörningen direkt, oavsett brytaren: bara dagsprisbaserade rader, status nytt/ändring, utan stopp. Loggas i `price_publish_log` som `kind butikspris_run`, `trigger kor_nu`, `actor` = användarens id. Därefter visas länken "Exportera katalogen nu" till Katalog SumUp med Eriksberg (MRH1WK0Q) förvald.
+- "Kör nu" (admin) kör samma urval som dagskörningen direkt, oavsett brytaren: bara dagsprisbaserade rader, status nytt/ändring, utan stopp. Loggas i `price_publish_log` som `kind butikspris_run`, `trigger kor_nu`, `actor` = användarens id. Därefter visas länken "Exportera katalogen nu" till Katalog SumUp med Eriksberg (MV3QH48B) förvald.
 - Larm (a) i Katalogimport SumUp gäller från 10:00 lokal tid.
 
 ### S1d acceptans (6 december 2026)
 
 - cron `butikspris-dagspris`: id 66, `30 7,8 * * *`, active true, edge_function butikspris-daily, body {"action":"daily"}.
-- Kör nu med tillfälligt admin-testkonto, brytaren av: publicerade 4, hoppade 426, stopp 67 (FS-001-ROK 1→349, FS-029-HEL-1 640→449, HAVS-001-K-XL 1→549, HAVS-001-STJ-P 1→398). Loggrad status ok, trigger kor_nu, actor = testkontots id. Länken öppnade `/pos-live?flik=prices&profil=MRH1WK0Q` med Eriksberg förvald. Ett första försök loggades som fel ("Daglig publicering är avstängd") innan Kör nu bytte till manuell adminpublicering; inget publicerades då.
+- Kör nu med tillfälligt admin-testkonto, brytaren av: publicerade 4, hoppade 426, stopp 67 (FS-001-ROK 1→349, FS-029-HEL-1 640→449, HAVS-001-K-XL 1→549, HAVS-001-STJ-P 1→398). Loggrad status ok, trigger kor_nu, actor = testkontots id. Länken öppnade `/pos-live?flik=prices&profil=MV3QH48B` med Eriksberg förvald. Ett första försök loggades som fel ("Daglig publicering är avstängd") innan Kör nu bytte till manuell adminpublicering; inget publicerades då.

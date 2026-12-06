@@ -8,9 +8,9 @@ const fields = (r = row) => {
   return { csv, parsed: parse(csv)[0] };
 };
 describe("SumUp S1 katalog", () => {
-  it("exporterar 39 kolumner i den aktuella mallen och inga varianter", () => {
-    expect(SUMUP_IMPORT_HEADER).toEqual(["Item name","Variations","Option set 1","Option 1","Option set 2","Option 2","Option set 3","Option 3","Option set 4","Option 4","Is variation visible","Price","On sale in Online Store?","Regular price","Tax rate (%)","Set up different prices and VAT for takeaway","Take away price","Takeaway tax rate","Unit","Track inventory?","Quantity","Low stock threshold","SKU","Barcode","Modifiers","Description","Category","Display colour in POS checkout","Image 1","Image 2","Image 3","Image 4","Image 5","Image 6","Image 7","Display item in Online Store?","SEO title","SEO Description","Shipping weight [kg]"]);
-    expect(fields().csv).toContain(',123.45,No,,6,,,,weight.kilogram,No,,,FI-1,0123456789012,,,Fisk,,https://example.com/fisk.jpg,,,,,,,No,,,');
+  it("exporterar SumUps 47 exportkolumner och inga varianter", () => {
+    expect(SUMUP_IMPORT_HEADER.join(",")).toBe("Item name,Variations,Option set 1,Option 1,Option set 2,Option 2,Option set 3,Option 3,Option set 4,Option 4,Is variation visible? (Yes/No),Price,Cost price,Variable price? (Yes/No),Tax rate (%),On sale in Online Store?,Regular price (before sale),Set up different prices and VAT for takeaway,Takeaway price,Takeaway tax rate,Unit,Track inventory? (Yes/No),Quantity,Low stock threshold,SKU,Barcode,Modifiers,Description (Online Store and Invoices only),Category,Display item at Checkout? (Yes/No),Display colour in POS checkout,Image 1,Image 2,Image 3,Image 4,Image 5,Image 6,Image 7,Display item in Online Store? (Yes/No),SEO title (Online Store only),SEO description (Online Store only),Shipping weight [kg] (Online Store only),Display service in Bookings? (Yes/No),Duration [minutes] (Bookings only),Location [business/customer] (Bookings only),Item id (Do not change),Variant id (Do not change)"); expect(SUMUP_IMPORT_HEADER).toHaveLength(47);
+    expect(fields().csv).toContain(',,,,,,,,,,,123.45,,No,6,No,,,,,weight.kilogram,No,,,FI-1,0123456789012,,,Fisk,Yes,,https://example.com/fisk.jpg,,,,,,,No,,,,,,,,\r\n');
   });
   it("behåller BOM, citationstecken, kommatecken och radbrytning", () => {
     const { csv, parsed } = fields();

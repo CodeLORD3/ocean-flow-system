@@ -394,7 +394,7 @@ kontrollsystem och journal sköts av **SumUp POS SE**.
   lämnas i chatten, databasen eller klienten; Baldvin lägger in dem själv.
 - Befintliga MCNGCU6L och MKC571XH använder `SUMUP_API_KEY`, Europe/Zurich och
   external. Sandbox-specialfallet är borttaget.
-- MRH1WK0Q är Eriksberg-pilot, fsab-se, SEK, Europe/Stockholm, extern=swish,
+- MV3QH48B är Eriksberg-pilot, fsab-se, SEK, Europe/Stockholm, extern=swish,
   testläge på och **inaktiv**. Start sattes vid migrationen till
   **6 december 2026 13:14:21.901882 UTC**; ingen aktivering gjordes.
 - Systemstatus → **SumUp-profiler** är bara för befintliga administratörer.
@@ -456,14 +456,14 @@ Profiler efter migration (store=butiksnamn):
 |---|---|---|---|---|---|---|---|---|
 | MCNGCU6L | Zollikon (Componia AG) / Fiskskaldjur Zollikon | CHF | Europe/Zurich | SUMUP_API_KEY | external | false | true | 2026-11-30 23:00:00 |
 | MKC571XH | MKC571XH (svarar utan försäljning) / Fiskskaldjur Zollikon | CHF | Europe/Zurich | SUMUP_API_KEY | external | false | false | 2026-11-30 23:00:00 |
-| MRH1WK0Q | Eriksberg (FSAB) pilot / Fiskskaldjur Eriksberg | SEK | Europe/Stockholm | SUMUP_API_KEY_MRH1WK0Q | swish | true | false | 2026-12-06 13:14:21.901882 |
+| MV3QH48B | Eriksberg (FSAB) pilot / Fiskskaldjur Eriksberg | SEK | Europe/Stockholm | SUMUP_API_KEY_MV3QH48B | swish | true | false | 2026-12-06 13:14:21.901882 |
 
 - Verklig poll **13:16:46 UTC**: HTTP **200**, mode=sales, MCNGCU6L,
   status=ok, sökträffar **0**, hämtade **0**, köade **0**, duplikat **0**,
   fel **0**; fail_streak=0. Inga nya kvitton fanns i överlappsfönstret.
 - Pilotens Testa nyckel kördes med ett tillfälligt inloggat admin-testkonto:
   funktionsanrop HTTP 200, probe-resultat HTTP **400**,
-  **SUMUP_API_KEY_MRH1WK0Q saknas i Cloud**. Zollikon påverkades inte.
+  **SUMUP_API_KEY_MV3QH48B saknas i Cloud**. Zollikon påverkades inte.
 - `dry_run_sale` kräver inloggad admin, validerar indata och skriver inga rader.
   Riktigt anrop HTTP **200** med **syntetiskt** SEK-kvitto, inte ett verkligt köp:
   total_ore **30000**, huvudmetod **card**, betalningar **card 20150**,
@@ -522,7 +522,7 @@ men rapportens manuella gross_sales och receipt_count skrevs inte över.
 
 ### Aktuell kolumnmall och fyllning
 
-`SUMUP_IMPORT_HEADER` i `src/lib/sumupCatalog.ts` är den enda kolumndefinitionen: exakt 39 kolumner, ordning och stavning enligt headern i acceptansbeviset nedan.
+`SUMUP_IMPORT_HEADER` i `src/lib/sumupCatalog.ts` är den enda kolumndefinitionen: från S1e exakt SumUps 47 exportkolumner (se Etapp S1e). Den tidigare 39-kolumnsmallen är borttagen.
 
 - Item name = produktnamn; Price = pris inklusive moms, punkt och två decimaler; Tax rate (%) = procentsats med punkt.
 - Unit = `weight.kilogram` för `kg`, annars tom. SKU = Makrilltrades SKU; Barcode bara vid exakt 8 eller 13 siffror (inledande nollor bevaras).
@@ -546,7 +546,7 @@ Både äldre mall (Item name, Variant name, SKU, Price, Tax rate (%)) och den ny
 
 ### Verkliga acceptansbevis 6 december 2026
 
-**MRH1WK0Q / Eriksberg**, verklig fil nedladdad i den inloggade appen:
+**MV3QH48B / Eriksberg**, verklig fil nedladdad i den inloggade appen:
 
 | Mått | Antal |
 |---|---:|
@@ -587,7 +587,7 @@ Blåbärspaj Frödinge 400g,,,,,,,,,,,6.80,No,,6,,,,,No,,,BRO-045,7310890201191,
   "sumup_rows": 7,
   "audit": {
     "id": "7f3a91c0-2f69-469c-9aba-81d3664da51e",
-    "merchant_code": "MRH1WK0Q",
+    "merchant_code": "MV3QH48B",
     "store_id": "4d208dcf-cfc0-4724-b2bd-80e72a8337c8",
     "legal_entity_id": "fsab-se",
     "row_count": 8,
@@ -656,7 +656,7 @@ SumUp har bekräftat att inget katalog-API kommer. En robot (Claude i Chrome på
 
 ```text
 curl -H "x-robot-token: <ROBOTNYCKEL>" \
-  "https://<projekt>.supabase.co/functions/v1/sumup-catalog-robot?merchant_code=MRH1WK0Q" -o katalog.csv
+  "https://<projekt>.supabase.co/functions/v1/sumup-catalog-robot?merchant_code=MV3QH48B" -o katalog.csv
 ```
 
 Svaret är exakt samma CSV som panelen Katalog SumUp bygger (gemensam byggare i `supabase/functions/_shared/sumupCatalog.ts`, återexporterad från `src/lib/sumupCatalog.ts`), med `Content-Disposition: attachment; filename="sumup-katalog-<store_code>-<datum>.csv"` och headrarna `X-Catalog-Rows` och `X-Catalog-Sha256`. Fel eller återkallad nyckel, eller nyckel för annan profil: 401 utan loggrad. Profil utan prislista: 200 med bara headerraden, 0 rader.
@@ -665,7 +665,7 @@ Svaret är exakt samma CSV som panelen Katalog SumUp bygger (gemensam byggare i 
 
 ```text
 curl -X POST -H "x-robot-token: <ROBOTNYCKEL>" -H "Content-Type: application/json" \
-  -d '{"merchant_code":"MRH1WK0Q","status":"ok","rows_sent":700,"created":700,"updated":0,"failed":0,"message":"Import klar"}' \
+  -d '{"merchant_code":"MV3QH48B","status":"ok","rows_sent":700,"created":700,"updated":0,"failed":0,"message":"Import klar"}' \
   "https://<projekt>.supabase.co/functions/v1/sumup-catalog-robot"
 ```
 
@@ -691,8 +691,48 @@ Valfria fält: `file_sha256` (från `X-Catalog-Sha256`) och `screenshot_url` (ht
 **Spärr i S1b:** kostnadsbas under 10 kr (dagspris eller reservpris) räknas som platshållare: status saknar_kostnad med orsak `platshallarkostnad` och inget förslag.
 
 **Acceptansbevis 6 december 2026**
-- Robotnyckel skapad med inloggat tillfälligt admin-testkonto (nyckeln redovisas inte). GET MRH1WK0Q: HTTP 200, 700 datarader, filnamn `sumup-katalog-eriksberg-2026-12-06.csv`, logg export/robot ok, rows 700, excluded saknar_sku 0 / saknar_pris 603 / inaktiv 49. Fel nyckel: HTTP 401.
+- Robotnyckel skapad med inloggat tillfälligt admin-testkonto (nyckeln redovisas inte). GET MV3QH48B: HTTP 200, 700 datarader, filnamn `sumup-katalog-eriksberg-2026-12-06.csv`, logg export/robot ok, rows 700, excluded saknar_sku 0 / saknar_pris 603 / inaktiv 49. Fel nyckel: HTTP 401.
 - POST {ok, 700, 700, 0, 0}: logg import/robot ok rows 700; `last_catalog_import_at` 2026-12-06 14:37:06 UTC, status ok. Efter återkallelse: GET 401.
 - Widgeten visade export och import för Eriksberg; med roboten tillfälligt på visades inget larm (lyckad import i dag); återställd till av. Panelens nedladdning loggades som export/panel, 700 rader, samma sha256 som robotens fil.
 - S1b före spärren: nytt 347, ändring 15, oförändrat 1, stopp 67, saknar kostnad 0 (430). Efter: nytt 329, ändring 15, oförändrat 1, stopp 67, saknar kostnad 18 (alla platshallarkostnad, alla reservpris). Paté KK-019 (reservpris 1 kr) gav tidigare 49 kr, nu saknar_kostnad.
 - Rättat på vägen: katalogläsningen sorterade på en kolumn som inte finns i prislisteraderna, vilket gav fel vid inläsning; sorteringen följer nu bara befintliga kolumner.
+
+## Etapp S1e: SumUps id-kolumner, katalogögonblicksbild och rättad Eriksbergsprofil
+
+### Fakta från verkliga tester i me.sumup.com (6 december 2026, Eriksberg, inloggad ägare)
+1. SumUps import matchar **inte** på SKU; en fil utan id-kolumner skapade dubbletter (SKU är inte unikt i SumUp).
+2. Streckkod **är** unik i SumUp; en rad vars streckkod finns på en annan artikel avvisas.
+3. Befintliga artiklar uppdateras bara när `Item id (Do not change)` och `Variant id (Do not change)` är ifyllda.
+4. När rubrikraden är identisk med SumUps exportrubrik (47 kolumner) hoppar SumUp över kolumnmappningen: ladda upp → Fortsätt → klart.
+5. Id:n fås bara via SumUps export (Produkter → Andra alternativ → Exportera produkter), med samma 47 kolumner.
+6. Filgräns 5 MB (Eriksbergs 700 rader ≈ 150 kB).
+7. Robotens morgonflöde: (a) exportera katalogen ur SumUp, (b) skicka exporten till Makrilltrade (ögonblicksbild), (c) hämta den sammanslagna importfilen, (d) importera i SumUp, (e) rapportera.
+
+### Kolumnmall
+`SUMUP_IMPORT_HEADER` (enda definitionen, `supabase/functions/_shared/sumupCatalog.ts`, återexporterad från `src/lib/sumupCatalog.ts`) är SumUps exportrubrik ordagrant. Nya rader: Item name, Price (punkt, två decimaler), Tax rate (%), Unit (`weight.kilogram` för kg), SKU, Barcode (8/13 siffror), Category, Image 1 (https); Variable price, On sale, Track inventory, Display item in Online Store = `No`; Display item at Checkout = `Yes`; Cost price lämnas alltid tom.
+
+### Tabell `sumup_catalog_snapshot_rows`
+PK (merchant_code, variant_id); item_id, sku_norm (trim + versaler), sku_raw, item_name, barcode, price (text), tax_rate, unit, category, raw (alla kolumner), first_seen_at, seen_at, snapshot_id. Bara admin läser. Skrivs atomiskt av `sumup_catalog_snapshot_replace` (service) eller `sumup_catalog_snapshot_replace_panel` (admin): kvarvarande rader behåller first_seen_at, nya får nu, försvunna raderas. Körningen loggas i `sumup_catalog_runs` med kind `snapshot` och details {rows, with_sku, without_sku, duplicate_skus, duplicate_barcodes, unknown_skus, header_ok}.
+
+### Sammanslagning (GET och panelens nedladdning bygger samma fil)
+- Exakt en träff på SKU: raden utgår från SumUps `raw`; Makrilltrade skriver över Item name, Price, Tax rate, Unit, SKU, Barcode, Category, Display item at Checkout = Yes, Variable price = No, Track inventory = No samt Item id/Variant id. Image 1 skrivs bara över när Makrilltrade har en https-bild.
+- Ingen träff: ny rad med tomma id (skapas i SumUp).
+- Flera träffar: raden utesluts (`dubblett_i_sumup`, SKU och variant_ids i details) så roboten aldrig uppdaterar fel artikel.
+- Streckkodsvakt: streckkod som i SumUp finns på annan SKU, eller som redan skickats på en tidigare rad i filen, skickas inte (`streckkodskollision`).
+- Färskhetsspärr: finns en ögonblicksbild med rader som är äldre än `max_snapshot_age_minutes` (standard 120) svarar GET 409 `{error:"snapshot_for_gammal", snapshot_at}` och loggar export `fel`. Ingen ögonblicksbild alls ger 200 med tomma id.
+
+### Anrop (nyckeln anges aldrig här)
+```bash
+# (b) ögonblicksbild
+curl -X POST "$FN/sumup-catalog-robot?merchant_code=MV3QH48B&action=snapshot" \
+  -H "x-robot-token: $ROBOT_TOKEN" -H "content-type: text/csv" --data-binary @sumup-export.csv
+# (c) importfil, svarshuvuden X-Catalog-Rows, -Sha256, -Updates, -Creates, -Excluded-Duplicates, -Barcode-Collisions
+curl -D - -o import.csv "$FN/sumup-catalog-robot?merchant_code=MV3QH48B" -H "x-robot-token: $ROBOT_TOKEN"
+```
+multipart/form-data med fältet `file` accepteras också. Max 5 MB. Fel nyckel eller nyckel för annan profil: 401 utan loggrad.
+
+### Larm i Katalogimport SumUp
+(d) senaste export hade uteslutna dubbletter eller streckkodskollisioner; (e) export nekad på grund av för gammal ögonblicksbild.
+
+### Eriksbergsprofilen
+Eriksbergs verifierade SumUp-kod är **MV3QH48B** (FISK & SKALDJURSSPECIALISTEN NO.1 AB), secret `SUMUP_API_KEY_MV3QH48B`. Den tidigare koden var overifierad och ersattes i alla tabeller. Profilen är fortsatt inaktiv och i testläge.

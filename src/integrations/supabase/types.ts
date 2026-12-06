@@ -22321,6 +22321,69 @@ export type Database = {
           },
         ]
       }
+      sumup_catalog_snapshot_rows: {
+        Row: {
+          barcode: string | null
+          category: string | null
+          first_seen_at: string
+          item_id: string
+          item_name: string | null
+          merchant_code: string
+          price: string | null
+          raw: NonNullable<Json>
+          seen_at: string
+          sku_norm: string | null
+          sku_raw: string | null
+          snapshot_id: string
+          tax_rate: string | null
+          unit: string | null
+          variant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          barcode?: string | null
+          category?: string | null
+          first_seen_at?: string
+          item_id: string
+          item_name?: string | null
+          merchant_code: string
+          price?: string | null
+          raw: NonNullable<Json>
+          seen_at?: string
+          sku_norm?: string | null
+          sku_raw?: string | null
+          snapshot_id: string
+          tax_rate?: string | null
+          unit?: string | null
+          variant_id: string
+        }
+        Update: {
+          barcode?: string | null
+          category?: string | null
+          first_seen_at?: string
+          item_id?: string
+          item_name?: string | null
+          merchant_code?: string
+          price?: string | null
+          raw?: NonNullable<Json>
+          seen_at?: string
+          sku_norm?: string | null
+          sku_raw?: string | null
+          snapshot_id?: string
+          tax_rate?: string | null
+          unit?: string | null
+          variant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sumup_catalog_snapshot_rows_merchant_code_fkey"
+            columns: ["merchant_code"]
+            isOneToOne: false
+            referencedRelation: "sumup_merchants"
+            referencedColumns: ["merchant_code"]
+          },
+        ]
+      }
       sumup_events: {
         Row: {
           attempts: number
@@ -29011,6 +29074,25 @@ export type Database = {
           _rows: number
         }
         Returns: string
+      }
+      sumup_catalog_snapshot_replace: {
+        Args: {
+          _actor: string
+          _details: Json
+          _file_sha256: string
+          _merchant_code: string
+          _rows: Json
+        }
+        Returns: Json
+      }
+      sumup_catalog_snapshot_replace_panel: {
+        Args: {
+          _details: Json
+          _file_sha256: string
+          _merchant_code: string
+          _rows: Json
+        }
+        Returns: Json
       }
       sumup_name_key: { Args: { _name: string }; Returns: string }
       sumup_process_sale: { Args: { _event_id: string }; Returns: Json }

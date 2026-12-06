@@ -157,13 +157,18 @@ export async function fetchSumupCatalog(client: CatalogClient, profile: CatalogP
     publishedAt: items.map(i => i.published_at).sort().at(-1) ?? null, date };
 }
 
+// Exactly SumUp's own export header (S1e): identical header makes SumUp skip column mapping.
 export const SUMUP_IMPORT_HEADER = [
   "Item name", "Variations", "Option set 1", "Option 1", "Option set 2", "Option 2", "Option set 3", "Option 3", "Option set 4", "Option 4",
-  "Is variation visible", "Price", "On sale in Online Store?", "Regular price", "Tax rate (%)", "Set up different prices and VAT for takeaway",
-  "Take away price", "Takeaway tax rate", "Unit", "Track inventory?", "Quantity", "Low stock threshold", "SKU", "Barcode", "Modifiers", "Description",
-  "Category", "Display colour in POS checkout", "Image 1", "Image 2", "Image 3", "Image 4", "Image 5", "Image 6", "Image 7",
-  "Display item in Online Store?", "SEO title", "SEO Description", "Shipping weight [kg]",
+  "Is variation visible? (Yes/No)", "Price", "Cost price", "Variable price? (Yes/No)", "Tax rate (%)", "On sale in Online Store?",
+  "Regular price (before sale)", "Set up different prices and VAT for takeaway", "Takeaway price", "Takeaway tax rate", "Unit",
+  "Track inventory? (Yes/No)", "Quantity", "Low stock threshold", "SKU", "Barcode", "Modifiers", "Description (Online Store and Invoices only)",
+  "Category", "Display item at Checkout? (Yes/No)", "Display colour in POS checkout", "Image 1", "Image 2", "Image 3", "Image 4", "Image 5",
+  "Image 6", "Image 7", "Display item in Online Store? (Yes/No)", "SEO title (Online Store only)", "SEO description (Online Store only)",
+  "Shipping weight [kg] (Online Store only)", "Display service in Bookings? (Yes/No)", "Duration [minutes] (Bookings only)",
+  "Location [business/customer] (Bookings only)", "Item id (Do not change)", "Variant id (Do not change)",
 ] as const;
+export const SNAPSHOT_REQUIRED_COLUMNS = ["Item name", "SKU", "Barcode", "Price", "Tax rate (%)", "Unit", "Item id (Do not change)", "Variant id (Do not change)"] as const;
 const csvCell = (value: unknown) => {
   const text = value == null ? "" : String(value);
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
@@ -178,19 +183,113 @@ export function validateSumupExport(rows: CatalogRow[]): string | null {
   }
   return null;
 }
-export function buildSumupImportCsv(rows: CatalogRow[], _profile: Pick<CatalogProfile, "currency">): string {
+/** RFC 4180 CSV: BOM, CRLF/LF, quoted fields with commas, quotes and line breaks. */
+export function parseCsv(text: string): string[][] {
+  const src = text.replace(/^\uFEFF/, "");
+  const out: string[][] = [];
+  let row: string[] = [], cell = "", quoted = false;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (quoted) {
+      if (c === '"') { if (src[i + 1] === '"') { cell += '"'; i++; } else quoted = false; } else cell += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && src[i + 1] === "\n") i++; row.push(cell); out.push(row); row = []; cell = ""; }
+    else cell += c;
+  }
+  if (cell !== "" || row.length) { row.push(cell); out.push(row); }
+  return out.filter(r => r.some(v => v.trim() !== ""));
+}
+export const skuNorm = (sku: string | null | undefined) => { const v = (sku ?? "").trim().toUpperCase(); return v || null; };
+export type SnapshotRow = { item_id: string; variant_id: string; sku_norm: string | null; sku_raw: string | null; item_name: string | null; barcode: string | null;
+  price: string | null; tax_rate: string | null; unit: string | null; category: string | null; raw: Record<string, string> };
+export type SnapshotParse = { ok: true; rows: SnapshotRow[]; error?: undefined; missing?: undefined } | { ok: false; rows?: undefined; error: string; missing: string[] };
+export function parseSumupSnapshotCsv(text: string): SnapshotParse {
+  const table = parseCsv(text);
+  const header = (table[0] ?? []).map(h => h.trim());
+  const missing = SNAPSHOT_REQUIRED_COLUMNS.filter(c => !header.includes(c));
+  if (missing.length) return { ok: false, error: `Rubrikraden saknar kolumner: ${missing.join(", ")}`, missing };
+  const rows: SnapshotRow[] = [];
+  for (const [n, cells] of table.slice(1).entries()) {
+    const raw: Record<string, string> = {};
+    header.forEach((h, i) => { raw[h] = cells[i] ?? ""; });
+    const variant = raw["Variant id (Do not change)"].trim(), item = raw["Item id (Do not change)"].trim();
+    if (!variant || !item) return { ok: false, error: `Rad ${n + 2} saknar Item id eller Variant id`, missing: [] };
+    const t = (k: string) => (raw[k] ?? "").trim() || null;
+    rows.push({ item_id: item, variant_id: variant, sku_norm: skuNorm(raw.SKU), sku_raw: t("SKU"), item_name: t("Item name"), barcode: t("Barcode"),
+      price: t("Price"), tax_rate: t("Tax rate (%)"), unit: t("Unit"), category: t("Category"), raw });
+  }
+  const variants = new Set<string>();
+  for (const r of rows) { if (variants.has(r.variant_id)) return { ok: false, error: `Variant id ${r.variant_id} förekommer två gånger`, missing: [] }; variants.add(r.variant_id); }
+  return { ok: true, rows };
+}
+export function analyzeSnapshot(rows: Pick<SnapshotRow, "variant_id" | "sku_norm" | "barcode">[], activeSkus: Iterable<string>) {
+  const bySku = new Map<string, string[]>(), byBarcode = new Map<string, string[]>();
+  for (const r of rows) {
+    if (r.sku_norm) bySku.set(r.sku_norm, [...(bySku.get(r.sku_norm) ?? []), r.variant_id]);
+    if (r.barcode) byBarcode.set(r.barcode, [...(byBarcode.get(r.barcode) ?? []), r.variant_id]);
+  }
+  const known = new Set([...activeSkus].map(s => skuNorm(s)).filter(Boolean) as string[]);
+  const unknown = [...bySku.keys()].filter(s => !known.has(s));
+  return { rows: rows.length, with_sku: rows.filter(r => r.sku_norm).length, without_sku: rows.filter(r => !r.sku_norm).length,
+    duplicate_skus: [...bySku].filter(([, v]) => v.length > 1).map(([sku, variant_ids]) => ({ sku, variant_ids })),
+    duplicate_barcodes: [...byBarcode].filter(([, v]) => v.length > 1).map(([barcode, variant_ids]) => ({ barcode, variant_ids })),
+    unknown_skus: unknown, unknown_skus_count: unknown.length };
+}
+export type MergeStats = { updates: number; creates: number; excluded_duplicates: { sku: string; variant_ids: string[] }[];
+  barcode_collisions: { sku: string; barcode: string; variant_id: string | null }[] };
+const validBarcode = (b: string | null | undefined) => /^\d{8}$|^\d{13}$/.test(b ?? "") ? b ?? "" : "";
+/** Builds SumUp import records; with a snapshot, matched SKUs update the existing SumUp variant instead of creating duplicates. */
+export function mergeSumupCatalog(rows: CatalogRow[], snapshot: Pick<SnapshotRow, "item_id" | "variant_id" | "sku_norm" | "barcode" | "raw">[] = []) {
   const error = validateSumupExport(rows);
   if (error) throw new Error(error);
-  const lines = rows.map(row => {
-    const fields: Record<string, string> = {
-      "Item name": row.name, Price: row.price.toFixed(2), "On sale in Online Store?": "No", "Tax rate (%)": String(row.vat_rate),
-      Unit: row.unit === "kg" ? "weight.kilogram" : "", "Track inventory?": "No", SKU: row.sku?.trim() ?? "",
-      Barcode: /^\d{8}$|^\d{13}$/.test(row.barcode ?? "") ? row.barcode ?? "" : "",
-      Category: row.category ?? "", "Image 1": row.image_url?.startsWith("https://") ? row.image_url : "", "Display item in Online Store?": "No",
-    };
-    return SUMUP_IMPORT_HEADER.map(header => csvCell(fields[header] ?? "")).join(",");
-  });
+  const bySku = new Map<string, typeof snapshot>();
+  const barcodeOwners = new Map<string, typeof snapshot>();
+  for (const s of snapshot) {
+    if (s.sku_norm) bySku.set(s.sku_norm, [...(bySku.get(s.sku_norm) ?? []), s]);
+    if (s.barcode) barcodeOwners.set(s.barcode.trim(), [...(barcodeOwners.get(s.barcode.trim()) ?? []), s]);
+  }
+  const stats: MergeStats = { updates: 0, creates: 0, excluded_duplicates: [], barcode_collisions: [] };
+  const usedBarcodes = new Set<string>();
+  const records: Record<string, string>[] = [];
+  for (const row of rows) {
+    const sku = skuNorm(row.sku)!;
+    const hits = bySku.get(sku) ?? [];
+    if (hits.length > 1) { stats.excluded_duplicates.push({ sku: row.sku!.trim(), variant_ids: hits.map(h => h.variant_id) }); continue; }
+    const hit = hits[0];
+    let barcode = validBarcode(row.barcode);
+    if (barcode) {
+      const foreign = (barcodeOwners.get(barcode) ?? []).find(o => o.sku_norm !== sku);
+      if (foreign) { stats.barcode_collisions.push({ sku: row.sku!.trim(), barcode, variant_id: foreign.variant_id }); barcode = ""; }
+      else if (usedBarcodes.has(barcode)) { stats.barcode_collisions.push({ sku: row.sku!.trim(), barcode, variant_id: null }); barcode = ""; }
+      else usedBarcodes.add(barcode);
+    }
+    const base: Record<string, string> = hit ? Object.fromEntries(SUMUP_IMPORT_HEADER.map(h => [h, hit.raw[h] ?? ""])) : {};
+    const image = row.image_url?.startsWith("https://") ? row.image_url : "";
+    Object.assign(base, {
+      "Item name": row.name, Price: row.price.toFixed(2), "Tax rate (%)": String(row.vat_rate), Unit: row.unit === "kg" ? "weight.kilogram" : "",
+      SKU: row.sku?.trim() ?? "", Barcode: barcode, Category: row.category ?? "", "Variable price? (Yes/No)": "No", "Track inventory? (Yes/No)": "No",
+      "Display item at Checkout? (Yes/No)": "Yes", "Image 1": image || (hit ? base["Image 1"] ?? "" : ""),
+      "Item id (Do not change)": hit?.item_id ?? "", "Variant id (Do not change)": hit?.variant_id ?? "",
+    });
+    if (!hit) Object.assign(base, { "On sale in Online Store?": "No", "Display item in Online Store? (Yes/No)": "No", "Cost price": "" });
+    if (hit) stats.updates++; else stats.creates++;
+    records.push(base);
+  }
+  return { records, stats };
+}
+export function sumupRecordsToCsv(records: Record<string, string>[]): string {
+  const lines = records.map(r => SUMUP_IMPORT_HEADER.map(h => csvCell(r[h] ?? "")).join(","));
   return `\uFEFF${[SUMUP_IMPORT_HEADER.join(","), ...lines].join("\r\n")}\r\n`;
+}
+export function buildSumupImportCsv(rows: CatalogRow[], _profile: Pick<CatalogProfile, "currency">, snapshot: Parameters<typeof mergeSumupCatalog>[1] = []): string {
+  return sumupRecordsToCsv(mergeSumupCatalog(rows, snapshot).records);
+}
+export async function fetchSumupSnapshot(client: CatalogClient, merchantCode: string) {
+  const rows = await readCatalogPages<SnapshotRow & { seen_at: string }>((a, b) => client.from("sumup_catalog_snapshot_rows")
+    .select("item_id,variant_id,sku_norm,sku_raw,item_name,barcode,price,tax_rate,unit,category,raw,seen_at").eq("merchant_code", merchantCode).order("variant_id").range(a, b));
+  const seenAt = rows.map(r => r.seen_at).sort().at(-1) ?? null;
+  return { rows, seenAt };
 }
 export async function sha256Hex(text: string): Promise<string> {
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -201,3 +300,8 @@ export function excludedCounts(excluded: CatalogExclusion[]) {
     inaktiv: excluded.filter(e => e.reason === "inaktiv").length };
 }
 export const sumupCatalogFilename = (profile: CatalogProfile, date: string) => `sumup-katalog-${profile.store_code}-${date}.csv`;
+/** Snapshot older than maxMinutes blocks the import file; a merchant never snapshotted (0 rows) may export with empty ids. */
+export function snapshotFreshness(seenAt: string | null, rows: number, now: Date, maxMinutes: number) {
+  if (!rows || !seenAt) return { ok: true as const };
+  return now.getTime() - new Date(seenAt).getTime() <= maxMinutes * 60_000 ? { ok: true as const } : { ok: false as const, snapshot_at: seenAt };
+}

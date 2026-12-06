@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, FileUp, Loader2, Tags } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -6,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { buildSumupImportCsv, excludedCounts, sha256Hex, diffCatalog, downloadCsv, parseSumupCatalogFile, sumupCatalogFilename, validateSumupExport, type CatalogDiff, type CatalogDiffRow } from "@/lib/sumupCatalog";
+import { analyzeSnapshot, fetchSumupSnapshot, mergeSumupCatalog, parseSumupSnapshotCsv, readCatalogPages, snapshotFreshness, sumupRecordsToCsv, excludedCounts, sha256Hex, diffCatalog, downloadCsv, parseSumupCatalogFile, sumupCatalogFilename, validateSumupExport, type CatalogDiff, type CatalogDiffRow } from "@/lib/sumupCatalog";
 import { useCatalogMapProduct, useCatalogMappingSearch, useSumupCatalog, useSumupCatalogProfiles, useSaveCatalogAudit, useSumupCatalogAudits } from "@/hooks/useSumupCatalog";
 
 const money = (n: number | null | undefined, currency: string) => n == null ? "—" : `${n.toLocaleString("sv-SE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
@@ -15,6 +16,8 @@ const errorMessage = (error: unknown) => error instanceof Error ? error.message 
 
 export function SumupCatalogPanel() {
   const fileRef = useRef<HTMLInputElement>(null);
+  const snapRef = useRef<HTMLInputElement>(null);
+  const queryClient = useQueryClient();
   const [merchantCode, setMerchantCode] = useState(() => new URLSearchParams(window.location.search).get("profil") ?? "");
   const [diff, setDiff] = useState<(CatalogDiff & { filename: string; merchantCode: string }) | null>(null);
   const [busy, setBusy] = useState(false);
@@ -27,6 +30,7 @@ export function SumupCatalogPanel() {
   const { data: catalog, isLoading, error: catalogError } = useSumupCatalog(profile);
   const { data: audits = [], error: auditError } = useSumupCatalogAudits(profile?.merchant_code);
   const saveAudit = useSaveCatalogAudit();
+  const snapshot = useQuery({ queryKey: ["sumup-catalog-snapshot", profile?.merchant_code], enabled: !!profile, queryFn: () => fetchSumupSnapshot(supabase, profile!.merchant_code) });
   const mapProduct = useCatalogMapProduct();
   const { data: mappingProducts = [], error: mappingError } = useCatalogMappingSearch(term);
   const rows = catalog?.rows ?? [];
@@ -40,12 +44,36 @@ export function SumupCatalogPanel() {
   const onExport = () => {
     if (!profile || !catalog) return;
     let csv: string;
-    try { csv = buildSumupImportCsv(rows, profile); downloadCsv(sumupCatalogFilename(profile, catalog.date), csv); }
+    let stats: ReturnType<typeof mergeSumupCatalog>["stats"];
+    try {
+      if (!snapshot.data) throw new Error("SumUps ögonblicksbild är inte inläst ännu.");
+      const fresh = snapshotFreshness(snapshot.data.seenAt, snapshot.data.rows.length, new Date(), 120);
+      if (!fresh.ok) throw new Error(`SumUps ögonblicksbild är äldre än 120 minuter (${new Date(fresh.snapshot_at).toLocaleString("sv-SE", { timeZone: profile.timezone })}). Läs in SumUps export först.`);
+      const merged = mergeSumupCatalog(rows, snapshot.data.rows);
+      stats = merged.stats; csv = sumupRecordsToCsv(merged.records); downloadCsv(sumupCatalogFilename(profile, catalog.date), csv);
+    }
     catch (error) { toast({ title: "Exporten stoppades", description: errorMessage(error), variant: "destructive" }); return; }
     // Logged after the file is delivered; a failed log never blocks the download.
-    void sha256Hex(csv).then(sha => supabase.rpc("sumup_catalog_log_panel_export", { _merchant_code: profile.merchant_code, _rows: rows.length, _excluded: excludedCounts(excluded), _file_sha256: sha }))
+    void sha256Hex(csv).then(sha => supabase.rpc("sumup_catalog_log_panel_export", { _merchant_code: profile.merchant_code, _rows: rows.length - stats.excluded_duplicates.length, _excluded: { ...excludedCounts(excluded), dubblett_i_sumup: stats.excluded_duplicates.length, streckkodskollision: stats.barcode_collisions.length, updates: stats.updates, creates: stats.creates }, _file_sha256: sha }))
       .then(res => { if (res.error) throw res.error; })
       .catch(error => toast({ title: "Filen laddades ner men loggades inte", description: errorMessage(error), variant: "destructive" }));
+  };
+  const onSnapshot = async (file: File) => {
+    if (!profile) return;
+    setBusy(true);
+    try {
+      if (file.size > 5 * 1024 * 1024) throw new Error("Filen är större än 5 MB.");
+      const text = await file.text();
+      const parsed = parseSumupSnapshotCsv(text);
+      if (!parsed.ok) throw new Error(parsed.error);
+      const active = await readCatalogPages<{ sku: string | null }>((a, b) => supabase.from("products").select("sku").eq("active", true).not("sku", "is", null).order("id").range(a, b));
+      const a = analyzeSnapshot(parsed.rows, active.map(p => p.sku ?? ""));
+      const { error } = await supabase.rpc("sumup_catalog_snapshot_replace_panel", { _merchant_code: profile.merchant_code, _rows: JSON.parse(JSON.stringify(parsed.rows)), _details: JSON.parse(JSON.stringify({ ...a, header_ok: true, filename: file.name })), _file_sha256: await sha256Hex(text) });
+      if (error) throw error;
+      await Promise.all([queryClient.invalidateQueries({ queryKey: ["sumup-catalog-snapshot"] }), queryClient.invalidateQueries({ queryKey: ["sumup-catalog-runs"] })]);
+      toast({ title: "SumUps export inläst", description: `${a.rows} rader · ${a.with_sku} med SKU · ${a.duplicate_skus.length} dubblett-SKU · ${a.unknown_skus_count} okända SKU` });
+    } catch (error) { toast({ title: "Kunde inte läsa in SumUps export", description: errorMessage(error), variant: "destructive" }); }
+    finally { setBusy(false); if (snapRef.current) snapRef.current.value = ""; }
   };
   const onUpload = async (file: File) => {
     if (!profile || !catalog) return;
@@ -70,6 +98,8 @@ export function SumupCatalogPanel() {
           <Button size="sm" variant="outline" disabled={!catalog || !!catalogError || busy || !!exportError} onClick={() => fileRef.current?.click()}>
             {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}Stäm av SumUp-fil
           </Button>
+          <Button size="sm" variant="outline" disabled={!profile || busy} onClick={() => snapRef.current?.click()}><FileUp className="mr-2 h-4 w-4" />Läs in SumUps export</Button>
+          <input ref={snapRef} type="file" accept=".csv" className="hidden" aria-label="SumUps produktexport som ögonblicksbild" onChange={e => { const file = e.target.files?.[0]; if (file) void onSnapshot(file); }} />
           <input ref={fileRef} type="file" accept=".csv,.xlsx,.xls" className="hidden" aria-label="SumUp-exportfil" onChange={e => { const file = e.target.files?.[0]; if (file) void onUpload(file); }} />
         </div>
       </div>
@@ -78,6 +108,7 @@ export function SumupCatalogPanel() {
         <SelectContent>{profiles.map(p => <SelectItem key={p.merchant_code} value={p.merchant_code} className="whitespace-normal break-words">{p.store_name} · {p.legal_name} · {p.currency} · {p.merchant_code}</SelectItem>)}</SelectContent>
       </Select>
       {profile && <div className="flex flex-wrap gap-x-6 gap-y-1 text-muted-foreground"><span>{profile.legal_name}</span><span>{catalog?.listName ?? (isLoading ? "Hämtar prislista…" : "Ingen aktiv prislista")}</span><span>Publicerad: {catalog?.publishedAt ? new Date(catalog.publishedAt).toLocaleString("sv-SE", { timeZone: profile.timezone }) : "—"}</span></div>}
+      {profile && <p className="break-words text-muted-foreground">SumUps ögonblicksbild: {snapshot.data?.seenAt ? <>{new Date(snapshot.data.seenAt).toLocaleString("sv-SE", { timeZone: profile.timezone })} · <span className="font-mono tabular-nums">{snapshot.data.rows.length}</span> rader</> : snapshot.isLoading ? "hämtar…" : "ingen inläst (alla rader skapas som nya)"}</p>}
       {(profilesError || catalogError || exportError || auditError) && <p role="alert" className="break-words text-destructive">{exportError ?? errorMessage(profilesError ?? catalogError ?? auditError)}</p>}
       {(isLoading || profilesLoading) && <p className="text-muted-foreground">Hämtar katalog…</p>}
       {!profilesLoading && !profiles.length && !profilesError && <p className="text-muted-foreground">Inga SumUp-profiler tillgängliga.</p>}
