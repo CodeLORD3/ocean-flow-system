@@ -101,7 +101,7 @@ export async function fetchSumupCatalogProfiles(client: SupabaseClient<Database>
 }
 
 export function selectCatalogRows(
-  items: { product_id: string; price_inc_vat: number }[],
+  items: { product_id: string; price_inc_vat: number; valid_from: string; published_at?: string | null }[],
   products: (Omit<CatalogRow, "price" | "vat_rate"> & { id: string; active: boolean | null })[],
   overrides: { product_id: string; price_inc_vat: number; valid_from: string; valid_to: string | null }[],
   vatRows: Parameters<typeof resolveVatRate>[0],
@@ -112,7 +112,18 @@ export function selectCatalogRows(
   const rows: CatalogRow[] = [];
   const excluded: CatalogExclusion[] = [];
   const validityDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : catalogDate(profile, new Date(value));
+  const latestByProduct = new Map<string, (typeof items)[number]>();
+  const timestamp = (value: string) => new Date(value).getTime();
   for (const item of items) {
+    if (validityDate(item.valid_from) > date) continue;
+    const previous = latestByProduct.get(item.product_id);
+    if (!previous || timestamp(item.valid_from) > timestamp(previous.valid_from)
+      || (timestamp(item.valid_from) === timestamp(previous.valid_from)
+        && timestamp(item.published_at ?? "1970-01-01") > timestamp(previous.published_at ?? "1970-01-01"))) {
+      latestByProduct.set(item.product_id, item);
+    }
+  }
+  for (const item of latestByProduct.values()) {
     const p = productById.get(item.product_id);
     if (!p) throw new Error(`Produkten ${item.product_id} kan inte läsas. Katalogen är ofullständig.`);
     const override = overrides.filter(o => o.product_id === p.id && validityDate(o.valid_from) <= date && (o.valid_to == null || validityDate(o.valid_to) >= date))
@@ -138,7 +149,7 @@ export async function fetchSumupCatalog(client: SupabaseClient<Database>, profil
   const list = lists?.[0];
   if (!list) return { rows: [], excluded: [], knownSkus: [], listName: null, publishedAt: null, date };
   const [items, products, overrides, vats] = await Promise.all([
-    readCatalogPages((a, b) => client.from("pos_price_list_items").select("product_id,price_inc_vat,published_at").eq("price_list_id", list.id).order("product_id").range(a, b)),
+    readCatalogPages((a, b) => client.from("pos_price_list_items").select("product_id,price_inc_vat,valid_from,published_at").eq("price_list_id", list.id).order("product_id").order("valid_from").order("published_at").order("id").range(a, b)),
     readCatalogPages((a, b) => client.from("products").select("id,name,sku,category,unit,barcode,image_url,active,day_price,retail_suggested").order("id").range(a, b)),
     readCatalogPages((a, b) => client.from("pos_store_price_overrides").select("product_id,price_inc_vat,valid_from,valid_to").eq("store_id", profile.store_id).order("valid_from", { ascending: false }).order("id").range(a, b)),
     readCatalogPages((a, b) => client.from("vat_rates").select("legal_entity_id,category,rate,valid_from,valid_to").order("valid_from", { ascending: false }).order("id").range(a, b)),

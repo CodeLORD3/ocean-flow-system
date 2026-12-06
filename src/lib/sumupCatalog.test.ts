@@ -44,18 +44,39 @@ describe("SumUp S1 katalog", () => {
   });
   it("gällande butikspris prioriteras, utgånget och framtida ignoreras", () => {
     const p = { ...row, id: "p", active: true };
-    const result = selectCatalogRows([{ product_id: "p", price_inc_vat: 100 }], [p], [{ product_id: "p", price_inc_vat: 90, valid_from: "2026-12-06", valid_to: null }, { product_id: "p", price_inc_vat: 80, valid_from: "2026-12-07", valid_to: null }, { product_id: "p", price_inc_vat: 70, valid_from: "2026-12-01", valid_to: "2026-12-05" }], [], profile, "2026-12-06");
+    const result = selectCatalogRows([{ product_id: "p", price_inc_vat: 100, valid_from: "2026-12-01" }], [p], [{ product_id: "p", price_inc_vat: 90, valid_from: "2026-12-06", valid_to: null }, { product_id: "p", price_inc_vat: 80, valid_from: "2026-12-07", valid_to: null }, { product_id: "p", price_inc_vat: 70, valid_from: "2026-12-01", valid_to: "2026-12-05" }], [], profile, "2026-12-06");
     expect(result.rows[0].price).toBe(90);
+  });
+  it.each([1, 120])("väljer dagens 149 framför gårdagens %s utan uteslutning eller dubblerad SKU", (oldPrice) => {
+    const products = [{ ...row, id: "p", active: true }];
+    const result = selectCatalogRows([
+      { product_id: "p", price_inc_vat: oldPrice, valid_from: "2026-12-05", published_at: "2026-12-05T12:00:00Z" },
+      { product_id: "p", price_inc_vat: 149, valid_from: "2026-12-06", published_at: "2026-12-06T12:00:00Z" },
+    ], products, [], [], profile, "2026-12-06");
+    expect(result.rows).toHaveLength(1);
+    expect(result.rows[0].price).toBe(149);
+    expect(result.excluded).toEqual([]);
+    expect(() => buildSumupImportCsv(result.rows, profile)).not.toThrow();
+  });
+  it("väljer senaste publicering vid lika giltighetsdatum och ignorerar framtida pris i profiltidszon", () => {
+    const items = [
+      { product_id: "p", price_inc_vat: 149, valid_from: "2026-12-05T23:30:00Z", published_at: "2026-12-06T12:00:00Z" },
+      { product_id: "p", price_inc_vat: 120, valid_from: "2026-12-05T23:30:00Z", published_at: "2026-12-06T11:00:00Z" },
+      { product_id: "p", price_inc_vat: 199, valid_from: "2026-12-06T23:30:00Z", published_at: "2026-12-06T13:00:00Z" },
+    ];
+    const products = [{ ...row, id: "p", active: true }];
+    expect(selectCatalogRows(items, products, [], [], profile, "2026-12-06").rows.map(r => r.price)).toEqual([149]);
+    expect(selectCatalogRows(items, products, [], [], profile, "2026-12-05").rows).toEqual([]);
   });
   it("utesluter inaktiva, saknad SKU och pris <= 1 utan prisberäkning", () => {
     const products = [{ ...row, id: "a", active: true, price: 1 }, { ...row, id: "b", active: false, price: 100 }, { ...row, id: "c", active: true, price: 100, sku: "" }, { ...row, id: "d", active: true, price: 1.01 }];
-    const result = selectCatalogRows(products.map(p => ({ product_id: p.id, price_inc_vat: p.price })), products, [], [], profile, "2026-12-06");
+    const result = selectCatalogRows(products.map(p => ({ product_id: p.id, price_inc_vat: p.price, valid_from: "2026-12-01" })), products, [], [], profile, "2026-12-06");
     expect(result.rows.map(r => r.product_id)).toEqual(["d"]);
     expect(result.excluded.map(r => r.reason).sort()).toEqual(["inaktiv", "saknar_pris", "saknar_sku"]);
   });
   it("butiksprisets tidsstämplar prövas mot dagens datum i profilens tidszon", () => {
     const products = [{ ...row, id: "p", active: true }];
-    const items = [{ product_id: "p", price_inc_vat: 100 }];
+    const items = [{ product_id: "p", price_inc_vat: 100, valid_from: "2026-12-01" }];
     const overrides = [{ product_id: "p", price_inc_vat: 90, valid_from: "2026-12-05T23:30:00Z", valid_to: "2026-12-06T18:00:00Z" }];
     expect(selectCatalogRows(items, products, overrides, [], profile, "2026-12-06").rows[0].price).toBe(90);
     expect(selectCatalogRows(items, products, overrides, [], profile, "2026-12-05").rows[0].price).toBe(100);
@@ -64,7 +85,7 @@ describe("SumUp S1 katalog", () => {
   it("moms tas från produktkategori, bolag först, endast giltiga satser", () => {
     const products = ["Fisk", "Emballage & Förbrukning", "Städ & Hushåll", "Servering på plats"].map((category, i) => ({ ...row, category, id: `${i}`, active: true }));
     const vat = [{ legal_entity_id: null, category: "*", rate: 6, valid_to: "2027-12-31" }, { legal_entity_id: null, category: "Emballage & Förbrukning", rate: 25 }, { legal_entity_id: null, category: "Städ & Hushåll", rate: 25 }, { legal_entity_id: null, category: "Servering på plats", rate: 12 }, { legal_entity_id: null, category: "Fisk", rate: 99, valid_to: "2026-12-05" }];
-    const items = products.map(p => ({ product_id: p.id, price_inc_vat: 100 }));
+    const items = products.map(p => ({ product_id: p.id, price_inc_vat: 100, valid_from: "2026-12-01" }));
     const result = selectCatalogRows(items, products, [], vat, profile, "2026-12-06");
     expect(Object.fromEntries(result.rows.map(r => [r.category, r.vat_rate]))).toEqual({ Fisk: 6, "Emballage & Förbrukning": 25, "Städ & Hushåll": 25, "Servering på plats": 12 });
     const ch = selectCatalogRows(items.slice(0, 1), products, [], [...vat, { legal_entity_id: "fsab-ch", category: "*", rate: 2.6 }], { ...profile, legal_entity_id: "fsab-ch", currency: "CHF" }, "2026-12-06");

@@ -514,7 +514,7 @@ men rapportens manuella gross_sales och receipt_count skrevs inte över.
 
 **Priser → Katalog SumUp** i Kassa live använder vald `sumup_merchants`-profil, även när den är inaktiv eller i testläge. Butik, bolag och valuta kommer från `stores` (`store_id`, `legal_entity_id`, `currency`); en aktiv `pos_price_lists` väljs på butikens `country`. Vid flera aktiva listor väljs den senast skapade, därefter id för stabilt urval. Publiceringsdatum är senaste `pos_price_list_items.published_at` i listan. Alla större läsningar är paginerade med stabil ordning.
 
-- En rad per produkt i `pos_price_list_items`, endast `products.active=true`.
+- `pos_price_list_items` är prishistorik: välj exakt en rad per produkt med senaste `valid_from` som inte ligger efter dagens datum i profilens tidszon; vid lika `valid_from` väljs senaste `published_at`. Uteslutningar räknas först efter detta urval, endast `products.active=true` exporteras.
 - Gällande `pos_store_price_overrides` för vald butik går före `price_inc_vat`; `valid_from` och `valid_to` prövas mot dagens datum i profilens tidszon, inklusive öppet slutdatum. Senaste giltiga startdatum prioriteras.
 - Moms kommer från `resolveVatRate` med gällande `vat_rates`, bolag före globala regler, och **products.category**, aldrig listans `vat_category`. Sverige: 6 % standard till 2027-12-31, 25 % Emballage & Förbrukning och Städ & Hushåll, 12 % Servering på plats. CHF använder bolagets 2,6/8,1 %.
 - Uteslutningar räknas exklusivt i ordningen **inaktiv → saknar SKU → pris ≤ 1**. Saknar pris visar namn, SKU, kategori, enhet, `day_price` (inköpspris/kg) och `retail_suggested`, kategorisorterat. Ingen prisberäkning eller prisändring görs.
@@ -635,3 +635,13 @@ Utöver den begärda katalog-/migrationsomfattningen ändras alltså enbart obli
 ## Etapp S1b: Butikspris ur dagspris
 
 Se [Butikspris ur dagspris](butikspris-dagspris.md) för formel, stopp, adminpanel, avstängd dagskörning och verkliga acceptansbevis. SumUp saknar katalog-API: nya listpriser når kassan först efter ny CSV-export/import i me.sumup.com.
+
+### Rättelse S1: prishistorik, 6 december 2026
+
+Verkliga katalogdata lästes utan ändringar. Den rättade katalogbyggaren skapade CSV som återlästes med katalogparsern: **700 datarader**, **603 platshållare**, **49 inaktiva**, **0 saknar SKU**. Hel Kolja Svensk (`KOL-001-HEL-SE`) förekommer exakt en gång med **149,00 kr**. CSV-byggaren gav inget dubblettfel.
+
+Acceptansmålet 611 platshållare stämmer inte med urvalet en rad per produkt: utöver Koljas gamla 1-kronorsrad finns åtta äldre 1-kronorsrader för sillar som redan har pris 64,00 kr. Dessa utesluts inte längre separat: `SI-003-2HG`, `KK-016-2HG`, `KK-014-2HG`, `KK-012-2HG`, `KK-013-2HG`, `SI-005-2HG`, `SI-011-2HG`, `KK-015-2HG`. Totalt **1 361 historikrader → 1 352 valda produktpriser = 700 + 603 + 49**. Inga priser publicerades eller data ändrades.
+
+**20 Vitest-tester godkända**, inklusive 1,00 igår → 149,00 idag och 120,00 → 149,00 utan dubblerad SKU, senaste publicering vid lika giltighetsdatum samt framtidsgräns i Europe/Stockholm. Automatiskt bygge: `build OK`. Full TypeScript-kontroll kan inte köras manuellt i miljön. Inloggad sidkontroll kunde inte utföras med beställarens konto eftersom det saknas ett matchande appkonto; beviset ovan använder verkliga databasdata och den riktiga CSV-byggaren/parsern, inte testdata.
+
+Ändringsomfattning: endast `src/lib/sumupCatalog.ts`, `src/lib/sumupCatalog.test.ts` och denna dokumentation.
