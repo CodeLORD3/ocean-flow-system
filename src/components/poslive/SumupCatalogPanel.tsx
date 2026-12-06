@@ -54,7 +54,7 @@ export function SumupCatalogPanel() {
     }
     catch (error) { toast({ title: "Exporten stoppades", description: errorMessage(error), variant: "destructive" }); return; }
     // Logged after the file is delivered; a failed log never blocks the download.
-    void sha256Hex(csv).then(sha => supabase.rpc("sumup_catalog_log_panel_export", { _merchant_code: profile.merchant_code, _rows: rows.length - stats.excluded_duplicates.length, _excluded: { ...excludedCounts(excluded), dubblett_i_sumup: stats.excluded_duplicates.length, streckkodskollision: stats.barcode_collisions.length, updates: stats.updates, creates: stats.creates }, _file_sha256: sha }))
+    void sha256Hex(csv).then(sha => supabase.rpc("sumup_catalog_log_panel_export", { _merchant_code: profile.merchant_code, _rows: rows.length - stats.excluded_duplicates.length, _excluded: { ...excludedCounts(excluded), dubblett_i_sumup: stats.excluded_duplicates.length, streckkodskollision: stats.barcode_collisions.length, updates: stats.updates, creates: stats.creates, images_skipped_webp: stats.images_skipped_webp, images_skipped_other: stats.images_skipped_other }, _file_sha256: sha }))
       .then(res => { if (res.error) throw res.error; })
       .catch(error => toast({ title: "Filen laddades ner men loggades inte", description: errorMessage(error), variant: "destructive" }));
   };

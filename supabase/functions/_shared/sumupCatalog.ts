@@ -237,7 +237,15 @@ export function analyzeSnapshot(rows: Pick<SnapshotRow, "variant_id" | "sku_norm
     unknown_skus: unknown, unknown_skus_count: unknown.length };
 }
 export type MergeStats = { updates: number; creates: number; excluded_duplicates: { sku: string; variant_ids: string[] }[];
-  barcode_collisions: { sku: string; barcode: string; variant_id: string | null }[] };
+  barcode_collisions: { sku: string; barcode: string; variant_id: string | null }[]; images_skipped_webp: number; images_skipped_other: number };
+/** SumUp only accepts https image links whose path ends in .jpg/.jpeg/.png (verified import 6 Dec 2026: all .webp rejected). */
+export function sumupImageStatus(url: string | null | undefined): "ok" | "none" | "webp" | "other" {
+  const u = (url ?? "").trim();
+  if (!u) return "none";
+  const path = u.split(/[?#]/)[0].toLowerCase();
+  if (path.endsWith(".webp")) return "webp";
+  return u.toLowerCase().startsWith("https://") && /\.(jpe?g|png)$/.test(path) ? "ok" : "other";
+}
 const validBarcode = (b: string | null | undefined) => /^\d{8}$|^\d{13}$/.test(b ?? "") ? b ?? "" : "";
 /** Builds SumUp import records; with a snapshot, matched SKUs update the existing SumUp variant instead of creating duplicates. */
 export function mergeSumupCatalog(rows: CatalogRow[], snapshot: Pick<SnapshotRow, "item_id" | "variant_id" | "sku_norm" | "barcode" | "raw">[] = []) {
@@ -249,7 +257,7 @@ export function mergeSumupCatalog(rows: CatalogRow[], snapshot: Pick<SnapshotRow
     if (s.sku_norm) bySku.set(s.sku_norm, [...(bySku.get(s.sku_norm) ?? []), s]);
     if (s.barcode) barcodeOwners.set(s.barcode.trim(), [...(barcodeOwners.get(s.barcode.trim()) ?? []), s]);
   }
-  const stats: MergeStats = { updates: 0, creates: 0, excluded_duplicates: [], barcode_collisions: [] };
+  const stats: MergeStats = { updates: 0, creates: 0, excluded_duplicates: [], barcode_collisions: [], images_skipped_webp: 0, images_skipped_other: 0 };
   const usedBarcodes = new Set<string>();
   const records: Record<string, string>[] = [];
   for (const row of rows) {
@@ -265,7 +273,9 @@ export function mergeSumupCatalog(rows: CatalogRow[], snapshot: Pick<SnapshotRow
       else usedBarcodes.add(barcode);
     }
     const base: Record<string, string> = hit ? Object.fromEntries(SUMUP_IMPORT_HEADER.map(h => [h, hit.raw[h] ?? ""])) : {};
-    const image = row.image_url?.startsWith("https://") ? row.image_url : "";
+    const imgStatus = sumupImageStatus(row.image_url);
+    const image = imgStatus === "ok" ? row.image_url!.trim() : "";
+    if (imgStatus === "webp") stats.images_skipped_webp++; else if (imgStatus === "other") stats.images_skipped_other++;
     Object.assign(base, {
       "Item name": row.name, Price: row.price.toFixed(2), "Tax rate (%)": String(row.vat_rate), Unit: row.unit === "kg" ? "weight.kilogram" : "",
       SKU: row.sku?.trim() ?? "", Barcode: barcode, Category: row.category ?? "", "Variable price? (Yes/No)": "No", "Track inventory? (Yes/No)": "No",

@@ -734,5 +734,14 @@ multipart/form-data med fältet `file` accepteras också. Max 5 MB. Fel nyckel e
 ### Larm i Katalogimport SumUp
 (d) senaste export hade uteslutna dubbletter eller streckkodskollisioner; (e) export nekad på grund av för gammal ögonblicksbild.
 
+### Bildlänkar (S1f)
+Verklig import till Eriksberg (MV3QH48B) 6 december 2026 17:16 och 17:19 med S1e-filen:
+- Första importen: SumUp stoppade 447 av 703 rader med "Ange en giltig webbadress för bilden" (kolumn AF, Image 1). Alla 447 var `.webp` (446 cdn.shopify.com med `?v=`, 1 utan frågesträng). Alla 235 övriga länkar (`.jpg`, `.jpeg`, `.png`, även med frågesträng: cdn.shopify.com, lagring, jhb.se, dabas, menigo) godtogs. Import utan bilder: 703 produkter.
+- Andra importen (export → snapshot 703 → GET 703 uppdateringar, bilder utom webp): 702 uppdaterade, 1 avvisad med "Image upload error: timeout" (Havskräftstjärtar Premium, bild i lagring). Felfilen är exportens 47 kolumner plus en sista kolumn med felmeddelandet. Inga dubbletter (703 artiklar).
+
+Regel: Image 1 fylls bara när länken börjar med `https://` och sökvägen före frågesträngen slutar på `.jpg`, `.jpeg` eller `.png` (skiftlägesokänsligt). Webp och övriga lämnas tomma; för känd artikel behålls SumUps befintliga Image 1 från ögonblicksbilden. Utelämnade räknas i exportens details (`images_skipped_webp`, `images_skipped_other`), svarshuvuden `X-Catalog-Images-Skipped-Webp/-Other` och i widgeten.
+
+SumUp hämtar bilderna vid importen och kan ge "Image upload error: timeout" för enstaka rader; roboten rapporterar dem som failed och nästa körning uppdaterar dem igen.
+
 ### Eriksbergsprofilen
 Eriksbergs verifierade SumUp-kod är **MV3QH48B** (FISK & SKALDJURSSPECIALISTEN NO.1 AB), secret `SUMUP_API_KEY_MV3QH48B`. Den tidigare koden var overifierad och ersattes i alla tabeller. Profilen är fortsatt inaktiv och i testläge.
