@@ -22194,6 +22194,7 @@ export type Database = {
           missing_in_erp_count: number
           missing_in_pos_count: number
           missing_sku_count: number
+          outside_pos_count: number
           price_diff_count: number
           row_count: number
           source_filename: string | null
@@ -22215,6 +22216,7 @@ export type Database = {
           missing_in_erp_count?: number
           missing_in_pos_count?: number
           missing_sku_count?: number
+          outside_pos_count?: number
           price_diff_count?: number
           row_count?: number
           source_filename?: string | null
@@ -22235,6 +22237,7 @@ export type Database = {
           missing_in_erp_count?: number
           missing_in_pos_count?: number
           missing_sku_count?: number
+          outside_pos_count?: number
           price_diff_count?: number
           row_count?: number
           source_filename?: string | null
@@ -22266,6 +22269,31 @@ export type Database = {
             referencedColumns: ["store_id"]
           },
         ]
+      }
+      sumup_catalog_categories: {
+        Row: {
+          category: string
+          in_pos: boolean
+          note: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          in_pos?: boolean
+          note?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          category?: string
+          in_pos?: boolean
+          note?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
       }
       sumup_catalog_runs: {
         Row: {
@@ -29123,6 +29151,22 @@ export type Database = {
       sumup_save_merchant: {
         Args: { _confirm_nimpos?: boolean; _row: Json }
         Returns: string
+      }
+      sumup_set_catalog_category: {
+        Args: { _category: string; _in_pos: boolean }
+        Returns: {
+          category: string
+          in_pos: boolean
+          note: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "sumup_catalog_categories"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       sumup_set_catalog_robot: {
         Args: { _enabled: boolean; _merchant_code: string }

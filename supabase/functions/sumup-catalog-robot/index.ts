@@ -8,7 +8,7 @@ import { corsHeaders as baseCors } from "npm:@supabase/supabase-js@2/cors";
 import { z } from "npm:zod@3";
 import { analyzeSnapshot, excludedCounts, fetchSumupCatalog, fetchSumupCatalogProfiles, fetchSumupSnapshot, mergeSumupCatalog, parseSumupSnapshotCsv, readCatalogPages, sha256Hex, snapshotFreshness, sumupCatalogFilename, sumupRecordsToCsv } from "../_shared/sumupCatalog.ts";
 
-const cors = { ...baseCors, "Access-Control-Allow-Headers": `${baseCors["Access-Control-Allow-Headers"] ?? "authorization, content-type"}, x-robot-token`, "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Expose-Headers": "Content-Disposition, X-Catalog-Rows, X-Catalog-Sha256, X-Catalog-Updates, X-Catalog-Creates, X-Catalog-Excluded-Duplicates, X-Catalog-Barcode-Collisions, X-Catalog-Images-Skipped-Webp, X-Catalog-Images-Skipped-Other" };
+const cors = { ...baseCors, "Access-Control-Allow-Headers": `${baseCors["Access-Control-Allow-Headers"] ?? "authorization, content-type"}, x-robot-token`, "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Expose-Headers": "Content-Disposition, X-Catalog-Rows, X-Catalog-Sha256, X-Catalog-Updates, X-Catalog-Creates, X-Catalog-Excluded-Duplicates, X-Catalog-Barcode-Collisions, X-Catalog-Images-Skipped-Webp, X-Catalog-Images-Skipped-Other, X-Catalog-Hidden, X-Catalog-Excluded-Category" };
 const MAX_BODY = 5 * 1024 * 1024;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const Code = z.string().regex(/^[A-Z0-9]{1,64}$/);
@@ -51,18 +51,18 @@ Deno.serve(async (req) => {
         return json({ error: "snapshot_for_gammal", snapshot_at: fresh.snapshot_at }, 409);
       }
       const catalog = await fetchSumupCatalog(db, profile);
-      const { records, stats } = mergeSumupCatalog(catalog.rows, snapshot.rows);
+      const { records, stats } = mergeSumupCatalog(catalog.rows, snapshot.rows, catalog.knownSkus);
       const csv = sumupRecordsToCsv(records);
       const sha = await sha256Hex(csv);
       const filename = sumupCatalogFilename(profile, catalog.date);
       const { error } = await db.from("sumup_catalog_runs").insert({ merchant_code: profile.merchant_code, kind: "export", status: "ok", rows: records.length,
         excluded: excludedCounts(catalog.excluded), file_sha256: sha, actor: "robot", started_at: started, finished_at: new Date().toISOString(),
         message: catalog.listName ? null : "Ingen aktiv prislista", details: { filename, token_id: tokenId, list: catalog.listName, snapshot_at: snapshot.seenAt,
-          updates: stats.updates, creates: stats.creates, excluded_duplicates: stats.excluded_duplicates, barcode_collisions: stats.barcode_collisions, images_skipped_webp: stats.images_skipped_webp, images_skipped_other: stats.images_skipped_other } });
+          updates: stats.updates, creates: stats.creates, excluded_duplicates: stats.excluded_duplicates, barcode_collisions: stats.barcode_collisions, images_skipped_webp: stats.images_skipped_webp, images_skipped_other: stats.images_skipped_other, hidden: stats.hidden, excluded_category: excludedCounts(catalog.excluded).kategori_ej_kassa } });
       if (error) throw error;
       return new Response(csv, { headers: { ...cors, "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${filename}"`,
         "X-Catalog-Rows": String(records.length), "X-Catalog-Sha256": sha, "X-Catalog-Updates": String(stats.updates), "X-Catalog-Creates": String(stats.creates),
-        "X-Catalog-Excluded-Duplicates": String(stats.excluded_duplicates.length), "X-Catalog-Barcode-Collisions, X-Catalog-Images-Skipped-Webp, X-Catalog-Images-Skipped-Other": String(stats.barcode_collisions.length), "X-Catalog-Images-Skipped-Webp": String(stats.images_skipped_webp), "X-Catalog-Images-Skipped-Other": String(stats.images_skipped_other) } });
+        "X-Catalog-Excluded-Duplicates": String(stats.excluded_duplicates.length), "X-Catalog-Barcode-Collisions": String(stats.barcode_collisions.length), "X-Catalog-Images-Skipped-Webp": String(stats.images_skipped_webp), "X-Catalog-Images-Skipped-Other": String(stats.images_skipped_other), "X-Catalog-Hidden": String(stats.hidden), "X-Catalog-Excluded-Category": String(excludedCounts(catalog.excluded).kategori_ej_kassa) } });
     }
     if (req.method === "POST" && new URL(req.url).searchParams.get("action") === "snapshot") {
       const code = Code.safeParse(new URL(req.url).searchParams.get("merchant_code"));

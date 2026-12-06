@@ -56,3 +56,8 @@ export function canPublishButikspris(row:ButiksprisRow,confirmed=false,daily=fal
 }
 export function stockholmPriceDate(now=new Date()) { return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',year:'numeric',month:'2-digit',day:'2-digit'}).format(now); }
 export function isButiksprisDailyHour(now=new Date()) { return Number(new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',hour:'2-digit',hour12:false}).format(now))===9; }
+/** S1g: a category missing from sumup_catalog_categories counts as not in the POS. */
+export function splitPosCategories<T extends {category:string|null}>(products:T[],categories:{category:string;in_pos:boolean}[]) {
+ const inPos=new Set(categories.filter(c=>c.in_pos).map(c=>c.category));
+ return {products:products.filter(p=>inPos.has(p.category??'')),outside:products.filter(p=>!inPos.has(p.category??''))};
+}

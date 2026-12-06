@@ -51,7 +51,7 @@ Deno.serve(async request=>{
    }
   }
   const built=await fetchButikspris(client);
-  if(body.action==='preview')return json({priceListId:built.priceListId,listName:built.listName,date:built.date,rows:built.rows});
+  if(body.action==='preview')return json({priceListId:built.priceListId,listName:built.listName,date:built.date,rows:built.rows,kategori_ej_kassa:built.kategori_ej_kassa});
   const selected=body.action==='publish'?body.rows.map(input=>{
    const row=built.rows.find(r=>r.product_id===input.product_id);
    if(!row||row.forslag_inkl!==input.expected_price||row.gallande!==input.expected_current)throw new Error('Förslaget ändrades. Läs om innan publicering.');
@@ -65,11 +65,11 @@ Deno.serve(async request=>{
    if(error)throw error;result=data;
   }
   if(runId){
-   const summary={kind:'butikspris_run',trigger:runNow?'kor_nu':'schema',actor,started_at:started,finished_at:new Date().toISOString(),published:selected.length,skipped_count:built.rows.length-selected.length,stops:built.rows.filter(r=>r.status==='stopp').length};
+   const summary={kind:'butikspris_run',trigger:runNow?'kor_nu':'schema',actor,started_at:started,finished_at:new Date().toISOString(),published:selected.length,skipped_count:built.rows.length-selected.length,stops:built.rows.filter(r=>r.status==='stopp').length,kategori_ej_kassa:built.kategori_ej_kassa};
    const {error}=await client.from('price_publish_log').update({status:'ok',request:summary,response:result}).eq('id',runId);
    if(error)throw error;
   }
-  return json({published:selected.length,skipped_count:built.rows.length-selected.length,stops:built.rows.filter(r=>r.status==='stopp').length,result,run_id:runId});
+  return json({published:selected.length,skipped_count:built.rows.length-selected.length,stops:built.rows.filter(r=>r.status==='stopp').length,kategori_ej_kassa:built.kategori_ej_kassa,result,run_id:runId});
  }catch(error){
   const message=error instanceof Error?error.message:typeof error==='object'&&error!==null&&'message' in error?String(error.message):'Körningen misslyckades.';
   if(runId)await client.from('price_publish_log').update({status:'fel',error:message,request:{kind:'butikspris_run',started_at:started,finished_at:new Date().toISOString()}}).eq('id',runId);

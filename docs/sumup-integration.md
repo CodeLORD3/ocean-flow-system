@@ -745,3 +745,21 @@ SumUp hämtar bilderna vid importen och kan ge "Image upload error: timeout" fö
 
 ### Eriksbergsprofilen
 Eriksbergs verifierade SumUp-kod är **MV3QH48B** (FISK & SKALDJURSSPECIALISTEN NO.1 AB), secret `SUMUP_API_KEY_MV3QH48B`. Den tidigare koden var overifierad och ersattes i alla tabeller. Profilen är fortsatt inaktiv och i testläge.
+
+## Etapp S1g: bara fiskaffärens sortiment i kassan
+
+Beslut (Baldvin, 6 december 2026): "godis, specerier, bröd, alltså sånt som man hittar i en mataffär, ska inte räknas in, bara fisk, skaldjur och det som vi säljer i våra fiskaffärer."
+
+**Tabell** `sumup_catalog_categories` (`category` pk, `in_pos`, `note`, `updated_at`, `updated_by`). Alla inloggade läser; ändring bara via RPC `sumup_set_catalog_category(_category, _in_pos)` för admin/plattformsadmin. En kategori som saknas i tabellen räknas som ej i kassan och visas i panelen som "ej beslutad".
+
+**Seed** — i kassan: Färsk Fisk, Skaldjur, Rökta Produkter, Sillar, Löjrom & Kaviar, Delikatesser, Såser & Röror, Varmkök, Fisk, Frukt & Grönt, Konserver & Torkat, Frys, Emballage & Förbrukning. Ej i kassan: Bröd & Bakverk, Chark & Kött, Dryck, Färdigmat, Fiskkonserver & Rom, Godis & Choklad, Mejeri, Ost & Glass, Såser, Röror & Sylt, Snacks & Kex, Städ & Hushåll, Svenska specerivaror, Torrvaror & Kryddor, Råvaror & Storhushåll.
+
+**Export** — uteslutningsordning: inaktiv → `kategori_ej_kassa` → saknar SKU → pris ≤ 1. För varje rad i ögonblicksbilden vars SKU tillhör en Makrilltrade-produkt som inte ingår i dagens export skapas en **döljrad**: SumUps egen rad oförändrad, utom `Display item at Checkout? (Yes/No)` = `No`, med Item id och Variant id. Okända SKU och rader utan SKU rörs inte. Svarshuvuden: `X-Catalog-Rows` (export + döljrader), `X-Catalog-Hidden`, `X-Catalog-Excluded-Category`; körningsloggen får `hidden` och `excluded_category`.
+
+**Avstämning** — SumUp-rader för produkter i kategorier utanför kassan räknas som "utanför kassasortimentet" (`outside_pos_count`).
+
+**Butikspris (S1b)** — förslag och daglig publicering bara för kategorier i kassan; övriga räknas som `kategori_ej_kassa`. Inga prisrader raderas.
+
+**Borttagning i SumUp görs manuellt**: SumUps import kan inte radera artiklar, därför döljs de i kassan.
+
+Verklig GET MV3QH48B 6 december 2026 (ögonblicksbild 703 rader): 200, 703 rader, 163 uppdateringar, 0 nya, 540 dolda, 575 uteslutna på kategori.

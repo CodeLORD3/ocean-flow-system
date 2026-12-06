@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { catalogAuditValues, catalogDate, fetchSumupCatalog, fetchSumupCatalogProfiles, type CatalogDiff, type CatalogProfile } from "@/lib/sumupCatalog";
+import { catalogAuditValues, catalogDate, fetchSumupCatalog, readCatalogPages, fetchSumupCatalogProfiles, type CatalogDiff, type CatalogProfile } from "@/lib/sumupCatalog";
 import type { Tables } from "@/integrations/supabase/types";
 import { useSumupMapProduct } from "@/hooks/useSumupHealth";
 
@@ -72,5 +72,30 @@ export function useCatalogMappingSearch(term: string) {
       for (const result of results) if (result.error) throw result.error;
       return [...new Map(results.flatMap(r => r.data ?? []).map(p => [p.id, p])).values()].slice(0, 12);
     },
+  });
+}
+/** S1g: active products per category, for "Kategorier i kassan". */
+export function useCatalogCategoryCounts() {
+  return useQuery({ queryKey: ["sumup-catalog-category-counts"], queryFn: async () => {
+    const rows = await readCatalogPages<{ category: string | null }>((a, b) => supabase.from("products").select("category").eq("active", true).order("id").range(a, b));
+    return rows.reduce<Record<string, number>>((acc, r) => { if (r.category) acc[r.category] = (acc[r.category] ?? 0) + 1; return acc; }, {});
+  } });
+}
+export function useIsCatalogAdmin() {
+  return useQuery({ queryKey: ["sumup-catalog-admin"], queryFn: async () => {
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) return false;
+    const [a, p] = await Promise.all([supabase.rpc("has_role", { _user_id: data.user.id, _role: "admin" }), supabase.rpc("is_platform_admin", { _user_id: data.user.id })]);
+    return a.data === true || p.data === true;
+  } });
+}
+export function useSetCatalogCategory() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ category, inPos }: { category: string; inPos: boolean }) => {
+      const { error } = await supabase.rpc("sumup_set_catalog_category", { _category: category, _in_pos: inPos });
+      if (error) throw error;
+    },
+    onSuccess: () => Promise.all(["sumup-catalog", "butikspris-preview"].map(key => qc.invalidateQueries({ queryKey: [key] }))),
   });
 }

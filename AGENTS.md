@@ -41,18 +41,19 @@
 - Granska lön explains each day's attest via `src/lib/attestExplanation.ts`, built only from the attestation row and deciders — never recomputes minutes.
 - Schedule time paid by a "schema" decision (late in, early out, missed shift, whole-day Schematid) or by the 7-minute tolerance is added by `berakna_arbetstid_rad` as minutes at the scheduled clock times (scheduled break removed mid-part), and `attestation_apply_parts` no longer adds it separately — so OB and mertid follow paid hours without double counting.
 - PAXml 2.2 is built only by `supabase/functions/_shared/paxml.ts` (element names per the official paxml.xsd; time/absence as `tidtrans`, amounts as `lonetrans`, hourly wage in `personal/person/timlon` with only employee number, name and pay form) and the hourly wage comes from `hourlyRatesInPeriod`, shared with the Excel export — so both files always show the same wage.
-- Order total weight only in `src/lib/orderWeight.ts` (unknown piece weights listed, not guessed).
+- Order weight: only `src/lib/orderWeight.ts`.
 - Partnerfeed: `partner-feed` (GET, Bearer key stored only as sha256 in `feed_partners`, admin RPCs rotate) builds replies field by field, caches 10 min, logs to `feed_hamtningar` (60/h) — so no internal fields leak.
 - Cooking food labels: `/etiketter?partier=…` prefilled from `foodLabelLot.ts`; never auto-ticks the delivery-note check.
 
 - Temporary store-order bans: `store_order_blocks` (until a Stockholm date), hidden via `storeOrderBlocks.ts` and rejected by a shop_order_lines trigger, so they expire without touching active/purchasable.
 - HACCP docs: private bucket `haccp-dokument/<store_id>/`, ASCII names, listed on /haccp — no extra table.
 - HACCP doc notices: hourly `haccp-doc-notify` diffs bucket vs `haccp_dokument_logg`, mails report recipients; log updated only after send.
-- HACCP PDF export: only `src/lib/haccpExport.ts`, live paginated reads at click, real Stockholm export time.
+- HACCP PDF: only `src/lib/haccpExport.ts`, live reads.
 - HACCP RPCs enforce rules server-side.
 - Caisa's time fixes never recompute attest or payroll: each `manual_stamp_audit` row starts `approval_status='pending'`, notifies `retro_approvers`, and `decide_manual_stamp` only records the decision (plus the paid-period retro decision) — Caisa asked for no automatic recalculation.
 - `EFTERJUSTERING` never exports without a mapped Fortnox code (409 + code input in Granska lön) — no guessed codes.
 
-- SumUp SALE uses a service-only atomic RPC; PAYMENT stays separate to avoid partial sales.
-- SumUp catalog robot: `sumup-catalog-robot` (x-robot-token, sha256 only) serves the panel's CSV from `_shared/sumupCatalog.ts` and logs to `sumup_catalog_runs` — robot and panel files never differ.
+- SumUp SALE: service-only atomic RPC; PAYMENT separate.
+- SumUp catalog robot (`x-robot-token`, sha256 only) and panel share `_shared/sumupCatalog.ts`; runs logged.
 - Butikspris: cost basis < 10 kr is a placeholder (`MIN_KOSTNADSBAS`), never priced.
+- SumUp POS assortment: `sumup_catalog_categories` (missing = off), read by export, hide-rows and butikspris; SumUp can't delete, so hide.

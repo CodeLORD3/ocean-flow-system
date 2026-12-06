@@ -4,14 +4,15 @@ import { Download, FileUp, Loader2, Tags } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { analyzeSnapshot, fetchSumupSnapshot, mergeSumupCatalog, parseSumupSnapshotCsv, readCatalogPages, snapshotFreshness, sumupRecordsToCsv, excludedCounts, sha256Hex, diffCatalog, downloadCsv, parseSumupCatalogFile, sumupCatalogFilename, validateSumupExport, type CatalogDiff, type CatalogDiffRow } from "@/lib/sumupCatalog";
-import { useCatalogMapProduct, useCatalogMappingSearch, useSumupCatalog, useSumupCatalogProfiles, useSaveCatalogAudit, useSumupCatalogAudits } from "@/hooks/useSumupCatalog";
+import { useCatalogMapProduct, useCatalogMappingSearch, useSumupCatalog, useSumupCatalogProfiles, useSaveCatalogAudit, useSumupCatalogAudits, useCatalogCategoryCounts, useSetCatalogCategory, useIsCatalogAdmin } from "@/hooks/useSumupCatalog";
 
 const money = (n: number | null | undefined, currency: string) => n == null ? "—" : `${n.toLocaleString("sv-SE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
-const KIND_LABEL: Record<string, string> = { ok: "Stämmer", pris: "Prisavvikelse", moms: "Momsavvikelse", enhet: "Enhetsavvikelse", saknas_i_kassan: "Saknas i SumUp", saknas_i_erp: "Okänd SKU i SumUp", saknar_sku: "Utan SKU i SumUp", utanfor_export: "Känd SKU, utesluten ur exporten" };
+const KIND_LABEL: Record<string, string> = { ok: "Stämmer", pris: "Prisavvikelse", moms: "Momsavvikelse", enhet: "Enhetsavvikelse", saknas_i_kassan: "Saknas i SumUp", saknas_i_erp: "Okänd SKU i SumUp", saknar_sku: "Utan SKU i SumUp", utanfor_export: "Känd SKU, utesluten ur exporten", utanfor_kassasortiment: "Utanför kassasortimentet" };
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : "Ett fel inträffade.";
 
 export function SumupCatalogPanel() {
@@ -33,6 +34,9 @@ export function SumupCatalogPanel() {
   const snapshot = useQuery({ queryKey: ["sumup-catalog-snapshot", profile?.merchant_code], enabled: !!profile, queryFn: () => fetchSumupSnapshot(supabase, profile!.merchant_code) });
   const mapProduct = useCatalogMapProduct();
   const { data: mappingProducts = [], error: mappingError } = useCatalogMappingSearch(term);
+  const categoryCounts = useCatalogCategoryCounts();
+  const setCategory = useSetCatalogCategory();
+  const { data: isAdmin = false } = useIsCatalogAdmin();
   const rows = catalog?.rows ?? [];
   const currency = profile?.currency ?? "SEK";
   const excluded = catalog?.excluded ?? [];
@@ -40,6 +44,13 @@ export function SumupCatalogPanel() {
   const exportError = validateSumupExport(rows);
   const activeDiff = diff?.merchantCode === profile?.merchant_code ? diff : null;
   const problems = (activeDiff?.rows ?? []).filter(r => r.kind !== "ok");
+  const categoryRows = (() => {
+    const decided = new Map((catalog?.categories ?? []).map(c => [c.category, c.in_pos]));
+    const names = new Set([...decided.keys(), ...Object.keys(categoryCounts.data ?? {})]);
+    const all = [...rows, ...excluded];
+    return [...names].sort((a, b) => a.localeCompare(b, "sv")).map(category => ({ category, in_pos: decided.get(category) ?? false, decided: decided.has(category),
+      active: categoryCounts.data?.[category] ?? 0, priced: all.filter(r => r.category === category && r.price > 1 && (r as { reason?: string }).reason !== "inaktiv").length }));
+  })();
   const vatCounts = rows.reduce<Record<string, number>>((counts, r) => { counts[r.vat_rate] = (counts[r.vat_rate] ?? 0) + 1; return counts; }, {});
   const onExport = () => {
     if (!profile || !catalog) return;
@@ -49,12 +60,12 @@ export function SumupCatalogPanel() {
       if (!snapshot.data) throw new Error("SumUps ögonblicksbild är inte inläst ännu.");
       const fresh = snapshotFreshness(snapshot.data.seenAt, snapshot.data.rows.length, new Date(), 120);
       if (!fresh.ok) throw new Error(`SumUps ögonblicksbild är äldre än 120 minuter (${new Date(fresh.snapshot_at).toLocaleString("sv-SE", { timeZone: profile.timezone })}). Läs in SumUps export först.`);
-      const merged = mergeSumupCatalog(rows, snapshot.data.rows);
+      const merged = mergeSumupCatalog(rows, snapshot.data.rows, catalog.knownSkus);
       stats = merged.stats; csv = sumupRecordsToCsv(merged.records); downloadCsv(sumupCatalogFilename(profile, catalog.date), csv);
     }
     catch (error) { toast({ title: "Exporten stoppades", description: errorMessage(error), variant: "destructive" }); return; }
     // Logged after the file is delivered; a failed log never blocks the download.
-    void sha256Hex(csv).then(sha => supabase.rpc("sumup_catalog_log_panel_export", { _merchant_code: profile.merchant_code, _rows: rows.length - stats.excluded_duplicates.length, _excluded: { ...excludedCounts(excluded), dubblett_i_sumup: stats.excluded_duplicates.length, streckkodskollision: stats.barcode_collisions.length, updates: stats.updates, creates: stats.creates, images_skipped_webp: stats.images_skipped_webp, images_skipped_other: stats.images_skipped_other }, _file_sha256: sha }))
+    void sha256Hex(csv).then(sha => supabase.rpc("sumup_catalog_log_panel_export", { _merchant_code: profile.merchant_code, _rows: rows.length - stats.excluded_duplicates.length + stats.hidden, _excluded: { ...excludedCounts(excluded), dubblett_i_sumup: stats.excluded_duplicates.length, streckkodskollision: stats.barcode_collisions.length, updates: stats.updates, creates: stats.creates, images_skipped_webp: stats.images_skipped_webp, images_skipped_other: stats.images_skipped_other, hidden: stats.hidden }, _file_sha256: sha }))
       .then(res => { if (res.error) throw res.error; })
       .catch(error => toast({ title: "Filen laddades ner men loggades inte", description: errorMessage(error), variant: "destructive" }));
   };
@@ -81,7 +92,7 @@ export function SumupCatalogPanel() {
     try {
       const pos = await parseSumupCatalogFile(file);
       if (!pos.length) throw new Error("Filen innehåller inga artiklar.");
-      const result = diffCatalog(rows, pos, catalog.knownSkus);
+      const result = diffCatalog(rows, pos, catalog.knownSkus, catalog.outsidePosSkus);
       await saveAudit.mutateAsync({ profile, filename: file.name, diff: result });
       setDiff({ ...result, filename: file.name, merchantCode: profile.merchant_code });
       setProblemLimit(40);
@@ -114,7 +125,7 @@ export function SumupCatalogPanel() {
       {!profilesLoading && !profiles.length && !profilesError && <p className="text-muted-foreground">Inga SumUp-profiler tillgängliga.</p>}
       {catalog && <>
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          {[["Rader i exporten", rows.length], ["Kg-rader", rows.filter(r => r.unit === "kg").length], ["Med streckkod", rows.filter(r => /^\d{8}$|^\d{13}$/.test(r.barcode ?? "")).length], ["Uteslutna: saknar SKU", excluded.filter(r => r.reason === "saknar_sku").length], ["Uteslutna: platshållarpris", missingPrices.length], ["Uteslutna: inaktiva", excluded.filter(r => r.reason === "inaktiv").length]].map(([label, count]) => <div key={label} className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="font-mono text-xl tabular-nums">{count}</dd></div>)}
+          {[["Rader i exporten", rows.length], ["Kg-rader", rows.filter(r => r.unit === "kg").length], ["Med streckkod", rows.filter(r => /^\d{8}$|^\d{13}$/.test(r.barcode ?? "")).length], ["Uteslutna: saknar SKU", excluded.filter(r => r.reason === "saknar_sku").length], ["Uteslutna: platshållarpris", missingPrices.length], ["Uteslutna: inaktiva", excluded.filter(r => r.reason === "inaktiv").length], ["Uteslutna: kategori ej i kassan", excluded.filter(r => r.reason === "kategori_ej_kassa").length]].map(([label, count]) => <div key={label} className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="font-mono text-xl tabular-nums">{count}</dd></div>)}
         </dl>
         <div className="flex flex-wrap gap-2">{Object.entries(vatCounts).map(([rate, count]) => <Badge key={rate} variant="outline" className="font-mono tabular-nums">Moms {rate} %: {count}</Badge>)}</div>
         {!rows.length && <p className="text-muted-foreground">{catalog.listName}: 0 artiklar i exporten.</p>}
@@ -126,11 +137,21 @@ export function SumupCatalogPanel() {
           {missingPrices.length > priceLimit && <Button variant="ghost" size="sm" onClick={() => setPriceLimit(n => n + 40)}>Visa fler ({missingPrices.length - priceLimit})</Button>}
           {!missingPrices.length && <p className="py-3 text-muted-foreground">Inga platshållarpriser.</p>}
         </details>
-        {(["saknar_sku", "inaktiv"] as const).map(reason => <details key={reason}><summary className="cursor-pointer text-muted-foreground">{reason === "saknar_sku" ? "Saknar SKU" : "Inaktiva produkter"} ({excluded.filter(r => r.reason === reason).length})</summary><div className="max-h-72 overflow-y-auto divide-y divide-border">{excluded.filter(r => r.reason === reason).map(r => <div key={r.product_id} className="break-words py-2">{r.name} · <span className="font-mono">{r.sku || "—"} · {r.unit}</span> · {r.category}</div>)}</div></details>)}
+        <details><summary className="cursor-pointer font-medium">Kategorier i kassan ({catalog.categories.filter(c => c.in_pos).length} av {categoryRows.length})</summary>
+          {!isAdmin && <p className="py-2 text-xs text-muted-foreground">Bara administratörer kan ändra.</p>}
+          <div className="mt-2 divide-y divide-border">{categoryRows.map(c => <div key={c.category} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <div className="min-w-0 break-words"><div className="font-medium">{c.category}{!c.decided && <Badge variant="outline" className="ml-2">ej beslutad</Badge>}</div>
+              <div className="text-xs text-muted-foreground">Aktiva produkter <span className="font-mono tabular-nums">{c.active}</span> · med pris i listan <span className="font-mono tabular-nums">{c.priced}</span></div></div>
+            <label className="flex items-center gap-2 text-xs">I kassan<Switch aria-label={`I kassan: ${c.category}`} checked={c.in_pos} disabled={!isAdmin || setCategory.isPending} onCheckedChange={async v => {
+              try { await setCategory.mutateAsync({ category: c.category, inPos: v }); } catch (error) { toast({ title: "Kunde inte ändra kategorin", description: errorMessage(error), variant: "destructive" }); }
+            }} /></label>
+          </div>)}</div>
+        </details>
+        {(["saknar_sku", "inaktiv", "kategori_ej_kassa"] as const).map(reason => <details key={reason}><summary className="cursor-pointer text-muted-foreground">{reason === "saknar_sku" ? "Saknar SKU" : reason === "inaktiv" ? "Inaktiva produkter" : "Kategori ej i kassan"} ({excluded.filter(r => r.reason === reason).length})</summary><div className="max-h-72 overflow-y-auto divide-y divide-border">{excluded.filter(r => r.reason === reason).map(r => <div key={r.product_id} className="break-words py-2">{r.name} · <span className="font-mono">{r.sku || "—"} · {r.unit}</span> · {r.category}</div>)}</div></details>)}
       </>}
       {activeDiff && <div className="space-y-3 border-t border-border pt-4">
         <h3 className="break-words font-medium">Avstämning: {activeDiff.filename}</h3>
-        <div className="flex flex-wrap gap-2">{[["Stämmer", activeDiff.matched], ["Prisavvikelser", activeDiff.priceDiff], ["Momsavvikelser", activeDiff.vatDiff], ["Enhetsavvikelser", activeDiff.unitDiff], ["Saknas i SumUp", activeDiff.missingInPos], ["Okänd SKU", activeDiff.missingInErp], ["Utan SKU", activeDiff.missingSku]].map(([label, count]) => <Badge key={label} variant="outline" className="font-mono tabular-nums">{label}: {count}</Badge>)}</div>
+        <div className="flex flex-wrap gap-2">{[["Stämmer", activeDiff.matched], ["Prisavvikelser", activeDiff.priceDiff], ["Momsavvikelser", activeDiff.vatDiff], ["Enhetsavvikelser", activeDiff.unitDiff], ["Saknas i SumUp", activeDiff.missingInPos], ["Okänd SKU", activeDiff.missingInErp], ["Utan SKU", activeDiff.missingSku], ["Utanför kassasortimentet", activeDiff.outsidePos]].map(([label, count]) => <Badge key={label} variant="outline" className="font-mono tabular-nums">{label}: {count}</Badge>)}</div>
         <div className="divide-y divide-border">{problems.slice(0, problemLimit).map((r, i) => <div key={`${r.sku}-${i}`} className="space-y-2 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2"><span className="min-w-0 break-words font-medium">{r.name || "Utan artikelnamn"} · <span className="font-mono">{r.sku || "Utan SKU"}</span></span><span className="text-xs text-warning">{(r.issues?.length ? r.issues : [r.kind]).map(k => KIND_LABEL[k]).join(" · ")}</span></div>
           <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs tabular-nums text-muted-foreground"><span>Pris: {money(r.erp_price, currency)} → {money(r.pos_price, currency)}</span>{r.issues?.includes("moms") && <span>Moms: {r.erp_vat} % → {r.pos_vat ?? "—"} %</span>}{r.issues?.includes("enhet") && <span>Enhet: {r.erp_unit || "st"} → {r.pos_unit || "st"}</span>}</div>

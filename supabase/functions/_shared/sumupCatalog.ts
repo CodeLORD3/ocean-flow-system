@@ -26,15 +26,21 @@ export type CatalogProfile = {
   currency: string;
   timezone: string;
 };
-export type CatalogExclusion = CatalogRow & { reason: "saknar_sku" | "saknar_pris" | "inaktiv" };
+export type CatalogExclusion = CatalogRow & { reason: "saknar_sku" | "saknar_pris" | "inaktiv" | "kategori_ej_kassa" };
 export type CatalogData = {
   rows: CatalogRow[];
   excluded: CatalogExclusion[];
   knownSkus: string[];
+  /** S1g: SKUs of products whose category is not in the POS assortment. */
+  outsidePosSkus: string[];
+  categories: CatalogCategory[];
   listName: string | null;
   publishedAt: string | null;
   date: string;
 };
+export type CatalogCategory = { category: string; in_pos: boolean; note?: string | null; updated_at?: string | null; updated_by?: string | null };
+/** S1g: categories in the POS assortment; a category missing from the table counts as not in the POS. */
+export const posCategorySet = (categories: Pick<CatalogCategory, "category" | "in_pos">[]) => new Set(categories.filter(c => c.in_pos).map(c => c.category));
 export type PosCatalogRow = {
   name: string;
   sku?: string | null;
@@ -44,7 +50,7 @@ export type PosCatalogRow = {
   barcode?: string | null;
   category?: string | null;
 };
-export type CatalogDiffKind = "ok" | "pris" | "moms" | "enhet" | "saknas_i_kassan" | "saknas_i_erp" | "saknar_sku" | "utanfor_export";
+export type CatalogDiffKind = "ok" | "pris" | "moms" | "enhet" | "saknas_i_kassan" | "saknas_i_erp" | "saknar_sku" | "utanfor_export" | "utanfor_kassasortiment";
 export type CatalogDiffRow = {
   name: string;
   kind: CatalogDiffKind;
@@ -67,6 +73,7 @@ export type CatalogDiff = {
   missingInPos: number;
   missingInErp: number;
   missingSku: number;
+  outsidePos: number;
 };
 export const skuKey = (sku: string | null | undefined) => (sku ?? "").trim().toLowerCase();
 export const catalogDate = (profile: Pick<CatalogProfile, "timezone">, now = new Date()) =>
@@ -106,6 +113,7 @@ export function selectCatalogRows(
   vatRows: Parameters<typeof resolveVatRate>[0],
   profile: CatalogProfile,
   date: string,
+  posCategories: Set<string> | null = null,
 ) {
   const productById = new Map(products.map(p => [p.id, p]));
   const rows: CatalogRow[] = [];
@@ -130,14 +138,15 @@ export function selectCatalogRows(
     const vat = vatRows.filter(v => (!v.valid_from || v.valid_from <= date) && (!v.valid_to || v.valid_to >= date));
     const row: CatalogRow = { ...p, product_id: p.id, price: Number(override?.price_inc_vat ?? item.price_inc_vat),
       vat_rate: resolveVatRate(vat, profile.legal_entity_id, p.category, profile.currency) };
-    // Exclusive counts: inactive first, then missing SKU, then placeholder price.
-    const reason = p.active !== true ? "inaktiv" : !skuKey(p.sku) ? "saknar_sku" : !Number.isFinite(row.price) || row.price <= 1 ? "saknar_pris" : null;
+    // Exclusive counts: inactive, category not in POS (S1g), missing SKU, placeholder price.
+    const reason = p.active !== true ? "inaktiv" : posCategories && !posCategories.has(p.category ?? "") ? "kategori_ej_kassa" : !skuKey(p.sku) ? "saknar_sku" : !Number.isFinite(row.price) || row.price <= 1 ? "saknar_pris" : null;
     if (reason) excluded.push({ ...row, reason }); else rows.push(row);
   }
   const order = (a: CatalogRow, b: CatalogRow) => (a.category ?? "").localeCompare(b.category ?? "", "sv") || a.name.localeCompare(b.name, "sv") || skuKey(a.sku).localeCompare(skuKey(b.sku));
   rows.sort(order);
   excluded.sort(order);
-  return { rows, excluded, knownSkus: products.map(p => p.sku ?? "").filter(Boolean) };
+  return { rows, excluded, knownSkus: products.map(p => p.sku ?? "").filter(Boolean),
+    outsidePosSkus: posCategories ? products.filter(p => p.sku && !posCategories.has(p.category ?? "")).map(p => p.sku!) : [] };
 }
 
 export async function fetchSumupCatalog(client: CatalogClient, profile: CatalogProfile, now = new Date()): Promise<CatalogData> {
@@ -146,14 +155,15 @@ export async function fetchSumupCatalog(client: CatalogClient, profile: CatalogP
     .order("created_at", { ascending: false }).order("id").limit(1);
   if (error) throw error;
   const list = lists?.[0];
-  if (!list) return { rows: [], excluded: [], knownSkus: [], listName: null, publishedAt: null, date };
-  const [items, products, overrides, vats] = await Promise.all([
+  if (!list) return { rows: [], excluded: [], knownSkus: [], outsidePosSkus: [], categories: [], listName: null, publishedAt: null, date };
+  const [items, products, overrides, vats, categories] = await Promise.all([
     readCatalogPages<{ product_id: string; price_inc_vat: number; valid_from: string; published_at: string | null }>((a, b) => client.from("pos_price_list_items").select("product_id,price_inc_vat,valid_from,published_at").eq("price_list_id", list.id).order("product_id").order("valid_from").order("published_at").range(a, b)),
     readCatalogPages<Omit<CatalogRow, "price" | "vat_rate"> & { id: string; active: boolean | null }>((a, b) => client.from("products").select("id,name,sku,category,unit,barcode,image_url,active,day_price,retail_suggested").order("id").range(a, b)),
     readCatalogPages<{ product_id: string; price_inc_vat: number; valid_from: string; valid_to: string | null }>((a, b) => client.from("pos_store_price_overrides").select("product_id,price_inc_vat,valid_from,valid_to").eq("store_id", profile.store_id).order("valid_from", { ascending: false }).order("id").range(a, b)),
     readCatalogPages<Parameters<typeof resolveVatRate>[0][number]>((a, b) => client.from("vat_rates").select("legal_entity_id,category,rate,valid_from,valid_to").order("valid_from", { ascending: false }).order("id").range(a, b)),
+    readCatalogPages<CatalogCategory>((a, b) => client.from("sumup_catalog_categories").select("category,in_pos,note,updated_at,updated_by").order("category").range(a, b)),
   ]);
-  return { ...selectCatalogRows(items, products, overrides, vats, profile, date), listName: list.name,
+  return { ...selectCatalogRows(items, products, overrides, vats, profile, date, posCategorySet(categories)), categories, listName: list.name,
     publishedAt: items.map(i => i.published_at).sort().at(-1) ?? null, date };
 }
 
@@ -237,7 +247,7 @@ export function analyzeSnapshot(rows: Pick<SnapshotRow, "variant_id" | "sku_norm
     unknown_skus: unknown, unknown_skus_count: unknown.length };
 }
 export type MergeStats = { updates: number; creates: number; excluded_duplicates: { sku: string; variant_ids: string[] }[];
-  barcode_collisions: { sku: string; barcode: string; variant_id: string | null }[]; images_skipped_webp: number; images_skipped_other: number };
+  barcode_collisions: { sku: string; barcode: string; variant_id: string | null }[]; images_skipped_webp: number; images_skipped_other: number; hidden: number };
 /** SumUp only accepts https image links whose path ends in .jpg/.jpeg/.png (verified import 6 Dec 2026: all .webp rejected). */
 export function sumupImageStatus(url: string | null | undefined): "ok" | "none" | "webp" | "other" {
   const u = (url ?? "").trim();
@@ -248,7 +258,7 @@ export function sumupImageStatus(url: string | null | undefined): "ok" | "none" 
 }
 const validBarcode = (b: string | null | undefined) => /^\d{8}$|^\d{13}$/.test(b ?? "") ? b ?? "" : "";
 /** Builds SumUp import records; with a snapshot, matched SKUs update the existing SumUp variant instead of creating duplicates. */
-export function mergeSumupCatalog(rows: CatalogRow[], snapshot: Pick<SnapshotRow, "item_id" | "variant_id" | "sku_norm" | "barcode" | "raw">[] = []) {
+export function mergeSumupCatalog(rows: CatalogRow[], snapshot: Pick<SnapshotRow, "item_id" | "variant_id" | "sku_norm" | "barcode" | "raw">[] = [], knownSkus: Iterable<string> = []) {
   const error = validateSumupExport(rows);
   if (error) throw new Error(error);
   const bySku = new Map<string, typeof snapshot>();
@@ -257,7 +267,7 @@ export function mergeSumupCatalog(rows: CatalogRow[], snapshot: Pick<SnapshotRow
     if (s.sku_norm) bySku.set(s.sku_norm, [...(bySku.get(s.sku_norm) ?? []), s]);
     if (s.barcode) barcodeOwners.set(s.barcode.trim(), [...(barcodeOwners.get(s.barcode.trim()) ?? []), s]);
   }
-  const stats: MergeStats = { updates: 0, creates: 0, excluded_duplicates: [], barcode_collisions: [], images_skipped_webp: 0, images_skipped_other: 0 };
+  const stats: MergeStats = { updates: 0, creates: 0, excluded_duplicates: [], barcode_collisions: [], images_skipped_webp: 0, images_skipped_other: 0, hidden: 0 };
   const usedBarcodes = new Set<string>();
   const records: Record<string, string>[] = [];
   for (const row of rows) {
@@ -286,6 +296,15 @@ export function mergeSumupCatalog(rows: CatalogRow[], snapshot: Pick<SnapshotRow
     if (hit) stats.updates++; else stats.creates++;
     records.push(base);
   }
+  // S1g: SumUp import cannot delete, so known Makrilltrade SKUs outside today's export are hidden at checkout. Unknown/no-SKU rows are left alone.
+  const exported = new Set(rows.map(r => skuNorm(r.sku)));
+  const known = new Set([...knownSkus].map(skuNorm).filter(Boolean) as string[]);
+  for (const s of snapshot) {
+    if (!s.sku_norm || !known.has(s.sku_norm) || exported.has(s.sku_norm)) continue;
+    records.push({ ...Object.fromEntries(SUMUP_IMPORT_HEADER.map(h => [h, s.raw[h] ?? ""])), "Display item at Checkout? (Yes/No)": "No",
+      "Item id (Do not change)": s.item_id, "Variant id (Do not change)": s.variant_id });
+    stats.hidden++;
+  }
   return { records, stats };
 }
 export function sumupRecordsToCsv(records: Record<string, string>[]): string {
@@ -307,7 +326,7 @@ export async function sha256Hex(text: string): Promise<string> {
 }
 export function excludedCounts(excluded: CatalogExclusion[]) {
   return { saknar_sku: excluded.filter(e => e.reason === "saknar_sku").length, saknar_pris: excluded.filter(e => e.reason === "saknar_pris").length,
-    inaktiv: excluded.filter(e => e.reason === "inaktiv").length };
+    inaktiv: excluded.filter(e => e.reason === "inaktiv").length, kategori_ej_kassa: excluded.filter(e => e.reason === "kategori_ej_kassa").length };
 }
 export const sumupCatalogFilename = (profile: CatalogProfile, date: string) => `sumup-katalog-${profile.store_code}-${date}.csv`;
 /** Snapshot older than maxMinutes blocks the import file; a merchant never snapshotted (0 rows) may export with empty ids. */
