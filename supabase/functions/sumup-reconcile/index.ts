@@ -9,14 +9,13 @@
  *      skriver resultatet till sumup_reconciliations (Systemstatus).
  */
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { SumupClient, majorToMinor, scrubCard } from "../_shared/sumup.ts";
+import { authenticateCronRequest } from "../_shared/cron-auth.ts";
+import { reconcileSales } from "../_shared/sumup-sales-reconcile.ts";
+import { z } from "npm:zod@3";
+import { SumupClient, majorToMinor, scrubCard, isZurichReconcileTime } from "../_shared/sumup.ts";
 import { processQueue } from "../_shared/sumup-process.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -25,7 +24,7 @@ const json = (body: unknown, status = 200) =>
   });
 
 function service(): SupabaseClient {
-  return createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+  return createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
@@ -229,6 +228,18 @@ Deno.serve(async (req) => {
     body = {};
   }
 
+  const parsed = z.object({ mode: z.enum(["sales", "transactions"]).default("sales"), merchant_code: z.string().min(1).max(64).optional(), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), scheduled: z.boolean().default(false) }).safeParse(body);
+  if (!parsed.success) return json({ error: parsed.error.flatten() }, 400);
+  body = parsed.data;
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const internal = !authenticateCronRequest(req) || (!!serviceKey && req.headers.get("Authorization") === `Bearer ${serviceKey}`);
+  if (!internal) {
+    const { data: user } = await db.auth.getUser((req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, ""));
+    if (!user.user) return json({ error: "unauthorized" }, 401);
+    const { data: staff } = await db.from("staff").select("id").eq("user_id", user.user.id).maybeSingle();
+    if (!staff) return json({ error: "unauthorized" }, 401);
+  }
+  if (body.scheduled && !isZurichReconcileTime()) return json({ ok: true, skipped: true, reason: "Inte 03:30 Zürich" });
   const date = body?.date ? String(body.date) : yesterdayIso();
   const q = db.from("sumup_merchants").select("*").eq("active", true);
   const { data: merchants, error } = body?.merchant_code
@@ -238,7 +249,14 @@ Deno.serve(async (req) => {
 
   const rows = [];
   for (const m of (merchants ?? []) as Merchant[]) {
-    const row = await reconcileMerchant(db, m, date);
+    let row: Record<string, unknown>;
+    try {
+      const key = keyFor(m);
+      if (!key) throw new Error("API-nyckel saknas");
+      row = body.mode === "sales" ? await reconcileSales(db, m, date, key) : await reconcileMerchant(db, m, date);
+    } catch (e: any) {
+      row = { merchant_code: m.merchant_code, recon_date: date, currency: m.currency, status: "fel", message: String(e.message ?? e) };
+    }
     await db.from("sumup_reconciliations").upsert(row, { onConflict: "merchant_code,recon_date" });
     rows.push(row);
   }

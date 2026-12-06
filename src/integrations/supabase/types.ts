@@ -15159,9 +15159,11 @@ export type Database = {
       pos_transaction_items: {
         Row: {
           barcode: string | null
+          catalog_reference: string | null
           discount_ore: number
           external_line_no: number | null
           external_quantity: number | null
+          external_sku: string | null
           id: string
           line_total_ore: number
           lot_id: string | null
@@ -15174,6 +15176,8 @@ export type Database = {
           quantity_source: string | null
           review_status: string
           sku: string | null
+          sumup_features: Json | null
+          sumup_item_type: string | null
           transaction_id: string
           unit: string
           unit_mismatch: boolean
@@ -15183,9 +15187,11 @@ export type Database = {
         ComputedFields: never
         Insert: {
           barcode?: string | null
+          catalog_reference?: string | null
           discount_ore?: number
           external_line_no?: number | null
           external_quantity?: number | null
+          external_sku?: string | null
           id?: string
           line_total_ore: number
           lot_id?: string | null
@@ -15198,6 +15204,8 @@ export type Database = {
           quantity_source?: string | null
           review_status?: string
           sku?: string | null
+          sumup_features?: Json | null
+          sumup_item_type?: string | null
           transaction_id: string
           unit: string
           unit_mismatch?: boolean
@@ -15206,9 +15214,11 @@ export type Database = {
         }
         Update: {
           barcode?: string | null
+          catalog_reference?: string | null
           discount_ore?: number
           external_line_no?: number | null
           external_quantity?: number | null
+          external_sku?: string | null
           id?: string
           line_total_ore?: number
           lot_id?: string | null
@@ -15221,6 +15231,8 @@ export type Database = {
           quantity_source?: string | null
           review_status?: string
           sku?: string | null
+          sumup_features?: Json | null
+          sumup_item_type?: string | null
           transaction_id?: string
           unit?: string
           unit_mismatch?: boolean
@@ -15301,6 +15313,7 @@ export type Database = {
           source: string
           status: string
           store_id: string | null
+          sumup_chargeback: boolean
           test_mode: boolean
           total_ore: number
           vat_breakdown: NonNullable<Json>
@@ -15327,6 +15340,7 @@ export type Database = {
           source?: string
           status?: string
           store_id?: string | null
+          sumup_chargeback?: boolean
           test_mode?: boolean
           total_ore?: number
           vat_breakdown?: NonNullable<Json>
@@ -15352,6 +15366,7 @@ export type Database = {
           source?: string
           status?: string
           store_id?: string | null
+          sumup_chargeback?: boolean
           test_mode?: boolean
           total_ore?: number
           vat_breakdown?: NonNullable<Json>
@@ -22320,6 +22335,7 @@ export type Database = {
           last_transaction_at: string | null
           legal_entity_id: string
           merchant_code: string
+          sales_sync_from: string
           store_id: string
           test_mode: boolean
           updated_at: string
@@ -22338,6 +22354,7 @@ export type Database = {
           last_transaction_at?: string | null
           legal_entity_id: string
           merchant_code: string
+          sales_sync_from?: string
           store_id: string
           test_mode?: boolean
           updated_at?: string
@@ -22355,6 +22372,7 @@ export type Database = {
           last_transaction_at?: string | null
           legal_entity_id?: string
           merchant_code?: string
+          sales_sync_from?: string
           store_id?: string
           test_mode?: boolean
           updated_at?: string
@@ -22395,13 +22413,16 @@ export type Database = {
           changes_since: string | null
           duplicate_count: number
           error_code: string | null
+          error_count: number
           fetched_count: number
           finished_at: string | null
           http_status: number | null
           id: string
           merchant_code: string
           message: string | null
+          mode: string
           queued_count: number
+          search_count: number
           started_at: string
           status: string
           test_mode: boolean
@@ -22411,13 +22432,16 @@ export type Database = {
           changes_since?: string | null
           duplicate_count?: number
           error_code?: string | null
+          error_count?: number
           fetched_count?: number
           finished_at?: string | null
           http_status?: number | null
           id?: string
           merchant_code: string
           message?: string | null
+          mode?: string
           queued_count?: number
+          search_count?: number
           started_at?: string
           status?: string
           test_mode?: boolean
@@ -22426,13 +22450,16 @@ export type Database = {
           changes_since?: string | null
           duplicate_count?: number
           error_code?: string | null
+          error_count?: number
           fetched_count?: number
           finished_at?: string | null
           http_status?: number | null
           id?: string
           merchant_code?: string
           message?: string | null
+          mode?: string
           queued_count?: number
+          search_count?: number
           started_at?: string
           status?: string
           test_mode?: boolean
@@ -22441,6 +22468,7 @@ export type Database = {
       }
       sumup_product_map: {
         Row: {
+          catalog_reference: string | null
           confirmed_by: string | null
           created_at: string
           erp_name: string | null
@@ -22459,6 +22487,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          catalog_reference?: string | null
           confirmed_by?: string | null
           created_at?: string
           erp_name?: string | null
@@ -22476,6 +22505,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          catalog_reference?: string | null
           confirmed_by?: string | null
           created_at?: string
           erp_name?: string | null
@@ -28837,6 +28867,16 @@ export type Database = {
         }[]
       }
       sumup_name_key: { Args: { _name: string }; Returns: string }
+      sumup_process_sale: { Args: { _event_id: string }; Returns: Json }
+      sumup_sales_today_statistics: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          custom_rows: number
+          store_id: string
+          total_rows: number
+          unmatched_rows: number
+        }[]
+      }
       svensk_dag: { Args: { _grans?: string; _ts: string }; Returns: string }
       te_effective_leaf: { Args: { _id: string }; Returns: string }
       telefon_status: { Args: Record<PropertyKey, never>; Returns: Json }

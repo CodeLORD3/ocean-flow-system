@@ -19,9 +19,13 @@ export type SumupMerchant = {
   last_transaction_at: string | null;
   fail_streak: number;
   last_error: string | null;
+  sales_sync_from: string;
 };
 
 export type SumupRun = {
+  mode: string;
+  search_count: number;
+  error_count: number;
   id: string;
   merchant_code: string;
   started_at: string;
@@ -72,7 +76,7 @@ export function useSumupHealth() {
     queryKey: ["sumup-health"],
     refetchInterval: 60_000,
     queryFn: async () => {
-      const [merchants, runs, queue, unmatched] = await Promise.all([
+      const [merchants, runs, queue, unmatched, salesStats] = await Promise.all([
         supabase.from("sumup_merchants").select("*").order("merchant_code"),
         supabase
           .from("sumup_poll_runs")
@@ -82,10 +86,12 @@ export function useSumupHealth() {
         supabase.from("sumup_events").select("status, test_mode"),
         supabase
           .from("sumup_product_map")
-          .select("id, external_name, merchant_code, unmatched_count, last_seen_at, product_id")
+          .select("id, external_name, merchant_code, unmatched_count, last_seen_at, product_id, catalog_reference, external_sku")
           .is("product_id", null)
+          .eq("not_stocked", false)
           .order("unmatched_count", { ascending: false })
           .limit(50),
+        supabase.rpc("sumup_sales_today_statistics"),
       ]);
 
       const storeIds = (merchants.data ?? []).map((m: any) => m.store_id);
@@ -133,6 +139,7 @@ export function useSumupHealth() {
         runs: (runs.data ?? []) as SumupRun[],
         hours,
         basketToday: basket,
+        salesToday: salesStats.data ?? [],
         queue: {
           koad: events.filter((e: any) => e.status === "koad").length,
           bearbetad: events.filter((e: any) => e.status === "bearbetad").length,
@@ -142,6 +149,8 @@ export function useSumupHealth() {
         unmatched: (unmatched.data ?? []) as {
           id: string;
           external_name: string;
+          catalog_reference: string | null;
+          external_sku: string | null;
           merchant_code: string | null;
           unmatched_count: number;
           last_seen_at: string;
@@ -158,7 +167,7 @@ export function useSumupPoll() {
   return useMutation({
     mutationFn: async (merchantCode?: string) => {
       const { data, error } = await supabase.functions.invoke("sumup-poll", {
-        body: merchantCode ? { merchant_code: merchantCode } : {},
+        body: { mode: "sales", ...(merchantCode ? { merchant_code: merchantCode } : {}) },
       });
       if (error) throw error;
       return data as { ok: boolean; results: SumupRun[] };
@@ -188,10 +197,10 @@ export function useSumupProbe() {
 export function useSumupMapProduct() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { id: string; productId: string; unit: string | null }) => {
+    mutationFn: async (input: { id: string; productId: string | null; unit: string | null; notStocked?: boolean }) => {
       const { error } = await supabase
         .from("sumup_product_map")
-        .update({ product_id: input.productId, unit: input.unit, unmatched_count: 0 })
+        .update({ product_id: input.productId, unit: input.unit, not_stocked: input.notStocked ?? false, unmatched_count: 0 })
         .eq("id", input.id);
       if (error) throw error;
     },
@@ -261,7 +270,7 @@ export function useSumupProcess() {
   return useMutation({
     mutationFn: async (merchantCode?: string) => {
       const { data, error } = await supabase.functions.invoke("sumup-process", {
-        body: merchantCode ? { merchant_code: merchantCode } : {},
+        body: { mode: "sales", ...(merchantCode ? { merchant_code: merchantCode } : {}) },
       });
       if (error) throw error;
       return data as {
@@ -345,12 +354,23 @@ export function useSumupReviewLines(limit = 50) {
         .select(
           "id, product_name, quantity, unit, quantity_source, review_status, line_total_ore, transaction_id, pos_transactions!inner(source, occurred_at, currency, external_receipt_no)",
         )
-        .in("review_status", ["unmatched", "unknown_quantity"])
+        .in("review_status", ["unmatched", "unknown_quantity", "okopplad", "okand_enhet"])
         .eq("pos_transactions.source", "sumup")
         .order("id", { ascending: false })
         .limit(limit);
       if (error) throw error;
       return (data ?? []) as any[];
     },
+  });
+}
+
+export function useSumupSyncFrom() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { merchantCode: string; date: string }) => {
+      const { error } = await supabase.from("sumup_merchants").update({ sales_sync_from: new Date(input.date).toISOString() }).eq("merchant_code", input.merchantCode);
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["sumup-health"] }),
   });
 }

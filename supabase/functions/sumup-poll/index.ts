@@ -22,13 +22,14 @@ import {
   normalizePayment,
   parseNameWeight,
   scrubCard,
+  interpretSaleItem,
+  saleTransactionCode,
 } from "../_shared/sumup.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { authenticateCronRequest } from "../_shared/cron-auth.ts";
+import { processQueue } from "../_shared/sumup-process.ts";
+import { z } from "npm:zod@3";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -37,7 +38,7 @@ const json = (body: unknown, status = 200) =>
   });
 
 function service(): SupabaseClient {
-  return createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+  return createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "", {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
@@ -65,6 +66,7 @@ type Merchant = {
   test_mode: boolean;
   last_success_at: string | null;
   fail_streak: number;
+  sales_sync_from: string;
 };
 
 function keyFor(m: Merchant): string | null {
@@ -161,6 +163,7 @@ async function pollMerchant(db: SupabaseClient, m: Merchant, sinceOverride?: str
       ).toISOString();
 
   const run = {
+    mode: "transactions",
     merchant_code: m.merchant_code,
     started_at: startedAt,
     changes_since: since,
@@ -297,6 +300,43 @@ async function finishRun(
     .eq("merchant_code", m.merchant_code);
 }
 
+async function pollSales(db: SupabaseClient, m: Merchant, startOverride?: string, endOverride?: string) {
+  const end = endOverride ?? new Date().toISOString();
+  const floor = new Date(m.sales_sync_from).getTime();
+  const start = new Date(Math.max(floor, startOverride ? new Date(startOverride).getTime() : m.last_success_at ? new Date(m.last_success_at).getTime() - 30 * 60000 : floor)).toISOString();
+  const run = { mode: "sales", merchant_code: m.merchant_code, started_at: new Date().toISOString(), changes_since: start, test_mode: m.test_mode,
+    fetched_count: 0, search_count: 0, queued_count: 0, duplicate_count: 0, error_count: 0,
+    status: "ok", http_status: 200, error_code: null as string | null, message: null as string | null };
+  let latest: string | null = null;
+  try {
+    const key = keyFor(m);
+    if (!key) throw { code: "saknad_nyckel", status: 500, message: "API-nyckel saknas" };
+    const client = new SumupClient(key);
+    const hits = await client.searchSales(m.merchant_code, start, end);
+    run.search_count = hits.length;
+    for (const hit of hits) {
+      if (new Date(hit.closed_at).getTime() < floor) continue;
+      const { data: seen, error: readError } = await db.from("sumup_events").select("id").eq("merchant_code", m.merchant_code).eq("external_id", hit.id).maybeSingle();
+      if (readError) throw readError;
+      if (seen) { run.duplicate_count++; continue; }
+      const sale = await client.sale(m.merchant_code, hit.id);
+      run.fetched_count++;
+      if (new Date(sale.closed_at).getTime() < floor) continue;
+      const { error } = await db.from("sumup_events").insert({ merchant_code: m.merchant_code, external_id: sale.id,
+        event_type: "SALE", payload: scrubCard(sale), occurred_at: sale.closed_at, transaction_code: saleTransactionCode(sale), status: "koad", test_mode: m.test_mode });
+      if (error?.code === "23505") { run.duplicate_count++; continue; }
+      if (error) throw error;
+      run.queued_count++;
+      if (!latest || sale.closed_at > latest) latest = sale.closed_at;
+    }
+  } catch (e: any) {
+    run.status = "fel"; run.http_status = e.status ?? 500; run.error_code = e.code ?? "okant";
+    run.message = String(e.message ?? e); run.error_count++;
+  }
+  await finishRun(db, m, run, latest);
+  return run;
+}
+
 /* ------------------------------------------------------------------- handler */
 
 Deno.serve(async (req) => {
@@ -309,7 +349,30 @@ Deno.serve(async (req) => {
   } catch (_e) {
     body = {};
   }
-  const action = String(body?.action ?? "poll");
+  const parsed = z.object({ action: z.enum(["poll", "probe", "probe_sale", "health"]).default("poll"),
+    mode: z.enum(["sales", "transactions"]).default("sales"), merchant_code: z.string().min(1).max(64).optional(),
+    sale_id: z.string().min(1).max(255).optional(), transaction_id: z.string().min(1).max(255).optional(),
+    start_date: z.string().datetime({ offset: true }).optional(), end_date: z.string().datetime({ offset: true }).optional(),
+    changes_since: z.string().datetime({ offset: true }).optional() }).safeParse(body);
+  if (!parsed.success) return json({ error: parsed.error.flatten() }, 400);
+  body = parsed.data;
+  const action = body.action;
+  const cronFailure = authenticateCronRequest(req);
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const serviceRequest = !!serviceKey && req.headers.get("Authorization") === `Bearer ${serviceKey}`;
+  if ((action === "probe" || action === "probe_sale" || action === "health" || (cronFailure && !serviceRequest)) && !(await requireStaff(req, db))) return json({ error: "unauthorized" }, 401);
+
+  if (action === "probe_sale") {
+    if (!body.merchant_code || !body.sale_id) return json({ error: "merchant_code och sale_id krävs" }, 400);
+    const { data: merchant } = await db.from("sumup_merchants").select("*").eq("merchant_code", body.merchant_code).maybeSingle();
+    if (!merchant) return json({ error: "Okänd handlare" }, 404);
+    const key = keyFor(merchant);
+    if (!key) return json({ error: "API-nyckel saknas" }, 400);
+    try {
+      const sale = await new SumupClient(key).sale(body.merchant_code, body.sale_id);
+      return json({ sale: scrubCard(sale), tolkning: (sale.items ?? []).map(interpretSaleItem) });
+    } catch (e: any) { return json({ error: e.message, status: e.status }, e.status ?? 502); }
+  }
 
   if (action === "probe") {
     if (!(await requireStaff(req, db))) return json({ error: "unauthorized" }, 401);
@@ -378,7 +441,11 @@ Deno.serve(async (req) => {
   const sinceOverride = body?.changes_since ? String(body.changes_since) : null;
   const results = [];
   for (const m of (merchants ?? []) as Merchant[]) {
-    results.push(await pollMerchant(db, m, sinceOverride));
+    results.push(body.mode === "sales" ? await pollSales(db, m, body.start_date, body.end_date) : await pollMerchant(db, m, sinceOverride));
   }
-  return json({ ok: true, merchants: results.length, results });
+  const processing = [];
+  if (body.mode === "sales" && !cronFailure) {
+    for (const m of (merchants ?? []).filter((m: any) => results.some(r => r.merchant_code === m.merchant_code && r.status === "ok"))) processing.push(...await processQueue(db, { merchantCode: m.merchant_code, mode: "sales", limit: 500 }));
+  }
+  return json({ ok: results.every(r => r.status === "ok"), merchants: results.length, results, processing });
 });

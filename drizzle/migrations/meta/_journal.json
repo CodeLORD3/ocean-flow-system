@@ -820,6 +820,41 @@
       "when": 1796384733695,
       "tag": "0116_manual_stamp_notifications_no_email",
       "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1796561490943,
+      "tag": "0117_sumup_sales_api_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1796561660057,
+      "tag": "0118_sumup_sales_atomic_processing",
+      "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1796561819482,
+      "tag": "0119_sumup_sales_today_statistics",
+      "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1796562077634,
+      "tag": "0120_sumup_sales_custom_review_priority",
+      "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1796562173999,
+      "tag": "0121_sumup_sales_not_stocked_sku_guard",
+      "breakpoints": true
     }
   ]
 }

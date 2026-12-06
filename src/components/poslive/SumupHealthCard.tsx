@@ -5,9 +5,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { SumupProductMapping } from "./SumupProductMapping";
+import { SumupLineReview } from "./SumupLineReview";
 import {
   isOpenNow,
   useSumupHealth,
+  useSumupSyncFrom,
   useSumupPoll,
   useSumupProbe,
   useSumupProcess,
@@ -36,11 +40,14 @@ const minutesSince = (v: string | null) =>
 export function SumupHealthCard() {
   const { data, isLoading, refetch, isFetching } = useSumupHealth();
   const poll = useSumupPoll();
+  const syncFrom = useSumupSyncFrom();
+  const [syncDates, setSyncDates] = useState<Record<string, string>>({});
   const probe = useSumupProbe();
   const process = useSumupProcess();
   const reconcile = useSumupReconcile();
   const { data: recons } = useSumupReconciliations();
   const [txId, setTxId] = useState("");
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [raw, setRaw] = useState<string | null>(null);
 
   const merchants = data?.merchants ?? [];
@@ -145,7 +152,7 @@ export function SumupHealthCard() {
 
   return (
     <Card className="shadow-card">
-      <CardHeader className="pb-2 flex flex-row items-center justify-between gap-2">
+      <CardHeader className="pb-2 flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle className="text-sm font-heading flex items-center gap-2">
           Kassa SumUp (Zollikon)
           {isLoading ? null : alarms.length ? (
@@ -158,7 +165,7 @@ export function SumupHealthCard() {
             </Badge>
           )}
         </CardTitle>
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           <Button
             size="sm"
             variant="ghost"
@@ -220,7 +227,7 @@ export function SumupHealthCard() {
                 {m.label ?? m.merchant_code}{" "}
                 <span className="text-muted-foreground font-mono">{m.merchant_code}</span>
               </span>
-              <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1">
                 <Badge variant="outline" className="h-5">
                   {m.currency}
                 </Badge>
@@ -237,6 +244,18 @@ export function SumupHealthCard() {
               <span>Senaste kvitto: {fmtTime(m.last_transaction_at)}</span>
               <span>Fel i rad: {m.fail_streak ?? 0}</span>
             </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <label htmlFor={`sync-${m.merchant_code}`}>Sales från</label>
+              <Input id={`sync-${m.merchant_code}`} type="datetime-local" className="h-8 w-52" value={syncDates[m.merchant_code] ?? new Date(m.sales_sync_from).toISOString().slice(0,16)} onChange={e => setSyncDates(s => ({ ...s, [m.merchant_code]: e.target.value }))} />
+              <span className="text-muted-foreground">UTC</span>
+              <Button variant="outline" size="sm" disabled={syncFrom.isPending || !syncDates[m.merchant_code]} onClick={async () => {
+                try { await syncFrom.mutateAsync({ merchantCode: m.merchant_code, date: `${syncDates[m.merchant_code]}Z` }); toast.success("Startdatum sparat"); }
+                catch (e: any) { toast.error(e.message ?? "Kunde inte spara startdatum"); }
+              }}>Spara startdatum</Button>
+            </div>
+            {[data?.salesToday.find(s => s.store_id === m.store_id) ?? { store_id: m.store_id, total_rows: 0, custom_rows: 0, unmatched_rows: 0 }].map(s => <div key={s.store_id} className="font-mono tabular-nums break-words">
+              CUSTOM idag: {s.custom_rows} av {s.total_rows} ({s.total_rows ? (100 * s.custom_rows / s.total_rows).toLocaleString("sv-SE", { maximumFractionDigits: 1 }) : "0"} %) · <Button variant="link" className="h-auto p-0 font-mono text-xs" onClick={() => setReviewOpen(true)}>{s.unmatched_rows} okopplade rader</Button>
+            </div>)}
             {(() => {
               const b = data?.basketToday?.[m.store_id];
               if (!b || !b.total) {
@@ -270,7 +289,7 @@ export function SumupHealthCard() {
             {(recons ?? []).map((r) => (
               <div
                 key={r.id}
-                className="flex items-center justify-between gap-2 tabular-nums text-muted-foreground"
+                className="flex flex-wrap items-center justify-between gap-2 font-mono tabular-nums text-muted-foreground"
               >
                 <span className="font-mono">{r.recon_date}</span>
                 <span>
@@ -319,7 +338,7 @@ export function SumupHealthCard() {
             </Button>
           </div>
           {raw && (
-            <pre className="max-h-72 overflow-auto rounded-md bg-muted/50 p-2 font-mono text-[11px] leading-relaxed">
+            <pre className="max-h-72 overflow-y-auto whitespace-pre-wrap break-all rounded-md bg-muted/50 p-2 font-mono text-[11px] leading-relaxed">
               {raw}
             </pre>
           )}
@@ -331,12 +350,12 @@ export function SumupHealthCard() {
             {runs.slice(0, 8).map((r) => (
               <div
                 key={r.id}
-                className="flex items-center justify-between gap-2 tabular-nums text-muted-foreground"
+                className="flex flex-wrap items-center justify-between gap-2 font-mono tabular-nums text-muted-foreground"
               >
                 <span>{fmtTime(r.started_at)}</span>
-                <span className="font-mono">{r.merchant_code}</span>
+                <span className="font-mono">{r.merchant_code} · {r.mode}</span>
                 <span>
-                  {r.fetched_count} hämtade / {r.queued_count} nya / {r.duplicate_count} dubbletter
+                  {r.fetched_count} hämtade / {r.queued_count} nya / {r.duplicate_count} dubbletter / {r.error_count} fel
                 </span>
                 <Badge
                   variant={r.status === "ok" ? "outline" : "destructive"}
@@ -349,6 +368,12 @@ export function SumupHealthCard() {
           </div>
         )}
       </CardContent>
+      <Dialog open={reviewOpen} onOpenChange={setReviewOpen}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
+          <DialogHeader><DialogTitle>SumUp — granska artiklar</DialogTitle></DialogHeader>
+          <SumupProductMapping /><SumupLineReview />
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

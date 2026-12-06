@@ -1,3 +1,4 @@
+import { processSumupEvent } from "../_shared/sumup-process.ts";
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
   interpretLine,
@@ -6,6 +7,11 @@ import {
   normalizePayment,
   parseNameWeight,
   scrubCard,
+  interpretSaleItem,
+  saleTransactionCode,
+  zurichDayBounds,
+  isZurichReconcileTime,
+  SumupClient,
 } from "../_shared/sumup.ts";
 
 Deno.test("belopp: decimaltal i huvudenhet blir minsta enhet", () => {
@@ -163,4 +169,59 @@ Deno.test("retur av viktvara: vikten ur namnet, negativt belopp behålls", () =>
   assertEquals(line.quantity, 0.724);
   assertEquals(line.lineTotalMinor, -5720);
   assertEquals(line.unitPriceMinor, 7901);
+});
+
+Deno.test("Sales kg uses decimal quantity, not the name prefix", () => {
+  const line = interpretSaleItem({ type: "CATALOG", name: "9 kg Lax", quantity: 0.724, unit_of_measure: { unit_id: "weight.kilogram" }, price: { unit_amount: 7900, total_gross_amount_final: 5720, taxes_final: [{ percentage: 2600 }] } });
+  assertEquals(line.quantity, 0.724); assertEquals(line.quantitySource, "sales_api"); assertEquals(line.unitPriceMinor, 7900); assertEquals(line.lineTotalMinor, 5720); assertEquals(line.vatRate, 0.026);
+});
+Deno.test("Sales grams convert to kg", () => { assertEquals(interpretSaleItem({ quantity: 724, unit_of_measure: { unit_id: "weight.gram" } }).quantity, 0.724); });
+Deno.test("Sales unknown weight flagged", () => { assertEquals(interpretSaleItem({ quantity: 1, unit_of_measure: { unit_id: "weight.pound" } }).unknownUnit, true); });
+Deno.test("Sales pieces and missing unit stay pieces", () => { assertEquals(interpretSaleItem({ quantity: 2 }).unit, "st"); });
+Deno.test("Sales payment cards scrub recursively", () => { assertEquals(scrubCard({ payments: [{ card: { last_4_digits: "1234", brand: "visa" } }] }), { payments: [{ card: { brand: "visa" } }] }); });
+Deno.test("Sales code parses real charge URN without storing URN as receipt", () => { assertEquals(saleTransactionCode({ payments: [{ reference: "urn:sumup:charge:TAAA7UUKX37;1" }] }), "TAAA7UUKX37"); assertEquals(saleTransactionCode({ payments: [{ reference: "n/a" }] }), null); });
+Deno.test("Zürich winter day", () => { assertEquals(zurichDayBounds("2026-12-01"), { from: "2026-11-30T23:00:00.000Z", to: "2026-12-01T23:00:00.000Z" }); });
+Deno.test("Zürich DST day is 23 hours", () => { const b = zurichDayBounds("2026-03-29"); assertEquals(Date.parse(b.to) - Date.parse(b.from), 23 * 3600000); });
+Deno.test("Zürich 03:30 uses winter/summer UTC correctly", () => { assertEquals(isZurichReconcileTime(new Date("2026-12-06T02:30:00Z")), true); assertEquals(isZurichReconcileTime(new Date("2026-07-06T01:30:00Z")), true); assertEquals(isZurichReconcileTime(new Date("2026-12-06T03:30:00Z")), false); });
+Deno.test("Sales search headers and pagination", async () => {
+  const original = globalThis.fetch; let calls = 0;
+  globalThis.fetch = (async (_input: any, init: any) => {
+    assertEquals(init.headers["User-Agent"], "makrilltrade-sumup-sync/2.0");
+    const body = JSON.parse(init.body); assertEquals(body.pagination_limit, 25);
+    assertEquals(body.payment_statuses, ["PAID", "CHARGED_BACK"]);
+    if (calls++) { assertEquals(body.pagination_token, "next"); return Response.json({ items: [{ id: "second" }] }); }
+    return Response.json({ items: [{ id: "first" }], pagination_token: "next" });
+  }) as typeof fetch;
+  try { assertEquals((await new SumupClient("test-only").searchSales("MC", "2026-12-01T00:00:00Z", "2026-12-02T00:00:00Z")).length, 2); } finally { globalThis.fetch = original; }
+});
+Deno.test("Sales 412 keeps exact body", async () => {
+  const original = globalThis.fetch; globalThis.fetch = (async () => new Response("User-Agent required", { status: 412 })) as typeof fetch;
+  try { let caught: any; try { await new SumupClient("test-only").sale("MC", "sale"); } catch(e) { caught=e; } assertEquals(caught.code,"user_agent");assertEquals(caught.message,"User-Agent required"); } finally { globalThis.fetch = original; }
+});
+
+Deno.test("Sales auth and upstream errors retain response body", async () => {
+  const original = globalThis.fetch;
+  try {
+    for (const [status, code] of [[401,"auth"], [403,"auth"], [503,"upstream"]] as const) {
+      globalThis.fetch = (async () => new Response(`real-status-${status}`, { status })) as typeof fetch;
+      let caught: any; try { await new SumupClient("test-only").sale("MC", "sale"); } catch(e) { caught=e; }
+      assertEquals(caught.code,code); assertEquals(caught.message,`real-status-${status}`);
+    }
+  } finally { globalThis.fetch = original; }
+});
+Deno.test("Sales cap at 40 pages refuses an incomplete success", async () => {
+  const original = globalThis.fetch; let count=0;
+  globalThis.fetch = (async () => { count++; return Response.json({ items: [{ id: String(count) }], pagination_token: "more" }); }) as typeof fetch;
+  try { let caught: any; try { await new SumupClient("test-only").searchSales("MC", "start", "end"); } catch(e) { caught=e; } assertEquals(count,40);assertEquals(caught.code,"pagination_limit"); }
+  finally { globalThis.fetch=original; }
+});
+
+Deno.test("SALE dispatch uses atomic RPC, never legacy PAYMENT writer", async () => {
+  let called = false;
+  const db = { rpc: async (name: string, args: any) => {
+    assertEquals(name, "sumup_process_sale"); assertEquals(args._event_id, "sale-event"); called = true;
+    return { data: { event_id: "sale-event", external_id: "sale", status: "bearbetad", movements: 1 }, error: null };
+  }, from: () => { throw new Error("Legacy writer must not run for SALE"); } };
+  const result = await processSumupEvent(db as any, { id: "sale-event", event_type: "SALE" } as any, {} as any);
+  assertEquals(called, true); assertEquals(result.movements, 1);
 });

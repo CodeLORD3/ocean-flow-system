@@ -52,3 +52,5 @@
 - HACCP RPCs enforce rules server-side.
 - Caisa's time fixes never recompute attest or payroll: each `manual_stamp_audit` row starts `approval_status='pending'`, notifies `retro_approvers`, and `decide_manual_stamp` only records the decision (plus the paid-period retro decision) — Caisa asked for no automatic recalculation.
 - `EFTERJUSTERING` never exports without a mapped Fortnox code (409 + code input in Granska lön) — no guessed codes.
+
+- SumUp SALE uses a service-only atomic RPC; PAYMENT stays separate to avoid partial sales.

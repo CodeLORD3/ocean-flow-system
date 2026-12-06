@@ -201,15 +201,26 @@ export type SumupError = { status: number; code: string; message: string };
 export class SumupClient {
   constructor(private key: string) {}
 
-  private async get(path: string): Promise<any> {
+  private async request(path: string, body?: unknown, attempt = 0): Promise<any> {
     const res = await fetch(`${SUMUP_BASE}${path}`, {
-      headers: { Authorization: `Bearer ${this.key}`, Accept: "application/json" },
+      signal: AbortSignal.timeout(20000),
+      method: body === undefined ? "GET" : "POST",
+      headers: { Authorization: `Bearer ${this.key}`, Accept: "application/json", "Content-Type": "application/json", "User-Agent": "makrilltrade-sumup-sync/2.0" },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
+    if (res.status === 429 && attempt < 2) {
+      const retry = Number(res.headers.get("Retry-After"));
+      await res.body?.cancel();
+      await new Promise(resolve => setTimeout(resolve, Math.min(10000, Math.max(1000, (Number.isFinite(retry) ? retry * 1000 : 1000 * 2 ** attempt)))));
+      return this.request(path, body, attempt + 1);
+    }
     if (!res.ok) {
       const text = await res.text().catch(() => "");
       const code =
         res.status === 401 || res.status === 403
           ? "auth"
+          : res.status === 412
+            ? "user_agent"
           : res.status === 429
             ? "rate_limit"
             : res.status >= 500
@@ -218,11 +229,31 @@ export class SumupClient {
       const err: SumupError = {
         status: res.status,
         code,
-        message: text.slice(0, 400) || res.statusText,
+        message: text || res.statusText,
       };
       throw err;
     }
     return await res.json();
+  }
+
+  async searchSales(merchantCode: string, start: string, end: string, statuses = ["PAID", "CHARGED_BACK"]): Promise<any[]> {
+    const items: any[] = [];
+    let token: string | undefined;
+    for (let page = 0; page < 40; page++) {
+      const body = await this.request(`/v1.0/merchants/${encodeURIComponent(merchantCode)}/sales/search`, {
+        start_date: start, end_date: end, sale_statuses: ["CLOSED"],
+        payment_statuses: statuses, sales_channels: ["POS", "SOLO"],
+        pagination_limit: 25, ...(token ? { pagination_token: token } : {}),
+      });
+      items.push(...(body.items ?? []));
+      token = body.pagination_token;
+      if (!token) return items;
+    }
+    throw { status: 502, code: "pagination_limit", message: "Sales API har fler än 40 sidor; körningen är ofullständig." };
+  }
+
+  sale(merchantCode: string, id: string): Promise<any> {
+    return this.request(`/v1.0/merchants/${encodeURIComponent(merchantCode)}/sales/${encodeURIComponent(id)}`);
   }
 
   /**
@@ -240,7 +271,7 @@ export class SumupClient {
       `/v2.1/merchants/${encodeURIComponent(merchantCode)}/transactions/history` +
       `?limit=${limit}&changes_since=${encodeURIComponent(changesSince)}`;
     for (let page = 0; page < maxPages && path; page++) {
-      const body = await this.get(path);
+      const body = await this.request(path);
       const batch: any[] = body?.items ?? [];
       items.push(...batch);
       const next = (body?.links ?? []).find((l: any) => l?.rel === "next")?.href as
@@ -262,14 +293,14 @@ export class SumupClient {
 
   /** Fullt transaktionsobjekt med products[] och vat_rates[]. */
   transaction(merchantCode: string, id: string): Promise<any> {
-    return this.get(
+    return this.request(
       `/v2.1/merchants/${encodeURIComponent(merchantCode)}/transactions?id=${encodeURIComponent(id)}`,
     );
   }
 
   /** Kvittot: receipt_no och card_reader.code hämtas alltid härifrån. */
   receipt(merchantCode: string, id: string): Promise<any> {
-    return this.get(
+    return this.request(
       `/v1.1/receipts/${encodeURIComponent(id)}?mid=${encodeURIComponent(merchantCode)}`,
     );
   }
@@ -308,4 +339,54 @@ export function isOpenNow(
     return h * 60 + (m || 0);
   };
   return minutes >= toMin(row.open_time) && minutes <= toMin(row.close_time);
+}
+
+export function interpretSaleItem(raw: any) {
+  const unitId = raw.unit_of_measure?.unit_id ?? "";
+  const unknown = unitId.startsWith("weight.") && !["weight.kilogram", "weight.gram"].includes(unitId);
+  const quantity = Number(raw.quantity);
+  if (!Number.isFinite(quantity)) throw new Error("Ogiltig Sales-kvantitet");
+  return {
+    name: String(raw.name ?? ""), type: raw.type,
+    cleanName: parseNameWeight(String(raw.name ?? ""))?.cleanName ?? String(raw.name ?? "").trim(),
+    externalQuantity: quantity, quantity: unitId === "weight.gram" ? quantity / 1000 : quantity,
+    unit: unitId.startsWith("weight.") ? "kg" : "st", unknownUnit: unknown,
+    quantitySource: "sales_api", sku: raw.references?.sku ?? null,
+    catalogReference: raw.references?.catalog_reference ?? null, features: raw.features ?? [],
+    unitPriceMinor: raw.price?.unit_amount, lineTotalMinor: raw.price?.total_gross_amount_final,
+    vatRate: Number(raw.price?.taxes_final?.[0]?.percentage ?? 0) / 100000,
+  };
+}
+
+export function saleTransactionCode(sale: any): string | null {
+  for (const payment of sale.payments ?? []) {
+    const reference = String(payment.reference ?? "");
+    const match = /^(?:urn:sumup:charge:)?(T[A-Z0-9]{8,})(?:;\d+)?$/.exec(reference);
+    if (match) return match[1];
+  }
+  return null;
+}
+
+export function zurichDate(now = new Date()): string {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Zurich", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+export function zurichDayBounds(date: string) {
+  const midnight = (day: string) => {
+    const utc = Date.parse(day + "T00:00:00Z");
+    let guess = utc;
+    for (let i = 0; i < 3; i++) {
+      const parts = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Zurich", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).formatToParts(new Date(guess));
+      const get = (type: string) => parts.find(p => p.type === type)?.value ?? "00";
+      const rendered = Date.parse(`${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}:${get("second")}Z`);
+      guess += utc - rendered;
+    }
+    return new Date(guess).toISOString();
+  };
+  const next = new Date(Date.parse(date + "T00:00:00Z") + 86400000).toISOString().slice(0,10);
+  return { from: midnight(date), to: midnight(next) };
+}
+
+export function isZurichReconcileTime(now = new Date()): boolean {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Zurich", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now) === "03:30";
 }

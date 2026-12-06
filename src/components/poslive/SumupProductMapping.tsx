@@ -43,14 +43,8 @@ export function SumupProductMapping() {
     queryKey: ["sumup-map-products", term],
     enabled: term.trim().length >= 2,
     queryFn: async () => {
-      const { data } = await supabase
-        .from("products")
-        .select("id, name, sku, unit")
-        .eq("active", true)
-        .ilike("name", `%${term.trim()}%`)
-        .order("name")
-        .limit(12);
-      return data ?? [];
+      const responses = await Promise.all(["sku", "name"].map(field => supabase.from("products").select("id, name, sku, unit").eq("active", true).ilike(field, `%${term.trim()}%`).order("name").limit(12)));
+      return [...new Map(responses.flatMap(r => r.data ?? []).map(p => [p.id, p])).values()].slice(0, 12);
     },
   });
 
@@ -121,33 +115,35 @@ export function SumupProductMapping() {
         )}
         {rows.map((r) => (
           <div key={r.id} className="rounded-md border border-border/60 p-2 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-medium">{r.external_name}</span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="min-w-0 break-words font-medium">{r.external_name}</span>
               <span className="text-muted-foreground tabular-nums">
                 {r.unmatched_count} rader · {r.merchant_code ?? "—"}
               </span>
             </div>
 
+            <div className="break-all font-mono text-muted-foreground">SKU: {r.external_sku ?? "—"}<br />{r.catalog_reference ?? "Ingen katalogreferens"}</div>
             {openRow === r.id && (
               <div className="space-y-1.5">
                 <Input
                   autoFocus
                   value={search[r.id] ?? ""}
                   onChange={(e) => setSearch((s) => ({ ...s, [r.id]: e.target.value }))}
-                  placeholder="Sök produkt i Makrilltrade"
+                  placeholder="Sök SKU eller produktnamn"
                   className="h-8 text-xs"
                 />
                 {(products ?? []).map((p: any) => (
-                  <button
+                  <Button
+                    variant="ghost"
                     key={p.id}
                     onClick={() => confirm(r.id, p.id, p.unit)}
-                    className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left hover:bg-muted/60"
+                    className="h-auto flex w-full flex-wrap items-center justify-between gap-2 whitespace-normal rounded-md px-2 py-1 text-left hover:bg-muted/60"
                   >
                     <span>{p.name}</span>
                     <span className="font-mono text-muted-foreground">
                       {p.sku} · {p.unit}
                     </span>
-                  </button>
+                  </Button>
                 ))}
                 <Button size="sm" variant="ghost" className="h-7" onClick={() => setOpenRow(null)}>
                   Avbryt
@@ -206,10 +202,14 @@ export function SumupProductMapping() {
             )}
 
             {openRow !== r.id && newRow !== r.id && (
-              <div className="flex gap-1.5">
+              <div className="flex flex-wrap gap-1.5">
                 <Button size="sm" variant="outline" className="h-7" onClick={() => setOpenRow(r.id)}>
                   Koppla produkt
                 </Button>
+                <Button size="sm" variant="outline" className="h-7" disabled={mapProduct.isPending} onClick={async () => {
+                  try { await mapProduct.mutateAsync({ id: r.id, productId: null, unit: null, notStocked: true }); toast.success("Markerad som ej lagerförd"); }
+                  catch (e: any) { toast.error(e.message); }
+                }}>Ej lagerförd</Button>
                 <Button
                   size="sm"
                   variant="ghost"

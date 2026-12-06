@@ -378,6 +378,11 @@ export async function processSumupEvent(
   ev: SumupEventRow,
   m: SumupMerchantRow,
 ): Promise<ProcessResult> {
+  if (ev.event_type === "SALE") {
+    const { data, error } = await db.rpc("sumup_process_sale", { _event_id: ev.id });
+    if (error) throw error;
+    return data as ProcessResult;
+  }
   // Sätts när kvittohuvudet skapats, så en halvfärdig bokföring kan rullas
   // tillbaka i stället för att blockera omkörningen som "duplikat".
   let createdTxId: string | null = null;
@@ -635,7 +640,7 @@ export async function processSumupEvent(
 /** Bearbetar kön: alla köade händelser (valfritt för en handlare). */
 export async function processQueue(
   db: SupabaseClient,
-  opts: { merchantCode?: string | null; limit?: number; eventId?: string | null } = {},
+  opts: { merchantCode?: string | null; limit?: number; eventId?: string | null; mode?: "sales" | "transactions" } = {},
 ): Promise<ProcessResult[]> {
   let q = db
     .from("sumup_events")
@@ -643,7 +648,9 @@ export async function processQueue(
     .order("occurred_at", { ascending: true })
     .limit(opts.limit ?? 200);
   if (opts.eventId) q = q.eq("id", opts.eventId);
-  else q = q.eq("status", "koad");
+  else q = q.or("status.eq.koad,and(status.eq.fel,event_type.eq.SALE,attempts.lt.5)");
+  if (opts.mode === "sales") q = q.eq("event_type", "SALE");
+  if (opts.mode === "transactions") q = q.neq("event_type", "SALE");
   if (opts.merchantCode) q = q.eq("merchant_code", opts.merchantCode);
 
   const { data: events, error } = await q;
@@ -669,7 +676,8 @@ export async function processQueue(
       }
       merchants.set(ev.merchant_code, m as SumupMerchantRow);
     }
-    results.push(await processSumupEvent(db, ev, merchants.get(ev.merchant_code)!));
+    const merchant = merchants.get(ev.merchant_code);
+    if (merchant) results.push(await processSumupEvent(db, ev, merchant));
   }
   return results;
 }

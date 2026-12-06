@@ -94,3 +94,9 @@
 
 - [x] Omgång 3 HACCP: etiketter från parti, testmarkering, efterregistrerad temperatur (sidkontroll inloggad ej gjord)
 - [x] Chef/admin stämplar UT åt personal som glömt (Personalhub + Tider)
+
+## SumUp etapp S2
+- [x] Sales API: HTTP 200, 221 sökträffar/hämtade/köade, 0 fel; omkörning 0 nya och 221 duplikat.
+- [x] Atomisk SALE-bearbetning: 221 kvitton, 51 rörelser, 592 okopplade. Avstämning 74 kvitton och 5 070,96 CHF båda sidor, 0 diff. Två aktiva autentiserade jobb.
+- [x] SumUp-status, SKU-koppling och ej lagerförd; 29 tester och rollback-prov godkända; dokumenterade verkliga exempel.
+- [ ] Full inloggad SumUp-sidkontroll: inget appkonto matchar beställaren; inga rättigheter utökade. Separat TS-kontroll ej manuellt körd (automatiskt bygge utan fel).

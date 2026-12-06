@@ -11,6 +11,8 @@ const money = (minor: number, currency: string) =>
 
 const STATUS_LABEL: Record<string, string> = {
   unmatched: "Omatchad artikel",
+  okopplad: "Okopplad artikel",
+  okand_enhet: "Okänd viktenhet",
   unknown_quantity: "Okänd kvantitet",
 };
 
@@ -45,9 +47,9 @@ export function SumupLineReview() {
               const tx = l.pos_transactions ?? {};
               const currency = (tx.currency ?? "CHF").toUpperCase();
               return (
-                <div key={l.id} className="flex items-center justify-between gap-3 py-1.5">
+                <div key={l.id} className="flex flex-wrap items-center justify-between gap-3 py-1.5">
                   <div className="min-w-0">
-                    <p className="truncate text-foreground">{l.product_name || "—"}</p>
+                    <p className="break-words text-foreground">{l.product_name || "—"}</p>
                     <p className="font-mono tabular-nums text-[11px] text-muted-foreground">
                       {tx.occurred_at ? new Date(tx.occurred_at).toLocaleString("sv-SE") : "—"}
                       {tx.external_receipt_no ? ` · kvitto ${tx.external_receipt_no}` : ""}
