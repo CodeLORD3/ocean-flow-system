@@ -763,3 +763,40 @@ Beslut (Baldvin, 6 december 2026): "godis, specerier, bröd, alltså sånt som m
 **Borttagning i SumUp görs manuellt**: SumUps import kan inte radera artiklar, därför döljs de i kassan.
 
 Verklig GET MV3QH48B 6 december 2026 (ögonblicksbild 703 rader): 200, 703 rader, 163 uppdateringar, 0 nya, 540 dolda, 575 uteslutna på kategori.
+
+### Uppföljning S1g, 6 december 2026
+
+Verklig Butikspris-körning via befintlig `run_now` och därefter via panelens **Kör nu**, båda med tillfälligt administratörstestkonto: **0 publicerade, 428 hoppade, 67 stopp, `kategori_ej_kassa=2`**. Förslag: nytt 325, ändring 14, oförändrat 5, saknar kostnad 17, stopp 67. Brytaren ändrades inte. Inga prisrader publicerades.
+
+De två kategoriuteslutningarna gäller de rader som över huvud taget är aktuella för S1b:s förslagsmotor (kg eller styck med platshållarpris), inte alla katalogprodukter. Katalogen har samtidigt 575 kategoriuteslutna produkter.
+
+Den verkliga profilbundna SumUp-ögonblicksbilden hade **163 rader**, inläst 6 december 18:48:34 svensk tid, inte längre 703. Dess 47 ursprungliga kolumner rekonstruerades utan ändringar till en CSV och laddades upp i **Stäm av SumUp-fil**: **163 stämmer, 0 pris-/moms-/enhetsavvikelser, 0 saknade/okända/SKU-lösa, `outside_pos_count=0`**. Detta verifierar verklig filinläsning och nollresultatet, men inte ett positivt antal utanför sortimentet: den äldre 703-radersfilen behövs för ett sådant verkligt prov. De uppladdade `products_export_1_1.csv`/`products_export_1_3.csv` är Shopify-filer (85/54 kolumner), inte SumUp-filer, och användes inte. Ingen gammal export eller syntetisk rad presenterades som verklig SumUp-fil.
+
+## Etapp S4b: säljare per person
+
+**Villkor före start:** personalen ska informeras om individuppföljningen och frågan ska tas i samverkan (Baldvins villkor). Vyn innebär inte att detta redan har skett.
+
+`sumup_cashiers` har profil + SumUp `user_id` som primärnyckel, valfri label/person (`staff.id`), delad kassa, första/senaste försäljning, antal och uppdaterare. Läsning kräver admin/plattformsadmin/regionansvarig och profilens butiks-/bolagsåtkomst. Ändring går endast via `sumup_cashier_set`, admin/plattformsadmin med samma åtkomst; person måste tillhöra profilens butik **och** bolag. Delad kassa har aldrig personkoppling.
+
+SALE-registrering sker med `a_sumup_register_cashier` när `sumup_process_sale` skapar transaktionen, i samma transaktion och efter dess dubblettkontroll. Merchant kommer från SALE-händelsen, aldrig enbart butiken (flera profiler kan tillhöra samma butik). Kassören upsertas, antal räknas upp en gång och `cashier_id` får kopplad `staff.id`. Misslyckad bearbetning rullar tillbaka även kassörsregistreringen. PAYMENT utan SALE ingår inte i S4b:s kassörsregister eller uppföljning.
+
+Det äldre `cashier_id`-fältet hade en referens till `pos_cashiers`. Den ersattes av en källstyrd serverkontroll: SumUp kräver `staff.id` i rätt butik/bolag, andra kassor behåller sin referens till `pos_cashiers`. Skydd vid person-/kassörsborttagning bevarar referenserna. Inga befintliga andra-kassa-id:n konverteras och inga lagerflöden ändras.
+
+`sumup_cashier_backfill` kopplar bara tidigare NULL-id:n för profilens SALE-transaktioner och returnerar antalet. Ändrad/borttagen personkoppling nollställer tidigare person-id:n för exakt samma profil/kassör, så historiska köp aldrig ligger kvar på fel person. Återanrop ger 0 nya.
+
+**Systemstatus → SumUp-profiler → Kassörer**: namn/kort id, antal, svensk senaste-tid, etikett, personval begränsat till butik/bolag, Delad kassa, Spara och Koppla bakåt. Först sparas kopplingen, därefter kan historiken kopplas. Panelen visas för admin/plattformsadmin. Det valfria members-uppslaget har inte införts; etikett kan anges manuellt.
+
+**Kassa live → Säljare**: profil/butik och datum (innevarande vecka i profilens tidszon), kvitton, försäljning, snitt, rabatter, returantal/absolut returbelopp, CUSTOM-belopp/andel, rader och okopplade/andel; topp 15 kopplade kg-/styckprodukter samt butiksnummer och samma CSV-kolumner. Pengar visas i butikens valuta utan valutablandning, kg högst en decimal. Returer inkluderar negativa transaktioner och chargeback; chargeback-belopp räknas negativt i försäljningen även om råbeloppet är positivt. Testtransaktioner och parkerade köp utesluts. Rabatt hämtas från befintlig `discount_ore` utan uppskattning.
+
+`sumup_seller_report` gör samtliga åtkomstkontroller och aggregat på servern, ingen API-radgräns påverkar resultatet. Admin/plattformsadmin/regionansvarig ser inom befintlig butiks-/bolagsåtkomst. Vanlig personal får endast transaktioner med sitt eget kopplade `staff.id`, och ingen butikstotal för kollegorna. Ingen koppling = tom rapport och ingen säljarflik. `sumup_seller_access` styr endast flikens synlighet; rapportfunktionen kontrollerar själv behörigheten.
+
+### Verkliga acceptansbevis 6 december 2026
+
+- Backfyllning: **1 kassör MCNGCU6L**, id `84b9a3ff…`, **221 sales**, första 2 december 11:09:41, sista 5 december 15:54:27 Zürich-tid; **0 kassörer i övriga profiler**. PAYMENT-historiken har andra transaktioner, men räknas inte som SALE.
+- Zollikon 2–5 december före koppling: **Okopplad kassör 84b9a3ff**, **221 kvitton, 22 308,12 CHF, snitt 100,94 CHF, rabatter 0,00 CHF, returer 0 / 0,00 CHF, CUSTOM 4 935,00 CHF (22,1220 %), 764 okopplade av 815 rader (93,7423 %)**. Det är aktuella databasvärden, inte antaganden.
+- Topp 5 kopplade kg-produkter (visningsavrundning till en decimal): **Piggvar 8,8 kg; Torskrygg 2,9 kg; Rökt makrill 2,9 kg; Pilgrimsmusslor 0,6 kg; Rökta Räkor 0,4 kg**. Ingen lagerkvantitet ändrades.
+- Inloggat tillfälligt administratörskonto sparade Leonie Giertz (`54ca2b70…`) via panelen. **Före 0 personkopplade, Koppla bakåt 221, efter 221**, och säljarvyn läste tillbaka **Leonie Giertz** med oförändrade belopp. CSV laddades ner. Sedan sparades **Delad kassa, ingen person**, vilket nollställde **221** id:n: **efter 0 personkopplade**, `shared=true`, `staff_id=NULL`, `sale_count=221`.
+- Återställningsprov: ny test-SALE med känd koppling satte person-id direkt, ökade 221→222; ombearbetning ökade inte antalet igen. Test-SALE uteslöts från rapporten. Negativ/chargeback 100 CHF, rabatt 2,50 CHF och CUSTOM −100 CHF verifierades; alla teständringar rullades tillbaka. De fullständiga konkreta påståendena finns i `test/sumupCashiersRollback.sql`.
+- Verkligt personalrollprov utan koppling: `all=false`, `own=false`, HTTP 200 med **0 rapport-/kassörrader**; ändringsanrop gav **403 Endast administratör**. Egen-koppling-prov i återställd transaktion gav exakt en egen rad, `all=false`; fel butiks personkoppling nekades.
+- **72 av 72 berörda tester** passerade (8 nya säljaraggregattester samt samtliga katalog-/Butikspristester), liksom två återställda databasprov. Inloggad desktopvy och 390 px mobil kontrollerades, **ingen sidscroll och inga sidfel**. Automatiskt bygge: **build OK**. Full separat TypeScript-kontroll får inte köras manuellt i denna miljö; därför redovisas inte påhittat exit 0.
+- Slutstädning verifierad: **0 testpersonal, 0 testroller, 0 S4b-testhändelser/transaktioner och 0 personkopplade köp för den delade kassören**. Riktiga priskörningsloggar behölls. Det tillfälliga auth-testkontot avvecklas automatiskt av sessionsverktyget vid avslut.

@@ -35,6 +35,8 @@ import { PosHealthCard } from "@/components/poslive/PosHealthCard";
 import { PosLineReview } from "@/components/poslive/PosLineReview";
 import { PosPricePanel } from "@/components/poslive/PosPricePanel";
 import { useFxRate } from "@/hooks/useFxRate";
+import { useSellerAccess } from "@/hooks/useSumupSellers";
+import { SumupSellers } from "@/components/poslive/SumupSellers";
 
 
 const kr = (n: number) => Math.round(n).toLocaleString("sv-SE").replace(/\u00a0/g, " ");
@@ -78,6 +80,8 @@ export default function PosLive() {
   const [date, setDate] = useState(() => posDateIso());
   const [storeId, setStoreId] = useState<string | null>(null);
   const isToday = date === posDateIso();
+  const sellerAccess = useSellerAccess();
+  const showSellers = sellerAccess.data?.all || sellerAccess.data?.own;
 
   usePosRealtime(isToday);
   const { data: summary, isLoading } = usePosLiveSummary(date);
@@ -174,7 +178,7 @@ export default function PosLive() {
       </div>
 
       <Tabs defaultValue={new URLSearchParams(window.location.search).get("flik") ?? "live"}>
-        <TabsList>
+        <TabsList className="h-auto flex flex-wrap justify-start">
           <TabsTrigger value="live">Live</TabsTrigger>
           <TabsTrigger value="receipts">Kvitton</TabsTrigger>
           <TabsTrigger value="mapping">
@@ -187,9 +191,11 @@ export default function PosLive() {
           </TabsTrigger>
           <TabsTrigger value="prices">Priser</TabsTrigger>
           <TabsTrigger value="ops">Drift</TabsTrigger>
+          {showSellers && <TabsTrigger value="sellers">Säljare</TabsTrigger>}
 
         </TabsList>
 
+        {showSellers && <TabsContent value="sellers"><SumupSellers /></TabsContent>}
         <TabsContent value="live" className="space-y-4 mt-4">
           {(sums.length ? sums : [totals]).map((t) => {
             const cur = t.currency === "SEK" ? "kr" : t.currency;

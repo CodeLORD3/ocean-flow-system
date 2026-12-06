@@ -12,6 +12,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Plus, Pencil, KeyRound } from "lucide-react";
 import { toast } from "sonner";
 import { SumupRobotTokens } from "./SumupRobotTokens";
+import { SumupCashiers } from "./SumupCashiers";
 
 type Store = { id: string; name: string; legal_entity_id: string | null; currency: string | null; weather_timezone: string | null };
 type Draft = Pick<SumupMerchant, "merchant_code" | "label" | "store_id" | "api_key_env" | "external_payment_means" | "sales_sync_from" | "test_mode" | "active">;
@@ -88,6 +89,7 @@ export function SumupProfiles() {
       <p className="text-sm">{m.active ? "Aktiv" : "Inaktiv"} · {m.test_mode ? "Testläge" : "Skarp drift"} · Extern: {m.external_payment_means} · Från {new Date(m.sales_sync_from).toLocaleString("sv-SE")}</p>
       <div className="flex items-center justify-between gap-2"><Label htmlFor={`robot-${m.merchant_code}`}>Robot för katalogimport</Label><Switch id={`robot-${m.merchant_code}`} checked={!!m.catalog_robot_enabled} onCheckedChange={async v=>{const {error}=await supabase.rpc("sumup_set_catalog_robot",{_merchant_code:m.merchant_code,_enabled:v}); if(error) toast.error(error.message); await qc.invalidateQueries({queryKey:["sumup-health"]});}} /></div>
       {results[m.merchant_code] && <p role="status" className="break-words text-sm text-warning">{results[m.merchant_code]}</p>}
+      <SumupCashiers merchantCode={m.merchant_code} storeId={m.store_id} legalEntityId={m.legal_entity_id} timezone={m.timezone} />
     </div>)}
     <SumupRobotTokens merchants={data?.merchants ?? []} />
     {draft && <ProfileEditor initial={draft} stores={stores.data ?? []} onClose={()=>setDraft(null)} />}

@@ -918,6 +918,13 @@
       "when": 1796577384739,
       "tag": "0130_sumup_catalog_categories",
       "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1796580085463,
+      "tag": "0131_sumup_cashiers_and_seller_report",
+      "breakpoints": true
     }
   ]
 }

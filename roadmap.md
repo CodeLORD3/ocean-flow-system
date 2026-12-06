@@ -1,5 +1,13 @@
 # Roadmap
 
+## Begärd kontroll S1g och Etapp S4b
+- [x] Kör Butikspris på riktigt: 0 publicerade, 428 hoppade, 67 stopp, kategori_ej_kassa 2. Verklig sparad 163-raders SumUp-fil gav 163 stämmer och outside_pos_count 0.
+- [ ] Positivt outside_pos_count med verklig äldre export: väntar på SumUps 703-radersfil; den aktuella ögonblicksbilden har bara 163 sortimentsrader.
+- [x] S4b: kassörsregister, skyddade kopplings-/bakåtkopplingsfunktioner och registrering vid sale.
+- [x] S4b: profilpanel, rollskyddad säljarvy och CSV med produktdetaljer.
+- [x] S4b: 221 verkliga köp/22 308,12 CHF, koppla 0→221→0 och delad kassa återställd; rollprov och två rollback-prov passerade; 72 tester och build OK. Teståtkomst/personpost städade, 0 testhändelser/transaktioner kvar.
+- [ ] S4b full separat TypeScript-kontroll: manuellt kommando förbjudet i miljön, ingen verifierad exit 0.
+
 ## Butikspris S1b
 - [x] Gemensam kostnads-/momsberäkning, slutavrundning, stoppregler och kategori-TG; inga TG-rader seedade.
 - [x] Adminpanel, atomisk publicering via pos_publish_prices med historik/logg, avstängd 05:10-körning id 66; skipped och false verifierat.

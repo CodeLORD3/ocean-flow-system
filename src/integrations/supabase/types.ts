@@ -15373,13 +15373,6 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "pos_transactions_cashier_id_fkey"
-            columns: ["cashier_id"]
-            isOneToOne: false
-            referencedRelation: "pos_cashiers"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "pos_transactions_legal_entity_id_fkey"
             columns: ["legal_entity_id"]
             isOneToOne: false
@@ -22180,6 +22173,68 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      sumup_cashiers: {
+        Row: {
+          first_seen_at: string
+          label: string | null
+          last_seen_at: string
+          merchant_code: string
+          sale_count: number
+          shared: boolean
+          staff_id: string | null
+          updated_at: string
+          updated_by: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          first_seen_at: string
+          label?: string | null
+          last_seen_at: string
+          merchant_code: string
+          sale_count?: number
+          shared?: boolean
+          staff_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          user_id: string
+        }
+        Update: {
+          first_seen_at?: string
+          label?: string | null
+          last_seen_at?: string
+          merchant_code?: string
+          sale_count?: number
+          shared?: boolean
+          staff_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sumup_cashiers_merchant_code_fkey"
+            columns: ["merchant_code"]
+            isOneToOne: false
+            referencedRelation: "sumup_merchants"
+            referencedColumns: ["merchant_code"]
+          },
+          {
+            foreignKeyName: "sumup_cashiers_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sumup_cashiers_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff_access"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       sumup_catalog_audits: {
         Row: {
@@ -29094,6 +29149,24 @@ export type Database = {
           waste_qty: number
         }[]
       }
+      sumup_cashier_admin: {
+        Args: { _merchant_code: string }
+        Returns: undefined
+      }
+      sumup_cashier_backfill: {
+        Args: { _merchant_code: string; _user_id: string }
+        Returns: number
+      }
+      sumup_cashier_set: {
+        Args: {
+          _label: string
+          _merchant_code: string
+          _shared: boolean
+          _staff_id: string
+          _user_id: string
+        }
+        Returns: Json
+      }
       sumup_catalog_log_panel_export: {
         Args: {
           _excluded: Json
@@ -29151,6 +29224,11 @@ export type Database = {
       sumup_save_merchant: {
         Args: { _confirm_nimpos?: boolean; _row: Json }
         Returns: string
+      }
+      sumup_seller_access: { Args: Record<PropertyKey, never>; Returns: Json }
+      sumup_seller_report: {
+        Args: { _from: string; _merchant_code: string; _to: string }
+        Returns: Json
       }
       sumup_set_catalog_category: {
         Args: { _category: string; _in_pos: boolean }
