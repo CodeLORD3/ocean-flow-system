@@ -29,6 +29,7 @@ import {
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { authenticateCronRequest } from "../_shared/cron-auth.ts";
 import { processQueue } from "../_shared/sumup-process.ts";
+import { fetchMemberLabels } from "../_shared/sumupMembers.ts";
 import { z } from "npm:zod@3";
 
 const json = (body: unknown, status = 200) =>
@@ -388,7 +389,7 @@ Deno.serve(async (req) => {
   } catch (_e) {
     body = {};
   }
-  const parsed = z.object({ action: z.enum(["poll", "probe", "probe_sale", "health", "dry_run_sale"]).default("poll"),
+  const parsed = z.object({ action: z.enum(["poll", "probe", "probe_sale", "health", "dry_run_sale", "members"]).default("poll"),
     mode: z.enum(["sales", "transactions"]).default("sales"), merchant_code: z.string().min(1).max(64).optional(),
     sale_id: z.string().min(1).max(255).optional(), transaction_id: z.string().min(1).max(255).optional(),
     start_date: z.string().datetime({ offset: true }).optional(), end_date: z.string().datetime({ offset: true }).optional(),
@@ -401,6 +402,32 @@ Deno.serve(async (req) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const serviceRequest = !!serviceKey && req.headers.get("Authorization") === `Bearer ${serviceKey}`;
   if (action !== "dry_run_sale" && (action === "probe" || action === "probe_sale" || action === "health" || (cronFailure && !serviceRequest)) && !(await requireStaff(req, db)) && !(await requireAdmin(req, db))) return json({ error: "unauthorized" }, 401);
+
+  if (action === "members") {
+    if (!(await requireAdmin(req, db))) return json({ error: "Endast administratör" }, 403);
+    if (!body.merchant_code) return json({ error: "merchant_code krävs" }, 400);
+    const scoped = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_ANON_KEY") ?? "", {
+      global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } }, auth: { persistSession: false },
+    });
+    const { error: accessError } = await scoped.rpc("sumup_cashier_admin", { _merchant_code: body.merchant_code });
+    if (accessError) return json({ error: "Ingen åtkomst till profilen" }, 403);
+    const { data: merchant } = await db.from("sumup_merchants").select("*").eq("merchant_code", body.merchant_code).maybeSingle();
+    if (!merchant) return json({ error: "Okänd profil" }, 404);
+    const key = keyFor(merchant);
+    if (!key) return json({ requires_permission: true, message: "kräver behörighet", updated: 0 });
+    try {
+      const result = await fetchMemberLabels(body.merchant_code, key);
+      if (result.requires_permission) return json({ requires_permission: true, message: "kräver behörighet", http_status: result.http_status, updated: 0 });
+      let updated = 0;
+      for (const member of result.labels) {
+        const { data, error } = await db.from("sumup_cashiers").update({ label: member.label, updated_at: new Date().toISOString() })
+          .eq("merchant_code", body.merchant_code).eq("user_id", member.user_id).select("user_id");
+        if (error) throw new Error("Kunde inte spara kassörens namn");
+        updated += data?.length ?? 0;
+      }
+      return json({ http_status: result.http_status, updated, requires_permission: false });
+    } catch { return json({ error: "Kunde inte hämta medlemsnamn" }, 502); }
+  }
 
   if (action === "dry_run_sale") {
     if (!(await requireAdmin(req, db))) return json({ error: "Endast administratör" }, 403);

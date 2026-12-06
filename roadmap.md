@@ -1,8 +1,15 @@
 # Roadmap
 
+## S4b komplettering
+- [ ] Full projekt-typkontroll: blockerad av miljöns förbud mot manuell typkontroll; sparade checks saknar typresultat. Automatisk byggstatus godkänd.
+- [x] Aktuell säljarvy 2–5 december: 221 kvitton/22 308,12 CHF; nytt SALE-rollbackprov 221→222→221; personalrollprov 0 rader/403 vid ändring.
+- [x] Driftsatt bearbetning och members-uppslag; live-kassörstrigger verifierad. Eriksbergs members kräver behörighet, 0 uppdaterade (nyckel saknas).
+- [x] Femraders 47-kolumns avstämningsprov: 3 stämmer, 2 utanför kassasortimentet. Syntetisk fixtur behållen; verklig snapshot fortsatt 163 rader.
+- [x] Dokumenterade bevis, 77 klienttester + 39 Deno-prov godkända och prov städade; git-statistik redovisas vid leverans.
+
 ## Begärd kontroll S1g och Etapp S4b
 - [x] Kör Butikspris på riktigt: 0 publicerade, 428 hoppade, 67 stopp, kategori_ej_kassa 2. Verklig sparad 163-raders SumUp-fil gav 163 stämmer och outside_pos_count 0.
-- [ ] Positivt outside_pos_count med verklig äldre export: väntar på SumUps 703-radersfil; den aktuella ögonblicksbilden har bara 163 sortimentsrader.
+- [x] Positivt outside_pos_count enligt godkänt alternativ i S4b-kompletteringen: syntetisk 47-kolumns femradersfil gav 2. Ingen verklig äldre 703-radersfil hittades.
 - [x] S4b: kassörsregister, skyddade kopplings-/bakåtkopplingsfunktioner och registrering vid sale.
 - [x] S4b: profilpanel, rollskyddad säljarvy och CSV med produktdetaljer.
 - [x] S4b: 221 verkliga köp/22 308,12 CHF, koppla 0→221→0 och delad kassa återställd; rollprov och två rollback-prov passerade; 72 tester och build OK. Teståtkomst/personpost städade, 0 testhändelser/transaktioner kvar.
