@@ -186,7 +186,7 @@ Systemstatus:
   returer som motrörelse, live i Översikt.
 - **Etapp 5**: skarpa nycklar och verifiering mot en hel handelsdag.
 
-## 10. Etapp 3, CHF-priser och katalogutbyte (klar)
+## 10. Äldre katalogutbyte (ersatt av Etapp S1 nedan)
 
 `price_lists.currency` (standard SEK) sätts automatiskt till CHF för Zollikon.
 Momsen sätts per rad ur `vat_rates` för bolaget: Componia AG har 2,6 % som
@@ -506,3 +506,127 @@ men rapportens manuella gross_sales och receipt_count skrevs inte över.
 - Jobben lästes via plattformens säkra schemalista (direkt cron.job är spärrad):
   sumup-sales-poll `*/5 * * * *`, active=true; sumup-nattavstamning
   `30 1,2 * * *`, active=true. Inga jobbscheman ändrades.
+
+
+## Etapp S1: Katalog
+
+### Datakälla och profil
+
+**Priser → Katalog SumUp** i Kassa live använder vald `sumup_merchants`-profil, även när den är inaktiv eller i testläge. Butik, bolag och valuta kommer från `stores` (`store_id`, `legal_entity_id`, `currency`); en aktiv `pos_price_lists` väljs på butikens `country`. Vid flera aktiva listor väljs den senast skapade, därefter id för stabilt urval. Publiceringsdatum är senaste `pos_price_list_items.published_at` i listan. Alla större läsningar är paginerade med stabil ordning.
+
+- En rad per produkt i `pos_price_list_items`, endast `products.active=true`.
+- Gällande `pos_store_price_overrides` för vald butik går före `price_inc_vat`; `valid_from` och `valid_to` prövas mot dagens datum i profilens tidszon, inklusive öppet slutdatum. Senaste giltiga startdatum prioriteras.
+- Moms kommer från `resolveVatRate` med gällande `vat_rates`, bolag före globala regler, och **products.category**, aldrig listans `vat_category`. Sverige: 6 % standard till 2027-12-31, 25 % Emballage & Förbrukning och Städ & Hushåll, 12 % Servering på plats. CHF använder bolagets 2,6/8,1 %.
+- Uteslutningar räknas exklusivt i ordningen **inaktiv → saknar SKU → pris ≤ 1**. Saknar pris visar namn, SKU, kategori, enhet, `day_price` (inköpspris/kg) och `retail_suggested`, kategorisorterat. Ingen prisberäkning eller prisändring görs.
+- CSV-byggaren stoppar en medföljande rad utan SKU eller dubblerad SKU efter trimning/skiftlägesnormalisering. Uteslutna SKU-lösa produkter följer inte med i filen.
+
+### Aktuell kolumnmall och fyllning
+
+`SUMUP_IMPORT_HEADER` i `src/lib/sumupCatalog.ts` är den enda kolumndefinitionen: exakt 39 kolumner, ordning och stavning enligt headern i acceptansbeviset nedan.
+
+- Item name = produktnamn; Price = pris inklusive moms, punkt och två decimaler; Tax rate (%) = procentsats med punkt.
+- Unit = `weight.kilogram` för `kg`, annars tom. SKU = Makrilltrades SKU; Barcode bara vid exakt 8 eller 13 siffror (inledande nollor bevaras).
+- Category = produktkategori; Image 1 = produktens `image_url` endast med `https://`.
+- On sale in Online Store?, Track inventory? och Display item in Online Store? = `No`.
+- Variations, samtliga Option-fält, Is variation visible, Regular price, takeaway-fälten, Quantity, Low stock threshold, Modifiers, Description, Display colour, Image 2–7, SEO och Shipping weight är tomma. En artikel per SKU, inga varianter.
+- UTF-8 med BOM, komma som separator, CRLF; fält med komma, citattecken eller radbrytning citeras och interna citattecken dubbleras. Filnamn: `sumup-katalog-<store_code>-<YYYY-MM-DD>.csv` i profilens lokala datum. Tom lista ger en header-only CSV, inte fel.
+
+### Avstämning och arbetsgång
+
+1. Välj profil och ladda ner CSV.
+2. Importera i **me.sumup.com** med SumUps kolumnmappning.
+3. Exportera katalogen tillbaka från SumUp (CSV eller XLSX).
+4. Ladda upp filen i samma profil och stäm av.
+
+SumUp har inget katalog-API. Importmallen saknar id-kolumn; befintliga artiklar uppdateras via **exportera, ändra, ladda upp**, inte en förmodad SKU-upsert i ett API. Zollikons befintliga `FZ-000xxx`-SKU:er måste bytas till Makrilltrades SKU innan SKU-avstämningen fungerar där.
+
+Både äldre mall (Item name, Variant name, SKU, Price, Tax rate (%)) och den nya mallen läses efter exakta kolumnnamn. SKU-matchning är skiftlägesokänslig och trimmad, inte namnmatchning. Utfallet är stämmer, prisavvikelse (högst 0,01 tillåts), momsavvikelse, kg-enhetsavvikelse i båda riktningarna, saknas i SumUp, okänd SKU i SumUp och SumUp-rad utan SKU. Flera avvikelser på samma artikel räknas var för sig. Kända SKU:er som inte ingår i exporten visas separat, inte som okända produkter.
+
+`sumup_catalog_audits` sparar vald profils merchant, butik, bolag, valuta och samtliga avvikelsedetaljer; nya räknare `vat_diff_count`, `unit_diff_count`, `missing_sku_count` är additiva och gamla kolumner har inte ändrats. Historiken filtreras per merchant. Rader utan/med okänd SKU visas med namn och kan kopplas efter uttryckligt produktval via befintlig `sumup_product_map` och befintlig kopplingsfunktion; ingen automatisk mappning görs vid filinläsning. En befintlig annan produktkoppling skrivs inte över. Koppling ändrar inte SKU i SumUp: den måste rättas där innan SKU-avstämningen stämmer.
+
+### Verkliga acceptansbevis 6 december 2026
+
+**MRH1WK0Q / Eriksberg**, verklig fil nedladdad i den inloggade appen:
+
+| Mått | Antal |
+|---|---:|
+| Rader i CSV (exklusive header) | 699 |
+| Kg-rader med Unit weight.kilogram | 82 |
+| Rader med Barcode | 524 |
+| Moms 6 % | 689 |
+| Moms 12 % | 0 |
+| Moms 25 % | 10 |
+| Uteslutna: saknar SKU | 0 |
+| Uteslutna: platshållarpris ≤ 1 | 612 |
+| Uteslutna: inaktiva | 49 |
+
+Totalt 1 360 prisrader = 699 exporterade + 612 platshållare + 49 inaktiva; 347 av platshållarna är kg-rader. Prislista Sverige butikspris publicerad 2026-12-03 15:29:26 Stockholm. Filen `sumup-katalog-eriksberg-2026-12-06.csv` återinlästes via panelen: **699 stämmer**, samtliga avvikelser och saknade **0**; auditrad `a445be30-0dee-4cfe-9220-22fdf9ea5c38` sparades och lästes tillbaka innan provstädning.
+
+Header och fyra verkliga datarader, ordagrant (kg, styck/EAN13, moms25, bild):
+
+```csv
+Item name,Variations,Option set 1,Option 1,Option set 2,Option 2,Option set 3,Option 3,Option set 4,Option 4,Is variation visible,Price,On sale in Online Store?,Regular price,Tax rate (%),Set up different prices and VAT for takeaway,Take away price,Takeaway tax rate,Unit,Track inventory?,Quantity,Low stock threshold,SKU,Barcode,Modifiers,Description,Category,Display colour in POS checkout,Image 1,Image 2,Image 3,Image 4,Image 5,Image 6,Image 7,Display item in Online Store?,SEO title,SEO Description,Shipping weight [kg]
+Laxpaté,,,,,,,,,,,380.77,No,,6,,,,weight.kilogram,No,,,DE-001,2000000003290,,,Delikatesser,,https://jhb.se/storage/51431D54B2A9B76EAF36167B0B7AEBB482152100F6DEC1D7C00B75F1997E8970/c6600f14b57145f389c41b719341992a/500-500-0-png.Png/media/f1e4a9b2c93243658ee7d2fdc5c2725c/B1187_Laxpat%C3%A9.png,,,,,,,No,,,
+Bikarbonat Dr.Oetker 200g,,,,,,,,,,,4.50,No,,6,,,,,No,,,BRO-025,5701073061039,,,Bröd & Bakverk,,https://cdn.shopify.com/s/files/1/0789/9417/8386/files/BikarbonatDr.Oetker160g.webp?v=1710661067,,,,,,,No,,,
+Islåda 20kg,,,,,,,,,,,65.00,No,,25,,,,,No,,,EM-002,2000000002309,,,Emballage & Förbrukning,,,,,,,,,No,,,
+Blåbärspaj Frödinge 400g,,,,,,,,,,,6.80,No,,6,,,,,No,,,BRO-045,7310890201191,,,Bröd & Bakverk,,https://cdn.shopify.com/s/files/1/0789/9417/8386/files/BlabarspajFrodinge420g.webp?v=1706226488,,,,,,,No,,,
+```
+
+**Syntetiskt sjuradersprov**, samma aktuella mall, referens av sex verkliga Makrilltrade-artiklar: BRO-025, BRO-045, BRO-048, BRO-013, DE-001, BRO-014. Tre oförändrade rader, BRO-013 pris +1,00, DE-001 saknad kg-enhet, en syntetisk okänd SKU, en syntetisk rad utan SKU; BRO-014 utelämnad. Filen lästes av den riktiga parsern och avstämningen sparades via den inloggade klienten. Auditrad `7f3a91c0-2f69-469c-9aba-81d3664da51e`, återläst ur databasen:
+
+```json
+{
+  "reference_skus": [
+    "BRO-025",
+    "BRO-045",
+    "BRO-048",
+    "BRO-013",
+    "DE-001",
+    "BRO-014"
+  ],
+  "sumup_rows": 7,
+  "audit": {
+    "id": "7f3a91c0-2f69-469c-9aba-81d3664da51e",
+    "merchant_code": "MRH1WK0Q",
+    "store_id": "4d208dcf-cfc0-4724-b2bd-80e72a8337c8",
+    "legal_entity_id": "fsab-se",
+    "row_count": 8,
+    "matched_count": 3,
+    "price_diff_count": 1,
+    "vat_diff_count": 0,
+    "unit_diff_count": 1,
+    "missing_sku_count": 1,
+    "missing_in_pos_count": 1,
+    "missing_in_erp_count": 1
+  }
+}
+```
+
+`row_count=8` betyder sju uppladdade rader plus den saknade referensartikeln. **3 stämmer, 1 pris, 0 moms, 1 enhet, 1 okänd SKU, 1 utan SKU, 1 saknas i SumUp.** Referensen var uttryckligen sex artiklar, inte hela 699-raderskatalogen. Samma sjuradersfil uppladdad via panelen mot hela Eriksberg-katalogen gav korrekt **694 saknade**, 3 stämmer och samma övriga avvikelser; auditrad `41843348-1846-43bd-882b-0f973220b979`, `row_count=701`. Det fulla panelprovet redovisas inte som endast en saknad artikel.
+
+**MCNGCU6L / Zollikon:** verklig profilswitch i panelen och CSV-nedladdning gav **0 datarader**, prislista Zollikon butikspris med 0 prisrader, inget fel. Inga schweiziska priser skapades.
+
+**Verifiering:** 17 riktade tester godkända. Inloggat prov med separat tillfälligt testkonto: export → återinläsning → sparad historik; syntetisk fil → avvikelselista → uttrycklig koppling av testartikeln till DE-001, återläst i befintlig mappning. Mobil 360/390/430 och desktop 1280 px: inget sidöverhäng, inga JavaScript-fel. Provrader, testkoppling och teståtkomst har tagits bort efter verifieringen; inga produktpriser, lager eller försäljningsrader ändras. Ingen faktisk import i SumUps externa konto har gjorts.
+
+**Full projekt-TypeScript-kontroll kan inte köras manuellt i miljön** och är därför inte redovisad som godkänd. Senaste automatiska kontroll före rapporten: `build OK` (2026-12-06 13:50:21 UTC); det ersätter inte den separat begärda fulla typkontrollen.
+
+**Omfattning:** katalogbibliotek + katalogtest, kataloghook, katalogpanel, denna dokumentation och katalogmigrationen. Plattformen uppdaterar även migrationsjournal/snapshot och exakt nio typdeklarationsrader för de tre nya räknarna. Projektets obligatoriska `roadmap.md` dokumenterar uppgiften. Inga filer i prismodulen, Nimpos-, Shopify-, Fortnox- eller lagerflödena ändras. Git-statistik för hela ändringen redovisas nedan efter slutkontrollen.
+
+
+Git-statistik (`git diff --cached --stat`, alla ändringar inklusive nya filer; före detta statistikavsnitt):
+
+```text
+ docs/sumup-integration.md                          | 107 ++++++-
+ .../0125_sumup_catalog_audit_counters.sql          |   7 +
+ drizzle/migrations/meta/0125_snapshot.json         |  18 ++
+ drizzle/migrations/meta/_journal.json              |   7 +
+ roadmap.md                                         |   6 +
+ src/components/poslive/SumupCatalogPanel.tsx       | 335 ++++++--------------
+ src/hooks/useSumupCatalog.ts                       | 153 ++++------
+ src/integrations/supabase/types.ts                 |   9 +
+ src/lib/sumupCatalog.test.ts                       | 105 +++++++
+ src/lib/sumupCatalog.ts                            | 339 +++++++++++++--------
+ 10 files changed, 611 insertions(+), 475 deletions(-)
+```
+
+Utöver den begärda katalog-/migrationsomfattningen ändras alltså enbart obligatorisk uppgiftslista och automatiskt genererade migrationstillbehör/typer; ingen orelaterad funktionskod ändras. Root AGENTS.md kunde inte utökas eftersom dess befintliga storleksbudget är full; katalogens arkitektur dokumenteras i detta avsnitt.

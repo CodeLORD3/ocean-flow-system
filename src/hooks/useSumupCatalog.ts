@@ -1,119 +1,76 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { resolveVatRate, type VatRateRow } from "@/lib/vatRates";
-import type { CatalogDiff, CatalogRow } from "@/lib/sumupCatalog";
+import { catalogAuditValues, catalogDate, fetchSumupCatalog, fetchSumupCatalogProfiles, type CatalogDiff, type CatalogProfile } from "@/lib/sumupCatalog";
+import type { Tables } from "@/integrations/supabase/types";
+import { useSumupMapProduct } from "@/hooks/useSumupHealth";
 
-/** Bolaget och butiken som säljer i CHF via SumUp. */
-export const CH_ENTITY_ID = "fsab-ch";
-
-export type SumupCatalogAudit = {
-  id: string;
-  merchant_code: string;
-  legal_entity_id: string | null;
-  currency: string;
-  source_filename: string | null;
-  row_count: number;
-  matched_count: number;
-  price_diff_count: number;
-  missing_in_pos_count: number;
-  missing_in_erp_count: number;
-  details: any;
-  created_at: string;
-};
-
-/**
- * Aktuellt CHF-sortiment för Zollikon: senaste prislistan per produkt ur den
- * kassamarkerade prislistan för det schweiziska bolaget, med moms per kategori.
- */
-export function useChCatalog(entityId = CH_ENTITY_ID) {
-  return useQuery({
-    queryKey: ["ch-catalog", entityId],
-    queryFn: async (): Promise<{ rows: CatalogRow[]; currency: string; listName: string | null }> => {
-      const { data: lists, error: lerr } = await (supabase as any)
-        .from("price_lists")
-        .select("id, name, currency, valid_from, pos_enabled, legal_entity_id")
-        .eq("legal_entity_id", entityId)
-        .eq("pos_enabled", true)
-        .order("valid_from", { ascending: false })
-        .limit(1);
-      if (lerr) throw lerr;
-      const list = (lists ?? [])[0];
-      if (!list) return { rows: [], currency: "CHF", listName: null };
-
-      const { data: items, error: ierr } = await (supabase as any)
-        .from("price_list_items")
-        .select("product_id, product_name, sku, unit, category, price, vat_rate, pos_enabled")
-        .eq("price_list_id", list.id)
-        .order("sort_order");
-      if (ierr) throw ierr;
-
-      const { data: vats } = await (supabase as any)
-        .from("vat_rates")
-        .select("legal_entity_id, category, rate");
-
-      const currency = (list.currency ?? "CHF").toUpperCase();
-      const rows: CatalogRow[] = (items ?? [])
-        .filter((i: any) => i.pos_enabled !== false)
-        .map((i: any) => ({
-          product_id: i.product_id,
-          name: i.product_name,
-          sku: i.sku,
-          unit: i.unit,
-          category: i.category,
-          price: Number(i.price ?? 0),
-          vat_rate:
-            i.vat_rate != null
-              ? Number(i.vat_rate)
-              : resolveVatRate((vats ?? []) as VatRateRow[], entityId, i.category, currency),
-        }));
-      return { rows, currency, listName: list.name };
-    },
-  });
+export type SumupCatalogAudit = Tables<"sumup_catalog_audits">;
+export function useSumupCatalogProfiles() {
+  return useQuery({ queryKey: ["sumup-catalog-profiles"], queryFn: () => fetchSumupCatalogProfiles(supabase) });
 }
-
-export function useSumupCatalogAudits(limit = 10) {
+export function useSumupCatalog(profile: CatalogProfile | undefined) {
   return useQuery({
-    queryKey: ["sumup-catalog-audits", limit],
+    queryKey: ["sumup-catalog", profile?.merchant_code, profile?.store_id, profile?.country, profile?.currency, profile?.legal_entity_id, profile ? catalogDate(profile) : null],
+    enabled: !!profile,
     queryFn: async () => {
-      const { data, error } = await (supabase as any)
-        .from("sumup_catalog_audits")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(limit);
-      if (error) throw error;
-      return (data ?? []) as SumupCatalogAudit[];
+      if (!profile) throw new Error("Välj SumUp-profil.");
+      return fetchSumupCatalog(supabase, profile);
     },
   });
 }
-
-/** Sparar en katalogavstämning så avvikelserna finns kvar i historiken. */
+export function useSumupCatalogAudits(merchantCode: string | undefined, limit = 10) {
+  return useQuery({
+    queryKey: ["sumup-catalog-audits", merchantCode, limit], enabled: !!merchantCode,
+    queryFn: async () => {
+      if (!merchantCode) return [];
+      const { data, error } = await supabase.from("sumup_catalog_audits").select("*").eq("merchant_code", merchantCode).order("created_at", { ascending: false }).limit(limit);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
 export function useSaveCatalogAudit() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: {
-      merchantCode: string;
-      storeId?: string | null;
-      currency: string;
-      filename: string | null;
-      diff: CatalogDiff;
-    }) => {
-      const { data: auth } = await supabase.auth.getUser();
-      const { error } = await (supabase as any).from("sumup_catalog_audits").insert({
-        merchant_code: input.merchantCode,
-        legal_entity_id: CH_ENTITY_ID,
-        store_id: input.storeId ?? null,
-        currency: input.currency,
-        source_filename: input.filename,
-        row_count: input.diff.rows.length,
-        matched_count: input.diff.matched,
-        price_diff_count: input.diff.priceDiff,
-        missing_in_pos_count: input.diff.missingInPos,
-        missing_in_erp_count: input.diff.missingInErp,
-        details: input.diff.rows.filter((r) => r.kind !== "ok").slice(0, 500),
-        created_by: auth.user?.id ?? null,
-      });
+    mutationFn: async (input: { profile: CatalogProfile; filename: string; diff: CatalogDiff }) => {
+      const { data: auth, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!auth.user) throw new Error("Logga in för att spara avstämningen.");
+      const { data, error } = await supabase.from("sumup_catalog_audits").insert(catalogAuditValues(input.profile, input.filename, input.diff, auth.user.id)).select("*").single();
       if (error) throw error;
+      return data;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["sumup-catalog-audits"] }),
+  });
+}
+
+/** Only an explicit human selection may create or change a product mapping. */
+export function useCatalogMapProduct() {
+  const mapProduct = useSumupMapProduct();
+  return useMutation({
+    mutationFn: async (input: { merchantCode: string; name: string; sku: string | null; productId: string; unit: string }) => {
+      const nameKey = input.name.replace(/\s+/g, " ").trim().toLowerCase();
+      if (!nameKey) throw new Error("SumUp-raden saknar artikelnamn. Rätta raden i SumUp.");
+      const { data: existing, error } = await supabase.from("sumup_product_map").select("id,product_id").eq("merchant_code", input.merchantCode).eq("external_name_key", nameKey).maybeSingle();
+      if (error) throw error;
+      if (existing?.product_id && existing.product_id !== input.productId) throw new Error("Namnet har redan en annan koppling. Granska den befintliga kopplingen i Mappning.");
+      let id = existing?.id;
+      if (!id) {
+        const { data, error: insertError } = await supabase.from("sumup_product_map").insert({ merchant_code: input.merchantCode, external_name: input.name, external_sku: input.sku }).select("id").single();
+        if (insertError) throw insertError;
+        id = data.id;
+      }
+      await mapProduct.mutateAsync({ id, productId: input.productId, unit: input.unit });
+    },
+  });
+}
+
+export function useCatalogMappingSearch(term: string) {
+  return useQuery({ queryKey: ["sumup-catalog-mapping-search", term], enabled: term.trim().length >= 2,
+    queryFn: async () => {
+      const results = await Promise.all(["sku", "name"].map(field => supabase.from("products").select("id,name,sku,unit").eq("active", true).ilike(field, `%${term.trim()}%`).order("name").limit(12)));
+      for (const result of results) if (result.error) throw result.error;
+      return [...new Map(results.flatMap(r => r.data ?? []).map(p => [p.id, p])).values()].slice(0, 12);
+    },
   });
 }

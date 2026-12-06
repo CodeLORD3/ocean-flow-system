@@ -1,266 +1,117 @@
 import { useRef, useState } from "react";
 import { Download, FileUp, Loader2, Tags } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
-import {
-  buildSumupCatalogCsv,
-  diffCatalog,
-  downloadCsv,
-  parseSumupCatalogFile,
-  type CatalogDiff,
-} from "@/lib/sumupCatalog";
-import {
-  useChCatalog,
-  useSaveCatalogAudit,
-  useSumupCatalogAudits,
-} from "@/hooks/useSumupCatalog";
-import { useSumupHealth } from "@/hooks/useSumupHealth";
+import { buildSumupImportCsv, diffCatalog, downloadCsv, parseSumupCatalogFile, sumupCatalogFilename, validateSumupExport, type CatalogDiff, type CatalogDiffRow } from "@/lib/sumupCatalog";
+import { useCatalogMapProduct, useCatalogMappingSearch, useSumupCatalog, useSumupCatalogProfiles, useSaveCatalogAudit, useSumupCatalogAudits } from "@/hooks/useSumupCatalog";
 
-const money = (n: number | null | undefined, cur: string) =>
-  n == null
-    ? "—"
-    : `${n.toLocaleString("sv-SE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${cur}`;
+const money = (n: number | null | undefined, currency: string) => n == null ? "—" : `${n.toLocaleString("sv-SE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
+const KIND_LABEL: Record<string, string> = { ok: "Stämmer", pris: "Prisavvikelse", moms: "Momsavvikelse", enhet: "Enhetsavvikelse", saknas_i_kassan: "Saknas i SumUp", saknas_i_erp: "Okänd SKU i SumUp", saknar_sku: "Utan SKU i SumUp", utanfor_export: "Känd SKU, utesluten ur exporten" };
+const errorMessage = (error: unknown) => error instanceof Error ? error.message : "Ett fel inträffade.";
 
-const KIND_LABEL: Record<string, string> = {
-  ok: "Stämmer",
-  pris: "Prisavvikelse",
-  saknas_i_kassan: "Saknas i kassan",
-  saknas_i_erp: "Saknas i Makrilltrade",
-};
-
-/**
- * Katalog och CHF-priser för Zollikon. SumUp har inget katalog-API, så
- * sortimentet exporteras i SumUps CSV-format och SumUps egen katalogexport
- * laddas upp tillbaka för avstämning av namn, pris och moms.
- */
 export function SumupCatalogPanel() {
   const fileRef = useRef<HTMLInputElement>(null);
-  const [diff, setDiff] = useState<(CatalogDiff & { filename: string }) | null>(null);
+  const [merchantCode, setMerchantCode] = useState("");
+  const [diff, setDiff] = useState<(CatalogDiff & { filename: string; merchantCode: string }) | null>(null);
   const [busy, setBusy] = useState(false);
-
-  const { data: catalog, isLoading } = useChCatalog();
-  const { data: health } = useSumupHealth();
-  const { data: audits = [] } = useSumupCatalogAudits();
+  const [priceLimit, setPriceLimit] = useState(40);
+  const [problemLimit, setProblemLimit] = useState(40);
+  const [mapTarget, setMapTarget] = useState<CatalogDiffRow | null>(null);
+  const [term, setTerm] = useState("");
+  const { data: profiles = [], isLoading: profilesLoading, error: profilesError } = useSumupCatalogProfiles();
+  const profile = profiles.find(p => p.merchant_code === merchantCode) ?? profiles[0];
+  const { data: catalog, isLoading, error: catalogError } = useSumupCatalog(profile);
+  const { data: audits = [], error: auditError } = useSumupCatalogAudits(profile?.merchant_code);
   const saveAudit = useSaveCatalogAudit();
-
+  const mapProduct = useCatalogMapProduct();
+  const { data: mappingProducts = [], error: mappingError } = useCatalogMappingSearch(term);
   const rows = catalog?.rows ?? [];
-  const currency = catalog?.currency ?? "CHF";
-  const merchants = (health?.merchants ?? []) as any[];
-  // Avstämningen loggas mot den aktiva kassan (den nyckeln vi verkligen pollar).
-  const merchant = merchants.find((m) => m.active) ?? merchants[0];
-
+  const currency = profile?.currency ?? "SEK";
+  const excluded = catalog?.excluded ?? [];
+  const missingPrices = excluded.filter(r => r.reason === "saknar_pris");
+  const exportError = validateSumupExport(rows);
+  const activeDiff = diff?.merchantCode === profile?.merchant_code ? diff : null;
+  const problems = (activeDiff?.rows ?? []).filter(r => r.kind !== "ok");
+  const vatCounts = rows.reduce<Record<string, number>>((counts, r) => { counts[r.vat_rate] = (counts[r.vat_rate] ?? 0) + 1; return counts; }, {});
   const onExport = () => {
-    if (rows.length === 0) {
-      toast({
-        title: "Inget sortiment att exportera",
-        description: "Markera en CHF-prislista för Componia AG som \"gäller i kassan\".",
-        variant: "destructive",
-      });
-      return;
-    }
-    downloadCsv(
-      `sumup-katalog-zollikon-${new Date().toISOString().slice(0, 10)}.csv`,
-      buildSumupCatalogCsv(rows, currency),
-    );
+    if (!profile || !catalog) return;
+    try { downloadCsv(sumupCatalogFilename(profile, catalog.date), buildSumupImportCsv(rows, profile)); }
+    catch (error) { toast({ title: "Exporten stoppades", description: errorMessage(error), variant: "destructive" }); }
   };
-
   const onUpload = async (file: File) => {
+    if (!profile || !catalog) return;
     setBusy(true);
     try {
       const pos = await parseSumupCatalogFile(file);
-      if (pos.length === 0) {
-        toast({
-          title: "Hittade inga artiklar",
-          description: "Filen ska vara SumUps katalogexport (CSV eller XLSX).",
-          variant: "destructive",
-        });
-        return;
-      }
-      const d = diffCatalog(rows, pos);
-      setDiff({ ...d, filename: file.name });
-      if (merchant?.merchant_code) {
-        await saveAudit.mutateAsync({
-          merchantCode: merchant.merchant_code,
-          storeId: merchant.store_id ?? null,
-          currency,
-          filename: file.name,
-          diff: d,
-        });
-      }
-      toast({
-        title: "Katalogen avstämd",
-        description: `${d.matched} stämmer · ${d.priceDiff} prisavvikelser · ${d.missingInPos + d.missingInErp} saknas`,
-      });
-    } catch (e: any) {
-      toast({ title: "Kunde inte läsa filen", description: e.message, variant: "destructive" });
-    } finally {
-      setBusy(false);
-      if (fileRef.current) fileRef.current.value = "";
-    }
+      if (!pos.length) throw new Error("Filen innehåller inga artiklar.");
+      const result = diffCatalog(rows, pos, catalog.knownSkus);
+      await saveAudit.mutateAsync({ profile, filename: file.name, diff: result });
+      setDiff({ ...result, filename: file.name, merchantCode: profile.merchant_code });
+      setProblemLimit(40);
+      toast({ title: "Avstämningen sparad", description: `${result.matched} stämmer · ${result.priceDiff} pris · ${result.vatDiff} moms · ${result.unitDiff} enhet` });
+    } catch (error) { toast({ title: "Kunde inte stämma av katalogen", description: errorMessage(error), variant: "destructive" }); }
+    finally { setBusy(false); if (fileRef.current) fileRef.current.value = ""; }
   };
-
-  const problems = (diff?.rows ?? []).filter((r) => r.kind !== "ok");
-
   return (
-    <Card className="shadow-card">
-      <CardHeader className="pb-2 flex-row items-center justify-between gap-2 space-y-0">
-        <CardTitle className="text-sm font-heading flex items-center gap-2">
-          <Tags className="h-4 w-4 text-primary" /> Katalog Zollikon ({currency})
-          <Badge variant="outline" className="text-[10px]">
-            {rows.length} artiklar
-          </Badge>
-        </CardTitle>
-        <div className="flex items-center gap-1">
-          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={onExport}>
-            <Download className="mr-1 h-3.5 w-3.5" /> Exportera CSV
+    <section className="min-w-0 space-y-4 border-t border-border py-6 text-sm" aria-label="Katalog SumUp">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2 font-heading text-xl font-semibold"><Tags className="h-5 w-5 text-primary" />Katalog SumUp</h2>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" onClick={onExport} disabled={!catalog || !!catalogError || !!exportError || busy}><Download className="mr-2 h-4 w-4" />Ladda ner CSV</Button>
+          <Button size="sm" variant="outline" disabled={!catalog || !!catalogError || busy || !!exportError} onClick={() => fileRef.current?.click()}>
+            {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileUp className="mr-2 h-4 w-4" />}Stäm av SumUp-fil
           </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-7 text-xs"
-            disabled={busy}
-            onClick={() => fileRef.current?.click()}
-          >
-            {busy ? (
-              <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <FileUp className="mr-1 h-3.5 w-3.5" />
-            )}
-            Stäm av kassans export
-          </Button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".csv,.xlsx,.xls"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void onUpload(f);
-            }}
-          />
+          <input ref={fileRef} type="file" accept=".csv,.xlsx,.xls" className="hidden" aria-label="SumUp-exportfil" onChange={e => { const file = e.target.files?.[0]; if (file) void onUpload(file); }} />
         </div>
-      </CardHeader>
-
-      <CardContent className="space-y-3 text-xs">
-        <p className="text-muted-foreground">
-          Moms sätts per kategori: 2,6 % livsmedel och 8,1 % emballage och servering. Artikelnamnet
-          är matchnyckeln mot kassan — namnen måste vara identiska.
-          {catalog?.listName ? ` Prislista: ${catalog.listName}.` : ""}
-        </p>
-
-        {isLoading ? (
-          <p className="text-muted-foreground">Hämtar sortiment…</p>
-        ) : rows.length === 0 ? (
-          <p className="text-muted-foreground">
-            Ingen CHF-prislista markerad som "gäller i kassan" för Componia AG.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-border text-muted-foreground">
-                  <th className="py-1.5 text-left font-normal">Artikel</th>
-                  <th className="py-1.5 text-left font-normal">Kategori</th>
-                  <th className="py-1.5 text-right font-normal">Pris</th>
-                  <th className="py-1.5 text-right font-normal">Moms</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {rows.slice(0, 200).map((r, i) => (
-                  <tr key={`${r.product_id ?? r.name}-${i}`}>
-                    <td className="py-1.5 text-foreground">{r.name}</td>
-                    <td className="py-1.5 text-muted-foreground">{r.category ?? "—"}</td>
-                    <td className="py-1.5 text-right font-mono tabular-nums text-foreground">
-                      {money(r.price, currency)}
-                      {r.unit ? <span className="text-muted-foreground">/{r.unit}</span> : null}
-                    </td>
-                    <td className="py-1.5 text-right font-mono tabular-nums text-muted-foreground">
-                      {r.vat_rate}%
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {rows.length > 200 && (
-              <p className="pt-2 text-[10px] text-muted-foreground">
-                Visar 200 av {rows.length} artiklar — hela sortimentet följer med i exporten.
-              </p>
-            )}
-          </div>
-        )}
-
-        {diff && (
-          <div className="space-y-1 border-t border-border/60 pt-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-medium">Avstämning {diff.filename}</span>
-              <Badge variant="outline" className="text-[10px]">
-                {diff.matched} stämmer
-              </Badge>
-              {diff.priceDiff > 0 && (
-                <Badge variant="destructive" className="text-[10px]">
-                  {diff.priceDiff} prisavvikelser
-                </Badge>
-              )}
-              {diff.missingInPos > 0 && (
-                <Badge
-                  variant="outline"
-                  className="border-warning/40 text-[10px] text-warning"
-                >
-                  {diff.missingInPos} saknas i kassan
-                </Badge>
-              )}
-              {diff.missingInErp > 0 && (
-                <Badge
-                  variant="outline"
-                  className="border-warning/40 text-[10px] text-warning"
-                >
-                  {diff.missingInErp} saknas i Makrilltrade
-                </Badge>
-              )}
-            </div>
-            {problems.length === 0 ? (
-              <p className="text-muted-foreground">Katalogerna är identiska.</p>
-            ) : (
-              <div className="divide-y divide-border/60">
-                {problems.slice(0, 100).map((r, i) => (
-                  <div key={`${r.name}-${i}`} className="flex items-center justify-between gap-2 py-1">
-                    <span className="min-w-0 truncate text-foreground">{r.name}</span>
-                    <span className="shrink-0 font-mono tabular-nums text-muted-foreground">
-                      {money(r.erp_price, currency)} → {money(r.pos_price, currency)}
-                    </span>
-                    <Badge variant="outline" className="shrink-0 text-[10px]">
-                      {KIND_LABEL[r.kind]}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {audits.length > 0 && (
-          <div className="space-y-0.5 border-t border-border/60 pt-2">
-            <div className="font-medium">Tidigare avstämningar</div>
-            {audits.map((a) => (
-              <div
-                key={a.id}
-                className="flex items-center justify-between gap-2 tabular-nums text-muted-foreground"
-              >
-                <span className="font-mono">
-                  {new Date(a.created_at).toLocaleString("sv-SE")}
-                </span>
-                <span className="min-w-0 truncate">{a.source_filename ?? "—"}</span>
-                <span>
-                  {a.matched_count} ok · {a.price_diff_count} pris ·{" "}
-                  {a.missing_in_pos_count + a.missing_in_erp_count} saknas
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+      </div>
+      <Select value={profile?.merchant_code ?? ""} disabled={busy || mapProduct.isPending} onValueChange={code => { setMerchantCode(code); setDiff(null); setMapTarget(null); setTerm(""); setPriceLimit(40); }}>
+        <SelectTrigger className="h-auto mob:h-auto min-h-10 w-full text-left [&>span]:line-clamp-none [&>span]:whitespace-normal [&>span]:break-words" aria-label="SumUp-profil"><SelectValue placeholder="Välj SumUp-profil" /></SelectTrigger>
+        <SelectContent>{profiles.map(p => <SelectItem key={p.merchant_code} value={p.merchant_code} className="whitespace-normal break-words">{p.store_name} · {p.legal_name} · {p.currency} · {p.merchant_code}</SelectItem>)}</SelectContent>
+      </Select>
+      {profile && <div className="flex flex-wrap gap-x-6 gap-y-1 text-muted-foreground"><span>{profile.legal_name}</span><span>{catalog?.listName ?? (isLoading ? "Hämtar prislista…" : "Ingen aktiv prislista")}</span><span>Publicerad: {catalog?.publishedAt ? new Date(catalog.publishedAt).toLocaleString("sv-SE", { timeZone: profile.timezone }) : "—"}</span></div>}
+      {(profilesError || catalogError || exportError || auditError) && <p role="alert" className="break-words text-destructive">{exportError ?? errorMessage(profilesError ?? catalogError ?? auditError)}</p>}
+      {(isLoading || profilesLoading) && <p className="text-muted-foreground">Hämtar katalog…</p>}
+      {!profilesLoading && !profiles.length && !profilesError && <p className="text-muted-foreground">Inga SumUp-profiler tillgängliga.</p>}
+      {catalog && <>
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {[["Rader i exporten", rows.length], ["Kg-rader", rows.filter(r => r.unit === "kg").length], ["Med streckkod", rows.filter(r => /^\d{8}$|^\d{13}$/.test(r.barcode ?? "")).length], ["Uteslutna: saknar SKU", excluded.filter(r => r.reason === "saknar_sku").length], ["Uteslutna: platshållarpris", missingPrices.length], ["Uteslutna: inaktiva", excluded.filter(r => r.reason === "inaktiv").length]].map(([label, count]) => <div key={label} className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="font-mono text-xl tabular-nums">{count}</dd></div>)}
+        </dl>
+        <div className="flex flex-wrap gap-2">{Object.entries(vatCounts).map(([rate, count]) => <Badge key={rate} variant="outline" className="font-mono tabular-nums">Moms {rate} %: {count}</Badge>)}</div>
+        {!rows.length && <p className="text-muted-foreground">{catalog.listName}: 0 artiklar i exporten.</p>}
+        <details><summary className="cursor-pointer font-medium">Saknar pris ({missingPrices.length})</summary>
+          <div className="mt-3 divide-y divide-border">{missingPrices.slice(0, priceLimit).map(r => <div key={r.product_id} className="grid min-w-0 gap-1 py-3 sm:grid-cols-2">
+            <div className="min-w-0 break-words"><div className="font-medium">{r.name}</div><div className="text-xs text-muted-foreground">{r.category} · <span className="font-mono">{r.sku} · {r.unit}</span></div></div>
+            <div className="text-xs text-muted-foreground sm:text-right">Inköpspris/kg: <span className="font-mono tabular-nums">{money(r.day_price, currency)}</span><br />Butiksförslag: <span className="font-mono tabular-nums">{money(r.retail_suggested, currency)}</span></div>
+          </div>)}</div>
+          {missingPrices.length > priceLimit && <Button variant="ghost" size="sm" onClick={() => setPriceLimit(n => n + 40)}>Visa fler ({missingPrices.length - priceLimit})</Button>}
+          {!missingPrices.length && <p className="py-3 text-muted-foreground">Inga platshållarpriser.</p>}
+        </details>
+        {(["saknar_sku", "inaktiv"] as const).map(reason => <details key={reason}><summary className="cursor-pointer text-muted-foreground">{reason === "saknar_sku" ? "Saknar SKU" : "Inaktiva produkter"} ({excluded.filter(r => r.reason === reason).length})</summary><div className="max-h-72 overflow-y-auto divide-y divide-border">{excluded.filter(r => r.reason === reason).map(r => <div key={r.product_id} className="break-words py-2">{r.name} · <span className="font-mono">{r.sku || "—"} · {r.unit}</span> · {r.category}</div>)}</div></details>)}
+      </>}
+      {activeDiff && <div className="space-y-3 border-t border-border pt-4">
+        <h3 className="break-words font-medium">Avstämning: {activeDiff.filename}</h3>
+        <div className="flex flex-wrap gap-2">{[["Stämmer", activeDiff.matched], ["Prisavvikelser", activeDiff.priceDiff], ["Momsavvikelser", activeDiff.vatDiff], ["Enhetsavvikelser", activeDiff.unitDiff], ["Saknas i SumUp", activeDiff.missingInPos], ["Okänd SKU", activeDiff.missingInErp], ["Utan SKU", activeDiff.missingSku]].map(([label, count]) => <Badge key={label} variant="outline" className="font-mono tabular-nums">{label}: {count}</Badge>)}</div>
+        <div className="divide-y divide-border">{problems.slice(0, problemLimit).map((r, i) => <div key={`${r.sku}-${i}`} className="space-y-2 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2"><span className="min-w-0 break-words font-medium">{r.name || "Utan artikelnamn"} · <span className="font-mono">{r.sku || "Utan SKU"}</span></span><span className="text-xs text-warning">{(r.issues?.length ? r.issues : [r.kind]).map(k => KIND_LABEL[k]).join(" · ")}</span></div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs tabular-nums text-muted-foreground"><span>Pris: {money(r.erp_price, currency)} → {money(r.pos_price, currency)}</span>{r.issues?.includes("moms") && <span>Moms: {r.erp_vat} % → {r.pos_vat ?? "—"} %</span>}{r.issues?.includes("enhet") && <span>Enhet: {r.erp_unit || "st"} → {r.pos_unit || "st"}</span>}</div>
+          {(r.kind === "saknas_i_erp" || r.kind === "saknar_sku") && <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => { setMapTarget(r); setTerm(""); }}>Koppla produkt</Button><Button asChild size="sm" variant="ghost"><a href="https://me.sumup.com" target="_blank" rel="noopener noreferrer">Öppna SumUp</a></Button></div>}
+        </div>)}</div>
+        {problems.length > problemLimit && <Button size="sm" variant="ghost" onClick={() => setProblemLimit(n => n + 40)}>Visa fler ({problems.length - problemLimit})</Button>}
+        {!problems.length && <p className="text-success">Katalogerna stämmer.</p>}
+      </div>}
+      {mapTarget && profile && <div className="space-y-2 border-t border-border pt-4">
+        <h3 className="break-words font-medium">Koppla: {mapTarget.name}</h3><Input aria-label="Sök produkt att koppla" placeholder="Sök SKU eller produktnamn" value={term} onChange={e => setTerm(e.target.value)} />
+        {mappingError && <p role="alert" className="text-destructive">{errorMessage(mappingError)}</p>}
+        {mappingProducts.map(p => <Button key={p.id} variant="ghost" disabled={mapProduct.isPending} className="h-auto w-full justify-between gap-2 whitespace-normal text-left" onClick={async () => {
+          try { await mapProduct.mutateAsync({ merchantCode: profile.merchant_code, name: mapTarget.name, sku: mapTarget.sku ?? null, productId: p.id, unit: p.unit }); setMapTarget(null); setTerm(""); toast({ title: "Produktkopplingen sparad", description: `SumUp-artikelns SKU behöver vara ${p.sku} för SKU-avstämningen.` }); }
+          catch (error) { toast({ title: "Kunde inte koppla artikeln", description: errorMessage(error), variant: "destructive" }); }
+        }}><span className="break-words">{p.name}</span><span className="font-mono">{p.sku}</span></Button>)}
+        <Button size="sm" variant="outline" onClick={() => { setMapTarget(null); setTerm(""); }}>Avbryt</Button>
+      </div>}
+      {!!audits.length && <div className="space-y-3 border-t border-border pt-4"><h3 className="font-medium">Tidigare avstämningar</h3>{audits.map(a => <div key={a.id} className="min-w-0 space-y-1 text-xs text-muted-foreground"><div className="break-words">{a.source_filename}</div><div className="font-mono tabular-nums">{new Date(a.created_at).toLocaleString("sv-SE", { timeZone: profile?.timezone })}</div><div className="break-words font-mono tabular-nums">{a.matched_count} stämmer · {a.price_diff_count} pris · {a.vat_diff_count} moms · {a.unit_diff_count} enhet · {a.missing_sku_count} utan SKU · {a.missing_in_pos_count} saknas i SumUp · {a.missing_in_erp_count} okända SKU</div></div>)}</div>}
+    </section>
   );
 }

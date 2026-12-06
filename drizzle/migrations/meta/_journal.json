@@ -876,6 +876,13 @@
       "when": 1796563601211,
       "tag": "0124_sumup_payment_audit_and_activation_lock",
       "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1796564344942,
+      "tag": "0125_sumup_catalog_audit_counters",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,11 @@
 # Roadmap
 
+## SumUp S1 katalog
+- [x] Profilbaserad paginerad katalog, aktuell CSV-mall och uteslutningslista utan prisändringar.
+- [x] SKU-avstämning med moms/enhet, profilspecifik historik och additiva räknare.
+- [x] Verklig Eriksberg-export 699/82 kg/524 streckkod, moms 689×6 % och 10×25 %, uteslutna 0/612/49; Zollikon 0 utan fel. Sjuradersprov mot sex verkliga artiklar: 3 stämmer, 1 pris/enhet/okänd/utan SKU/saknad, 0 moms. Full panelreferens ger korrekt 694 saknade. 17 tester, inloggad export/återläsning/testkoppling och 360/390/430/1280 px utan sidöverhäng; dokumenterat i SumUp-dokumentationen.
+- [ ] Separat full TypeScript-kontroll: manuellt körning är förbjuden i miljön; automatiskt bygge OK, begränsningen uttryckligen rapporterad.
+
 ## Öppen efterstämpling
 - [x] Valfritt Ut, Stämpla in med förvald redigerbar orsak och passerad schemastart/annars nu; ingen ny rast utan Ut.
 - [x] 33 riktade tester och rollback-prov: endast In, obligatorisk orsak, staff_shifts öppet/slutet, normal klock-Ut ger +3 h × 160 kr = 480 kr först när passet avslutas och i nästa period; inga provposter kvar. Isolerad vy 360/390/430/1280 px: person från listan, redigerbar orsak, In, pågår, senare Ut, inga sidöverhäng.

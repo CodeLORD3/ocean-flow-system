@@ -22193,11 +22193,14 @@ export type Database = {
           merchant_code: string
           missing_in_erp_count: number
           missing_in_pos_count: number
+          missing_sku_count: number
           price_diff_count: number
           row_count: number
           source_filename: string | null
           store_id: string | null
+          unit_diff_count: number
           updated_at: string
+          vat_diff_count: number
         }
         ComputedFields: never
         Insert: {
@@ -22211,11 +22214,14 @@ export type Database = {
           merchant_code: string
           missing_in_erp_count?: number
           missing_in_pos_count?: number
+          missing_sku_count?: number
           price_diff_count?: number
           row_count?: number
           source_filename?: string | null
           store_id?: string | null
+          unit_diff_count?: number
           updated_at?: string
+          vat_diff_count?: number
         }
         Update: {
           created_at?: string
@@ -22228,11 +22234,14 @@ export type Database = {
           merchant_code?: string
           missing_in_erp_count?: number
           missing_in_pos_count?: number
+          missing_sku_count?: number
           price_diff_count?: number
           row_count?: number
           source_filename?: string | null
           store_id?: string | null
+          unit_diff_count?: number
           updated_at?: string
+          vat_diff_count?: number
         }
         Relationships: [
           {
