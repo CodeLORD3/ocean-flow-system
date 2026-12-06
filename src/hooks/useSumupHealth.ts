@@ -23,6 +23,9 @@ export type SumupMerchant = {
   api_key_env: string;
   timezone: string;
   external_payment_means: string;
+  catalog_robot_enabled?: boolean;
+  last_catalog_import_at?: string | null;
+  last_catalog_import_status?: string | null;
   stores?: { name: string } | null;
 };
 

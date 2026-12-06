@@ -5,7 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
-import { buildSumupImportCsv, diffCatalog, downloadCsv, parseSumupCatalogFile, sumupCatalogFilename, validateSumupExport, type CatalogDiff, type CatalogDiffRow } from "@/lib/sumupCatalog";
+import { supabase } from "@/integrations/supabase/client";
+import { buildSumupImportCsv, excludedCounts, sha256Hex, diffCatalog, downloadCsv, parseSumupCatalogFile, sumupCatalogFilename, validateSumupExport, type CatalogDiff, type CatalogDiffRow } from "@/lib/sumupCatalog";
 import { useCatalogMapProduct, useCatalogMappingSearch, useSumupCatalog, useSumupCatalogProfiles, useSaveCatalogAudit, useSumupCatalogAudits } from "@/hooks/useSumupCatalog";
 
 const money = (n: number | null | undefined, currency: string) => n == null ? "—" : `${n.toLocaleString("sv-SE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
@@ -38,8 +39,13 @@ export function SumupCatalogPanel() {
   const vatCounts = rows.reduce<Record<string, number>>((counts, r) => { counts[r.vat_rate] = (counts[r.vat_rate] ?? 0) + 1; return counts; }, {});
   const onExport = () => {
     if (!profile || !catalog) return;
-    try { downloadCsv(sumupCatalogFilename(profile, catalog.date), buildSumupImportCsv(rows, profile)); }
-    catch (error) { toast({ title: "Exporten stoppades", description: errorMessage(error), variant: "destructive" }); }
+    let csv: string;
+    try { csv = buildSumupImportCsv(rows, profile); downloadCsv(sumupCatalogFilename(profile, catalog.date), csv); }
+    catch (error) { toast({ title: "Exporten stoppades", description: errorMessage(error), variant: "destructive" }); return; }
+    // Logged after the file is delivered; a failed log never blocks the download.
+    void sha256Hex(csv).then(sha => supabase.rpc("sumup_catalog_log_panel_export", { _merchant_code: profile.merchant_code, _rows: rows.length, _excluded: excludedCounts(excluded), _file_sha256: sha }))
+      .then(res => { if (res.error) throw res.error; })
+      .catch(error => toast({ title: "Filen laddades ner men loggades inte", description: errorMessage(error), variant: "destructive" }));
   };
   const onUpload = async (file: File) => {
     if (!profile || !catalog) return;

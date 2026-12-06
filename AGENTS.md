@@ -54,3 +54,5 @@
 - `EFTERJUSTERING` never exports without a mapped Fortnox code (409 + code input in Granska lön) — no guessed codes.
 
 - SumUp SALE uses a service-only atomic RPC; PAYMENT stays separate to avoid partial sales.
+- SumUp catalog robot: `sumup-catalog-robot` (x-robot-token, sha256 only) serves the panel's CSV from `_shared/sumupCatalog.ts` and logs to `sumup_catalog_runs` — robot and panel files never differ.
+- Butikspris: cost basis < 10 kr is a placeholder (`MIN_KOSTNADSBAS`), never priced.

@@ -22267,6 +22267,60 @@ export type Database = {
           },
         ]
       }
+      sumup_catalog_runs: {
+        Row: {
+          actor: string
+          details: Json | null
+          excluded: Json | null
+          file_sha256: string | null
+          finished_at: string | null
+          id: string
+          kind: string
+          merchant_code: string
+          message: string | null
+          rows: number | null
+          started_at: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor: string
+          details?: Json | null
+          excluded?: Json | null
+          file_sha256?: string | null
+          finished_at?: string | null
+          id?: string
+          kind: string
+          merchant_code: string
+          message?: string | null
+          rows?: number | null
+          started_at?: string
+          status: string
+        }
+        Update: {
+          actor?: string
+          details?: Json | null
+          excluded?: Json | null
+          file_sha256?: string | null
+          finished_at?: string | null
+          id?: string
+          kind?: string
+          merchant_code?: string
+          message?: string | null
+          rows?: number | null
+          started_at?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sumup_catalog_runs_merchant_code_fkey"
+            columns: ["merchant_code"]
+            isOneToOne: false
+            referencedRelation: "sumup_merchants"
+            referencedColumns: ["merchant_code"]
+          },
+        ]
+      }
       sumup_events: {
         Row: {
           attempts: number
@@ -22334,12 +22388,15 @@ export type Database = {
         Row: {
           active: boolean
           api_key_env: string
+          catalog_robot_enabled: boolean
           created_at: string
           currency: string
           external_payment_means: string
           fail_streak: number
           id: string
           label: string | null
+          last_catalog_import_at: string | null
+          last_catalog_import_status: string | null
           last_error: string | null
           last_polled_at: string | null
           last_success_at: string | null
@@ -22356,12 +22413,15 @@ export type Database = {
         Insert: {
           active?: boolean
           api_key_env?: string
+          catalog_robot_enabled?: boolean
           created_at?: string
           currency?: string
           external_payment_means?: string
           fail_streak?: number
           id?: string
           label?: string | null
+          last_catalog_import_at?: string | null
+          last_catalog_import_status?: string | null
           last_error?: string | null
           last_polled_at?: string | null
           last_success_at?: string | null
@@ -22377,12 +22437,15 @@ export type Database = {
         Update: {
           active?: boolean
           api_key_env?: string
+          catalog_robot_enabled?: boolean
           created_at?: string
           currency?: string
           external_payment_means?: string
           fail_streak?: number
           id?: string
           label?: string | null
+          last_catalog_import_at?: string | null
+          last_catalog_import_status?: string | null
           last_error?: string | null
           last_polled_at?: string | null
           last_success_at?: string | null
@@ -22614,6 +22677,48 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      sumup_robot_tokens: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          label: string
+          last_used_at: string | null
+          merchant_code: string | null
+          revoked_at: string | null
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          label: string
+          last_used_at?: string | null
+          merchant_code?: string | null
+          revoked_at?: string | null
+          token_hash: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          label?: string
+          last_used_at?: string | null
+          merchant_code?: string | null
+          revoked_at?: string | null
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sumup_robot_tokens_merchant_code_fkey"
+            columns: ["merchant_code"]
+            isOneToOne: false
+            referencedRelation: "sumup_merchants"
+            referencedColumns: ["merchant_code"]
+          },
+        ]
       }
       supplier_article_map: {
         Row: {
@@ -28898,9 +29003,28 @@ export type Database = {
           waste_qty: number
         }[]
       }
+      sumup_catalog_log_panel_export: {
+        Args: {
+          _excluded: Json
+          _file_sha256: string
+          _merchant_code: string
+          _rows: number
+        }
+        Returns: string
+      }
       sumup_name_key: { Args: { _name: string }; Returns: string }
       sumup_process_sale: { Args: { _event_id: string }; Returns: Json }
       sumup_report_payments: { Args: { details: Json }; Returns: Json }
+      sumup_robot_token_create: {
+        Args: {
+          _created_by: string
+          _label: string
+          _merchant_code: string
+          _token_hash: string
+        }
+        Returns: string
+      }
+      sumup_robot_token_revoke: { Args: { _id: string }; Returns: boolean }
       sumup_sale_financials: {
         Args: { external_means: string; s: Json }
         Returns: Json
@@ -28917,6 +29041,10 @@ export type Database = {
       sumup_save_merchant: {
         Args: { _confirm_nimpos?: boolean; _row: Json }
         Returns: string
+      }
+      sumup_set_catalog_robot: {
+        Args: { _enabled: boolean; _merchant_code: string }
+        Returns: undefined
       }
       svensk_dag: { Args: { _grans?: string; _ts: string }; Returns: string }
       te_effective_leaf: { Args: { _id: string }; Returns: string }

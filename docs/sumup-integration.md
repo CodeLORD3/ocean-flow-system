@@ -645,3 +645,54 @@ Acceptansmålet 611 platshållare stämmer inte med urvalet en rad per produkt: 
 **20 Vitest-tester godkända**, inklusive 1,00 igår → 149,00 idag och 120,00 → 149,00 utan dubblerad SKU, senaste publicering vid lika giltighetsdatum samt framtidsgräns i Europe/Stockholm. Automatiskt bygge: `build OK`. Full TypeScript-kontroll kan inte köras manuellt i miljön. Inloggad sidkontroll kunde inte utföras med beställarens konto eftersom det saknas ett matchande appkonto; beviset ovan använder verkliga databasdata och den riktiga CSV-byggaren/parsern, inte testdata.
 
 Ändringsomfattning: endast `src/lib/sumupCatalog.ts`, `src/lib/sumupCatalog.test.ts` och denna dokumentation.
+
+## Etapp S1c: Robot för katalogimport
+
+SumUp har bekräftat att inget katalog-API kommer. En robot (Claude i Chrome på en dator hos Baldvin, schemalagd 05:30) hämtar dagens katalogfil från Makrilltrade, importerar den i me.sumup.com och rapporterar resultatet tillbaka.
+
+**Flöde:** 05:30 GET katalogfil → import i me.sumup.com (Produkter → Importera, kolumnmappning som i S1) → POST rapport. Larm i Systemstatus om något uteblir.
+
+**Export (GET)** – edge-funktionen `sumup-catalog-robot`, header `x-robot-token`:
+
+```text
+curl -H "x-robot-token: <ROBOTNYCKEL>" \
+  "https://<projekt>.supabase.co/functions/v1/sumup-catalog-robot?merchant_code=MRH1WK0Q" -o katalog.csv
+```
+
+Svaret är exakt samma CSV som panelen Katalog SumUp bygger (gemensam byggare i `supabase/functions/_shared/sumupCatalog.ts`, återexporterad från `src/lib/sumupCatalog.ts`), med `Content-Disposition: attachment; filename="sumup-katalog-<store_code>-<datum>.csv"` och headrarna `X-Catalog-Rows` och `X-Catalog-Sha256`. Fel eller återkallad nyckel, eller nyckel för annan profil: 401 utan loggrad. Profil utan prislista: 200 med bara headerraden, 0 rader.
+
+**Rapport (POST)** – samma adress och header, JSON (message högst 2 kB):
+
+```text
+curl -X POST -H "x-robot-token: <ROBOTNYCKEL>" -H "Content-Type: application/json" \
+  -d '{"merchant_code":"MRH1WK0Q","status":"ok","rows_sent":700,"created":700,"updated":0,"failed":0,"message":"Import klar"}' \
+  "https://<projekt>.supabase.co/functions/v1/sumup-catalog-robot"
+```
+
+Valfria fält: `file_sha256` (från `X-Catalog-Sha256`) och `screenshot_url` (https). Rapporten uppdaterar `sumup_merchants.last_catalog_import_at` och `last_catalog_import_status`.
+
+**Tabeller**
+- `sumup_robot_tokens`: label, merchant_code (tom = alla profiler), token_hash (sha256), created_by, created_at, last_used_at, revoked_at. Ingen klartext. Bara admin läser; skapa/återkalla endast via service-funktioner som edge-funktionen `sumup-robot-admin` anropar efter att ha kontrollerat inloggad admin. Nyckeln är 32 slumpbytes i base64url och visas en gång.
+- `sumup_catalog_runs`: kind `export`/`import`, status, rows, excluded (antal per orsak), file_sha256, actor `robot`/`panel`, started_at, finished_at, message, details. Panelens nedladdningar loggas som export/panel.
+- `sumup_merchants.catalog_robot_enabled` (standard av), redigeras i SumUp-profiler.
+
+**Larm (widget Katalogimport SumUp i Systemstatus)**
+- (a) Roboten aktiverad, klockan har passerat 07:00 lokal tid och ingen lyckad import finns i dag. En lyckad import senare samma dag släcker larmet.
+- (b) Senaste import har status fel.
+- (c) `rows_sent` i senaste import skiljer sig från senaste exportens rader.
+
+**Checklista för robotkontot i SumUp**
+1. Skapa en egen medarbetare i SumUp (t.ex. "Katalogrobot") med en roll som bara har behörigheten Produkter – ingen kassa, återbetalning, rapporter eller inställningar.
+2. Logga in med det kontot i robotens Chrome-profil; ingen annan använder profilen.
+3. Skapa en robotnyckel per profil i Systemstatus → SumUp-profiler → Robotnycklar och lägg den i robotens hemliga lagring, aldrig i chatt eller dokument.
+4. Slå på Robot för katalogimport för profilen först när en provkörning lyckats.
+5. Byt nyckel genom att skapa en ny och återkalla den gamla.
+
+**Spärr i S1b:** kostnadsbas under 10 kr (dagspris eller reservpris) räknas som platshållare: status saknar_kostnad med orsak `platshallarkostnad` och inget förslag.
+
+**Acceptansbevis 6 december 2026**
+- Robotnyckel skapad med inloggat tillfälligt admin-testkonto (nyckeln redovisas inte). GET MRH1WK0Q: HTTP 200, 700 datarader, filnamn `sumup-katalog-eriksberg-2026-12-06.csv`, logg export/robot ok, rows 700, excluded saknar_sku 0 / saknar_pris 603 / inaktiv 49. Fel nyckel: HTTP 401.
+- POST {ok, 700, 700, 0, 0}: logg import/robot ok rows 700; `last_catalog_import_at` 2026-12-06 14:37:06 UTC, status ok. Efter återkallelse: GET 401.
+- Widgeten visade export och import för Eriksberg; med roboten tillfälligt på visades inget larm (lyckad import i dag); återställd till av. Panelens nedladdning loggades som export/panel, 700 rader, samma sha256 som robotens fil.
+- S1b före spärren: nytt 347, ändring 15, oförändrat 1, stopp 67, saknar kostnad 0 (430). Efter: nytt 329, ändring 15, oförändrat 1, stopp 67, saknar kostnad 18 (alla platshallarkostnad, alla reservpris). Paté KK-019 (reservpris 1 kr) gav tidigare 49 kr, nu saknar_kostnad.
+- Rättat på vägen: katalogläsningen sorterade på en kolumn som inte finns i prislisteraderna, vilket gav fel vid inläsning; sorteringen följer nu bara befintliga kolumner.

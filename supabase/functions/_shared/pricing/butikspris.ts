@@ -8,8 +8,11 @@ export type TgRule = { id:string; stage:string; scope_type:string; category:stri
 export type MarginTarget = { region:string; applies_to:string; target_pct:number };
 export type ButiksprisRow = {
  product_id:string; sku:string; namn:string; kategori:string; enhet:string; kostnadsbas:number; kalla:ButiksprisSource; antal_partier:number; day_price_updated_at:string|null;
- tg:number; moms:number; pris_exkl:number|null; orundat_inkl:number|null; forslag_inkl:number|null; gallande:number; forandring:number|null; status:ButiksprisStatus; vat_category:string;
+ tg:number; moms:number; pris_exkl:number|null; orundat_inkl:number|null; forslag_inkl:number|null; gallande:number; forandring:number|null; status:ButiksprisStatus; vat_category:string; orsak:ButiksprisOrsak|null;
 };
+export type ButiksprisOrsak = 'ingen_kostnad' | 'platshallarkostnad';
+/** A cost basis below this is itself a placeholder (e.g. reservpris 1 kr) and must never produce a price. */
+export const MIN_KOSTNADSBAS = 10;
 export function roundButikspris(price:number):number {
  if (!Number.isFinite(price)||price<0) throw new Error('Ogiltigt pris.');
  const h=Math.floor(price/100);
@@ -36,13 +39,14 @@ export function calcButikspris(products:PriceProduct[],items:PriceItem[],rules:T
   const cost=effectiveCost(p);
   const tg=categoryTg(p.category,rules,targets,date).value;
   const moms=resolveVatRate(vats,'fsab-se',p.category,'SEK');
-  const ex=recommended?Number(p.retail_suggested)/(1+moms/100):cost.value>0?cost.value/(1-tg/100):null;
+  const orsak:ButiksprisOrsak|null=recommended?null:cost.value<=0?'ingen_kostnad':cost.value<MIN_KOSTNADSBAS?'platshallarkostnad':null;
+  const ex=recommended?Number(p.retail_suggested)/(1+moms/100):orsak?null:cost.value/(1-tg/100);
   const raw=ex==null?null:ex*(1+moms/100);
   const proposal=recommended?Number(p.retail_suggested):raw==null?null:roundButikspris(raw);
   const change=proposal==null||current===0?null:(proposal-current)/current*100;
   const status:ButiksprisStatus=proposal==null?'saknar_kostnad':current<=1?'nytt':proposal===current?'oforandrat':Math.abs(change??0)>30?'stopp':'andring';
   rows.push({product_id:p.id,sku:p.sku,namn:p.name,kategori:p.category,enhet:p.unit,kostnadsbas:cost.value,kalla:recommended?'rek_butik':cost.source,
-   antal_partier:cost.lots,day_price_updated_at:p.day_price_updated_at,tg,moms,pris_exkl:ex,orundat_inkl:raw,forslag_inkl:proposal,gallande:current,forandring:change,status,vat_category:item.vat_category});
+   antal_partier:cost.lots,day_price_updated_at:p.day_price_updated_at,tg,moms,pris_exkl:ex,orundat_inkl:raw,forslag_inkl:proposal,gallande:current,forandring:change,status,vat_category:item.vat_category,orsak});
  }
  return rows.sort((a,b)=>a.kategori.localeCompare(b.kategori,'sv')||a.namn.localeCompare(b.namn,'sv')||a.sku.localeCompare(b.sku));
 }
