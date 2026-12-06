@@ -1,10 +1,11 @@
 # Roadmap
 
 ## Butikspris S1b
-- [ ] Gemensam kostnads-/momsberäkning, slutavrundning, stoppregler och kategori-TG.
-- [ ] Adminpanel, atomisk publicering via pos_publish_prices med historik/logg, avstängd 05:10-körning.
-- [ ] Verkliga beräkningsexempel, tester, skipped/cron, dokumentation och exakt en avsedd panelpublicering.
-- [ ] Katalogens läsning av senaste pris: S1 läser äldre rader som separata SKU; väntar på tillåtelse för minimal katalogrättning före publiceringsprovet.
+- [x] Gemensam kostnads-/momsberäkning, slutavrundning, stoppregler och kategori-TG; inga TG-rader seedade.
+- [x] Adminpanel, atomisk publicering via pos_publish_prices med historik/logg, avstängd 05:10-körning id 66; skipped och false verifierat.
+- [x] 430 förslag: nytt 348/ändring 15/oförändrat 0/stopp 67/saknar kostnad 0; dagspris 21/reservpris 408/rek_butik 1. Tio exempel, 34 tester, inloggad panel och 390/1280 px. Exakt Hel Kolja Svensk 1→149 kr publicerad 15:06:50 Stockholm med historik/logg; Eriksbergs CSV 700 rader. Avsedd rad behålls, teståtkomst borttagen.
+- [ ] Full TypeScript-kontroll: manuellt körning är förbjuden i miljön, begränsningen redovisad i docs/butikspris-dagspris.md.
+- [x] Ingen katalogrättning för provet: vald ny rad ersätter en utesluten platshållare, så S1 kan räkna 700 utan ändring av SumUp-koden.
 
 ## SumUp S1 katalog
 - [x] Profilbaserad paginerad katalog, aktuell CSV-mall och uteslutningslista utan prisändringar.

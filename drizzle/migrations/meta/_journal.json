@@ -883,6 +883,20 @@
       "when": 1796564344942,
       "tag": "0125_sumup_catalog_audit_counters",
       "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1796565516596,
+      "tag": "0126_butikspris_dagspris",
+      "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "7",
+      "when": 1796565984732,
+      "tag": "0127_butikspris_actor_email",
+      "breakpoints": true
     }
   ]
 }

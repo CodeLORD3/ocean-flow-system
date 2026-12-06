@@ -15825,7 +15825,7 @@ export type Database = {
           updated_at: string
           valid_from: string
           value: number
-          vat_rate: number
+          vat_rate: number | null
           yield_pct: number | null
         }
         ComputedFields: never
@@ -15846,7 +15846,7 @@ export type Database = {
           updated_at?: string
           valid_from?: string
           value?: number
-          vat_rate?: number
+          vat_rate?: number | null
           yield_pct?: number | null
         }
         Update: {
@@ -15866,7 +15866,7 @@ export type Database = {
           updated_at?: string
           valid_from?: string
           value?: number
-          vat_rate?: number
+          vat_rate?: number | null
           yield_pct?: number | null
         }
         Relationships: [
@@ -27497,6 +27497,20 @@ export type Database = {
           wanted_date: string
         }[]
       }
+      butikspris_publish: {
+        Args: {
+          p_actor: string
+          p_daily?: boolean
+          p_price_list_id: string
+          p_rows: Json
+        }
+        Returns: Json
+      }
+      butikspris_set_active: { Args: { p_active: boolean }; Returns: boolean }
+      butikspris_set_tg: {
+        Args: { p_category: string; p_value: number }
+        Returns: string
+      }
       can_attest_retro: {
         Args: { _le: string; _store: string }
         Returns: boolean
@@ -28598,7 +28612,7 @@ export type Database = {
           updated_at: string
           valid_from: string
           value: number
-          vat_rate: number
+          vat_rate: number | null
           yield_pct: number | null
         }
         SetofOptions: {

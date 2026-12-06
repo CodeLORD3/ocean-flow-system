@@ -111,6 +111,7 @@ export function usePricingRules() {
       const { data, error } = await supabase
         .from("pricing_rules")
         .select("*")
+        .in("stage", ["inkop_till_gross", "gross_till_butik"])
         .order("stage")
         .order("scope_type")
         .order("updated_at", { ascending: false });

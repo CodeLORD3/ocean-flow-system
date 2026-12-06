@@ -22,6 +22,7 @@ import PricingRulesPanel from "@/components/pricing/PricingRulesPanel";
 import TierPricingPanel from "@/components/pricing/TierPricingPanel";
 import TierMarginOverview from "@/components/pricing/TierMarginOverview";
 import { effectiveCost, COST_SOURCE_LABEL } from "@/lib/effectiveCost";
+import { ButiksprisPanel } from "@/components/pricing/ButiksprisPanel";
 
 interface InlineEdit {
   /** Manuellt reservpris (products.cost_price). */
@@ -394,6 +395,8 @@ export default function Pricing() {
           </SelectContent>
         </Select>
       </div>
+
+      {!isShop && <ButiksprisPanel />}
 
       <PricingRulesPanel isShop={isShop} />
 

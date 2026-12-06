@@ -630,3 +630,8 @@ Git-statistik (`git diff --cached --stat`, alla ändringar inklusive nya filer; 
 ```
 
 Utöver den begärda katalog-/migrationsomfattningen ändras alltså enbart obligatorisk uppgiftslista och automatiskt genererade migrationstillbehör/typer; ingen orelaterad funktionskod ändras. Root AGENTS.md kunde inte utökas eftersom dess befintliga storleksbudget är full; katalogens arkitektur dokumenteras i detta avsnitt.
+
+
+## Etapp S1b: Butikspris ur dagspris
+
+Se [Butikspris ur dagspris](butikspris-dagspris.md) för formel, stopp, adminpanel, avstängd dagskörning och verkliga acceptansbevis. SumUp saknar katalog-API: nya listpriser når kassan först efter ny CSV-export/import i me.sumup.com.
