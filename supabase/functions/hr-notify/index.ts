@@ -46,6 +46,8 @@ Deno.serve(async (req) => {
     .from("hr_notifications")
     .select("id, recipient, channel, template_key, body, payload, attempts")
     .eq("status", "queued")
+    // HR tasks belong exclusively in the recipients' in-app inbox, including old queued tasks.
+    .not("template_key", "in", "(sick_day15,karens_warning,vacation_expiry,las_probation,las_conversion,absence_pending)")
     .in("channel", ["sms", "email"])
     .or(`next_attempt_at.is.null,next_attempt_at.lte.${now}`)
     .order("created_at", { ascending: true })

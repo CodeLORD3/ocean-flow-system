@@ -22,7 +22,7 @@ export function useHrNotifications() {
   const ids = [...(employeeIds.data ?? [])].sort();
   const key = ["hr-notifications", user?.id, ids.join(",")];
   const ownFilter = user
-    ? [`user_id.eq.${user.id}`, ...(ids.length ? [`employee_id.in.(${ids.join(",")})`] : [])].join(",")
+    ? [`user_id.eq.${user.id}`, ...(ids.length ? [`and(user_id.is.null,employee_id.in.(${ids.join(",")}))`] : [])].join(",")
     : null;
   const query = useQuery({
     queryKey: key,

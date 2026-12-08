@@ -1,5 +1,9 @@
 # Roadmap
 
+## HR-mottagare
+- [x] HR-lista med Caisa. Sex HR-uppgifter skapas via hr_notify som mottagarspecifika in_app-notiser med namn och neutral text. absence_approved/absence_rejected behåller anställd som mottagare. Nattjobbets hr_daily_checks, skaparen hr_notify, sms/e-postjobbet hr-notify, klockans useHrNotifications/HrNotificationCenter och AppLayouts gemensamma dator/mobilklocka kodgranskade. Äldre HR-uppgifter i extern kö skickas inte heller längre av hr-notify (driftsatt).
+- [x] Eriks angivna kopia markerad läst, en oläst kopia skapad till Caisa och verifierad. Caisas kopia lästes därefter under arbetet, den lässtatusen lämnades orörd. Åtta klienttester och databasprov av sex HR-uppgifter, två anställdbeslut, dubbletter, två mottagare och separat lässtatus godkända. Caisas läsning/läsmarkering provad under authenticated med befintlig RLS och återställd. Noll provnotiser kvar. Befintliga behörigheter oförändrade. Automatisk byggstatus OK. Webbläsarinloggning som Caisa kunde inte erhållas, full separat manuell typkontroll är inte tillåten i miljön.
+
 ## HR-klockans egna notiser
 - [x] Läsning och läsmarkering begränsade till inloggad mottagare eller egna employee_id, med kontoavgränsad cache och felmeddelande även vid tyst utebliven uppdatering. Sex riktade tester godkända och byggstatus OK. Caisas aktuella urval: 0 egna in_app-notiser, 0 olästa; den rapporterade notisen är orörd. Klockans dator/mobilplacering, notisöppning, massmarkering, my_employee_ids, hr_notify och sms/e-postjobbet kodgranskade. Inloggad kontroll som Caisa kunde inte genomföras eftersom godkännande inte var tillgängligt. Inga policyer eller notisposter ändrade.
 
