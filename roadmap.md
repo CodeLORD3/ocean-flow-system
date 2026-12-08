@@ -1,5 +1,8 @@
 # Roadmap
 
+## HR-klockans egna notiser
+- [x] Läsning och läsmarkering begränsade till inloggad mottagare eller egna employee_id, med kontoavgränsad cache och felmeddelande även vid tyst utebliven uppdatering. Sex riktade tester godkända och byggstatus OK. Caisas aktuella urval: 0 egna in_app-notiser, 0 olästa; den rapporterade notisen är orörd. Klockans dator/mobilplacering, notisöppning, massmarkering, my_employee_ids, hr_notify och sms/e-postjobbet kodgranskade. Inloggad kontroll som Caisa kunde inte genomföras eftersom godkännande inte var tillgängligt. Inga policyer eller notisposter ändrade.
+
 ## Egna pass i alla butiker
 - [x] Mina pass, anställds Personalhub och kalender delar läsning av egna publicerade pass utan butiksfilter; personliga passnotiser undantas från aktiv butik. Dagens kollegor följer redan dagens schemabutik. Inga behörigheter eller pass ändrade.
 - [x] Butiksnamn på varje eget pass och separat lista utanför butiksväljaren i StaffSchedule.
