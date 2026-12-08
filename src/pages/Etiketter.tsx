@@ -189,7 +189,7 @@ async function handleRequest(request: Record<string, unknown>, parti: LabelLot |
       return null;
     }
     case "partier": return searchLabelLots(storeId, request);
-    case "parti": return pickLabelLot(storeId, request.id);
+    case "parti": return pickLabelLot(storeId, request.lot_id);
     case "logga": {
       const { error } = await supabase.from("label_print_log").insert(labelPrintRow(request.rad));
       if (error) throw new Error(lotHoldMessage(error));
