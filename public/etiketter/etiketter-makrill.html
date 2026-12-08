@@ -962,13 +962,21 @@ function sokPartier(tvinga) {
     .then(r => { if (PARTILISTA.nyckel === nyckel) { PARTILISTA.rader = r || []; ritaPartilista(); } })
     .catch(e => { if (PARTILISTA.nyckel === nyckel) { PARTILISTA.fel = e.message; ritaPartilista(); } });
 }
+function harInlevereradProdukt(p, rader) {
+  if (!p) return false;
+  const skus = [p.id, ...(p.alias || [])];
+  return (rader || []).some(r => skus.includes(r.sku) || r.sammaArt);
+}
 function ritaPartilista() {
   const el = $("#f-partilista"); if (!el) return;
   if (PARTILISTA.fel) { el.innerHTML = '<p class="partisaknas" style="margin:0">' + esc(PARTILISTA.fel) + "</p>"; return; }
   if (!PARTILISTA.rader) { el.innerHTML = '<p class="hj" style="margin:0">Hämtar partier …</p>'; return; }
-  if (!PARTILISTA.rader.length) { el.innerHTML = '<p class="hj" style="margin:0">Inga partier i lagret matchar.</p>'; return; }
-  el.innerHTML = PARTILISTA.rader.map(r => '<button type="button" class="knapp lj" style="display:block;width:100%;text-align:left;margin:0 0 4px;white-space:normal" data-parti="' + esc(r.id) + '"><b>' + esc(r.nr) + "</b> · " + esc(r.produkt || "") +
+  const sokning = String(F.partisok || "").trim();
+  if (!PARTILISTA.rader.length) { el.innerHTML = '<p class="partisaknas" style="margin:0">' + (sokning ? "Inga inlevererade partier matchar sökningen." : "Produkten är inte inlevererad i något tillgängligt lager.") + '</p>'; return; }
+  const saknas = !sokning && !harInlevereradProdukt(valtP(), PARTILISTA.rader);
+  el.innerHTML = (saknas ? '<p class="partisaknas" style="margin:0 0 6px">Produkten är inte inlevererad i något tillgängligt lager.</p>' : '') + PARTILISTA.rader.map(r => '<button type="button" class="knapp lj" style="display:block;width:100%;text-align:left;margin:0 0 4px;white-space:normal" data-parti="' + esc(r.id) + '"><b>' + esc(r.nr) + "</b> · " + esc(r.produkt || "") +
     (r.leverantor ? " · " + esc(r.leverantor) : "") + " · saldo " + esc(r.saldo == null ? "0" : String(r.saldo).replace(".", ",")) + " kg" + (r.bastFore ? " · bäst före " + esc(r.bastFore) : "") +
+    (r.lager?.length ? " · " + r.lager.map(esc).join(", ") : "") +
     (r.sammaArt ? " · samma art" : "") + (r.test ? ' · <span class="partivarn">Testregistrering</span>' : "") + "</button>").join("");
 }
 /* Vikter i gram, en per förpackning, ur fältet. Det som inte går att läsa returneras separat. */

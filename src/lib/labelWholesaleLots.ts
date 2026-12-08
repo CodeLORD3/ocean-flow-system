@@ -11,6 +11,22 @@ export interface LabelStockMovement {
   quantity_kg: number;
   quantity_pieces: number | null;
   created_at: string;
+  storage_locations?: { name: string } | null;
+}
+
+export function labelLotLocations(rows: LabelStockMovement[]) {
+  const locations = new Map<string, Map<string, { kg: number; pieces: number }>>();
+  for (const row of rows) {
+    const name = row.storage_locations?.name;
+    if (!row.lot_id || !name) continue;
+    const names = locations.get(row.lot_id) ?? new Map<string, { kg: number; pieces: number }>();
+    const balance = names.get(name) ?? { kg: 0, pieces: 0 };
+    balance.kg += Number(row.quantity_kg) || 0;
+    balance.pieces += Number(row.quantity_pieces) || 0;
+    names.set(name, balance);
+    locations.set(row.lot_id, names);
+  }
+  return new Map([...locations].map(([id, names]) => [id, [...names].filter(([, balance]) => balance.kg > 0 || balance.pieces > 0).map(([name]) => name)]));
 }
 
 export function labelLotBalances(rows: LabelStockMovement[]) {
@@ -32,8 +48,7 @@ export async function readWholesaleLabelLots(request: { q?: string; latin?: stri
   const movements: LabelStockMovement[] = [];
   for (let offset = 0; ; offset += 1000) {
     let query = supabase.from("stock_movements")
-      .select("lot_id,quantity_kg,quantity_pieces,created_at,storage_locations!inner(location_type)")
-      .in("storage_locations.location_type", ["inkopslager", "grossistlager", "tillverkningslager", "leveranslager"])
+      .select("lot_id,quantity_kg,quantity_pieces,created_at,storage_locations!inner(name)")
       .not("lot_id", "is", null).order("id").range(offset, offset + 999);
     if (lotId) query = query.eq("lot_id", lotId);
     const { data, error } = await query;
@@ -42,6 +57,7 @@ export async function readWholesaleLabelLots(request: { q?: string; latin?: stri
     if (!data || data.length < 1000) break;
   }
   const balances = labelLotBalances(movements);
+  const locations = labelLotLocations(movements);
   const ids = [...balances.keys()];
   const choices = [];
   const q = request.q?.trim().toLocaleLowerCase("sv") ?? "";
@@ -66,6 +82,7 @@ export async function readWholesaleLabelLots(request: { q?: string; latin?: stri
       choices.push({ ...lot, product_name: product?.name ?? null, sku: product?.sku ?? null,
         supplier_name: supplier?.name ?? null, saldo_kg: Math.round(balance.kg * 10) / 10,
         senast_mottagen: balance.received,
+        lager: locations.get(lot.id) ?? [],
         samma_art: Boolean((latin && lot.latin_name?.toLocaleLowerCase("sv") === latin) ||
           (art && [lot.commercial_name, product?.name].some(value => value?.toLocaleLowerCase("sv").startsWith(art)))),
       });

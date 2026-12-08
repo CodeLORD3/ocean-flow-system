@@ -118,21 +118,22 @@ async function loadLabelLot(lotId: string): Promise<LabelLot> {
 
 const text = (v: unknown, max = 80) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
-/** Partiväljaren: partier i butikens och täckta butikers lager, sökbara på partinummer, artikel och leverantör. */
+/** Grossisten väljer från alla tillåtna lager, butiksvyn behåller sin avgränsning. */
 async function searchLabelLots(storeId: string | null, request: Record<string, unknown>) {
   const { data, error } = storeId
     ? await supabase.rpc("label_lot_choices", { _store_id: storeId, _q: text(request.q) || null, _latin: text(request.latin) || null, _art: text(request.art) || null })
     : { data: await readWholesaleLabelLots({ q: text(request.q), latin: text(request.latin), art: text(request.art) }), error: null };
   if (error) throw error;
   return (data ?? []).map((r) => ({ id: r.id, nr: r.lot_number, produkt: r.product_name, sku: r.sku, leverantor: r.supplier_name,
-    saldo: r.saldo_kg, mottagen: r.senast_mottagen, bastFore: r.best_before, sammaArt: r.samma_art, test: r.is_test }));
+    saldo: r.saldo_kg, mottagen: r.senast_mottagen, bastFore: r.best_before, sammaArt: r.samma_art, test: r.is_test,
+    lager: "lager" in r ? r.lager : [] }));
 }
 
 async function pickLabelLot(storeId: string | null, id: unknown): Promise<LabelLot> {
   if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) throw new Error("Ogiltigt parti");
   if (!storeId) {
     const row = (await readWholesaleLabelLots({}, id)).find(lot => lot.id === id);
-    if (!row) throw new Error("Partiet finns inte i grossistens lager.");
+    if (!row) throw new Error("Partiet är inte inlevererat i något tillgängligt lager.");
     return toLabelLot(row, { sku: row.sku, name: row.product_name });
   }
   const { data, error } = await supabase.rpc("label_lot_choices", { _store_id: storeId, _q: null, _latin: null, _art: null });

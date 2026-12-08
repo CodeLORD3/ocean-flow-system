@@ -31,6 +31,15 @@ function model(required = false) {
 }
 
 describe("Partival för etiketter med manuellt batchfält", () => {
+  it("markerar utebliven inleverans även när andra varor finns i lagret", () => {
+    const state = { INBYGGD: true, result: [] as boolean[] };
+    runInNewContext(`${source}
+      result = [harInlevereradProdukt({id:'TORSK'}, []),
+        harInlevereradProdukt({id:'TORSK'}, [{sku:'LAX', sammaArt:false}]),
+        harInlevereradProdukt({id:'TORSK', alias:['TORSK-FILE']}, [{sku:'TORSK-FILE'}]),
+        harInlevereradProdukt({id:'TORSK'}, [{sku:'TORSK-HEL', sammaArt:true}])];`, state);
+    expect(Array.from(state.result)).toEqual([false, false, true, true]);
+  });
   it("behåller numeriskt meddelande-id när ett parti hämtas", () => {
     const messages: Record<string, unknown>[] = [];
     const send = html.slice(html.indexOf("  const anropa ="), html.indexOf('  window.addEventListener("message"'));

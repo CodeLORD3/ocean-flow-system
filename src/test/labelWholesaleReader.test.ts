@@ -21,11 +21,17 @@ describe("Läsning av grossistpartier för etiketter", () => {
     const rows = await readWholesaleLabelLots({ q: "torskrygg", latin: "Gadus morhua" });
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ id: "torsk", saldo_kg: 10.5, samma_art: true });
-    expect(state.calls).toContainEqual(["stock_movements", "in", "storage_locations.location_type",
-      ["inkopslager", "grossistlager", "tillverkningslager", "leveranslager"]]);
+    expect(state.calls.filter(call => call[0] === "stock_movements" && call[1] === "in")).toEqual([]);
     const picked = await readWholesaleLabelLots({}, "torsk");
     expect(picked[0]?.lot_number).toBe("IL-123");
     expect(state.calls).toContainEqual(["stock_movements", "eq", "lot_id", "torsk"]);
+  });
+  it("kan välja ett parti som bara är inlevererat i butikslager", async () => {
+    state.movements = [{ lot_id: "torsk", quantity_kg: 4, quantity_pieces: null, created_at: "2026-12-08T09:00:00Z",
+      storage_locations: { name: "Särö butikslager", location_type: "butik" } }];
+    const picked = await readWholesaleLabelLots({}, "torsk");
+    expect(picked[0]).toMatchObject({ id: "torsk", saldo_kg: 4, lager: ["Särö butikslager"] });
+    expect(state.calls.some(call => call[0] === "stock_movements" && call.includes("storage_locations.location_type"))).toBe(false);
   });
   it("tar inte med ett parti utan rörelser i tillåtet lager", async () => {
     state.movements = [];
