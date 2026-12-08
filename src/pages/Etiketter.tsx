@@ -120,9 +120,17 @@ const text = (v: unknown, max = 80) => (typeof v === "string" ? v.trim().slice(0
 
 /** Grossisten väljer från alla tillåtna lager, butiksvyn behåller sin avgränsning. */
 async function searchLabelLots(storeId: string | null, request: Record<string, unknown>) {
+  const skus = Array.isArray(request.skus) ? request.skus.filter((sku): sku is string => typeof sku === "string").slice(0, 20) : [];
   const { data, error } = storeId
-    ? await supabase.rpc("label_lot_choices", { _store_id: storeId, _q: text(request.q) || null, _latin: text(request.latin) || null, _art: text(request.art) || null })
-    : { data: await readWholesaleLabelLots({ q: text(request.q), latin: text(request.latin), art: text(request.art) }), error: null };
+    ? await (async () => {
+      const results = await Promise.all([text(request.q) || null, ...(!text(request.q) ? skus : [])].map(q =>
+        supabase.rpc("label_lot_choices", { _store_id: storeId, _q: q, _latin: text(request.latin) || null, _art: text(request.art) || null })));
+      const error = results.find(result => result.error)?.error;
+      const rows = [...new Map(results.flatMap(result => result.data ?? []).map(row => [row.id, row])).values()];
+      rows.sort((a, b) => Number(skus.includes(b.sku ?? "")) - Number(skus.includes(a.sku ?? "")));
+      return { data: rows, error };
+    })()
+    : { data: await readWholesaleLabelLots({ q: text(request.q), latin: text(request.latin), art: text(request.art), skus }), error: null };
   if (error) throw error;
   return (data ?? []).map((r) => ({ id: r.id, nr: r.lot_number, produkt: r.product_name, sku: r.sku, leverantor: r.supplier_name,
     saldo: r.saldo_kg, mottagen: r.senast_mottagen, bastFore: r.best_before, sammaArt: r.samma_art, test: r.is_test,

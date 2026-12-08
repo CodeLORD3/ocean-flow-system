@@ -58,7 +58,7 @@ describe("Partival för etiketter med manuellt batchfält", () => {
   it("söker partier även för sill med manuellt batchfält", () => {
     const state = model();
     state.search();
-    expect(state.requests).toEqual([{ q: "", latin: "Clupea harengus", art: "Sill" }]);
+    expect(state.requests).toEqual([{ q: "", latin: "Clupea harengus", art: "Sill", skus: ["KK-014"] }]);
   });
   it("gör inte frivilliga partival obligatoriska och behåller manuella ursprungsuppgifter", () => {
     const state = model();
@@ -69,5 +69,19 @@ describe("Partival för etiketter med manuellt batchfält", () => {
     const state = model(true);
     expect(state.required()).toBe(true);
     expect(state.choose({ nr: "IL-2026-0123", metod: "Fångad", omrade: "Nordsjön", redskap: "Trålar" })).toMatchObject({ lot: "IL-2026-0123", omrade: "Nordsjön", redskap: "Trålar", omrok: false });
+  });
+  it("förväljer enda partiet för artikeln, men gissar inte mellan flera partier", async () => {
+    for (const count of [1, 2]) {
+      const picked: string[] = [];
+      const context = { INBYGGD: true, $: () => null,
+        BRO: { partier: async () => Array.from({ length: count }, (_, i) => ({ id: `lot-${i}`, sku: "KK-014" })) },
+        picked };
+      runInNewContext(`${source}
+        const valtP = () => ({ id: 'KK-014' });
+        valjParti = id => picked.push(id);
+        sokPartier(false);`, context);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(picked).toEqual(count === 1 ? ["lot-0"] : []);
+    }
   });
 });
