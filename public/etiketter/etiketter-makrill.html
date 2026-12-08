@@ -676,17 +676,25 @@ if (!S.art || typeof S.art !== "object") S.art = {};
 const BRO = (() => {
   let nr = 0, timer = null, sparat = {}, ko = Promise.resolve();
   const vantar = {};
+  const bevaka = id => {
+    const v = vantar[id]; if (!v) return;
+    v.timer = setTimeout(() => {
+      if (vantar[id]) { delete vantar[id]; v.nej(new Error("Inget svar från Makrill ERP.")); }
+    }, Math.min(20000, Math.max(0, v.slut - Date.now())));
+  };
   const anropa = (typ, extra) => new Promise((ja, nej) => {
     const id = ++nr;
-    vantar[id] = { ja, nej };
+    vantar[id] = { ja, nej, slut: Date.now() + 120000 };
     window.parent.postMessage(Object.assign({ kanal: "etiketter", id, typ }, extra || {}), "*");
-    setTimeout(() => { if (vantar[id]) { delete vantar[id]; nej(new Error("Inget svar från Makrill ERP.")); } }, 20000);
+    bevaka(id);
   });
   window.addEventListener("message", e => {
     const d = e.data;
     if (e.source !== window.parent || !d || d.kanal !== "etiketter" || !d.svarPa) return;
     const v = vantar[d.svarPa];
     if (!v) return;
+    clearTimeout(v.timer);
+    if (d.pending) { bevaka(d.svarPa); return; }
     delete vantar[d.svarPa];
     if (d.ok) v.ja(d.data); else v.nej(new Error(d.fel || "Okänt fel."));
   });

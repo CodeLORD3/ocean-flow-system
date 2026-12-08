@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 const html = readFileSync("public/etiketter/etiketter-makrill.html", "utf8");
 const source = html.slice(html.indexOf("let valt = null"), html.indexOf("/* Vikter i gram"));
@@ -42,7 +42,7 @@ describe("Partival för etiketter med manuellt batchfält", () => {
   });
   it("behåller numeriskt meddelande-id när ett parti hämtas", () => {
     const messages: Record<string, unknown>[] = [];
-    const send = html.slice(html.indexOf("  const anropa ="), html.indexOf('  window.addEventListener("message"'));
+    const send = html.slice(html.indexOf("  const bevaka ="), html.indexOf('  window.addEventListener("message"'));
     const method = html.match(/parti\(id\) \{[^\n]+\}/)?.[0];
     if (!method) throw new Error("Partihämtningen saknas");
     runInNewContext(`let nr = 0; const vantar = {}; ${send} const bridge = { ${method} }; bridge.parti("a080d0d8-0dad-4caa-96f9-695676080995");`, {
@@ -50,6 +50,26 @@ describe("Partival för etiketter med manuellt batchfält", () => {
       setTimeout: () => 0,
     });
     expect(messages).toEqual([{ kanal: "etiketter", id: 1, typ: "parti", lot_id: "a080d0d8-0dad-4caa-96f9-695676080995" }]);
+  });
+  it("väntar vidare på ett aktivt ERP-anrop men stoppar om ERP slutar svara", async () => {
+    vi.useFakeTimers();
+    try {
+      const parent = { postMessage: () => undefined };
+      let listener: (event: unknown) => void = () => undefined;
+      const context = { window: { parent, addEventListener: (_name: string, fn: typeof listener) => { listener = fn; } },
+        setTimeout, clearTimeout, Date };
+      const bridge = html.slice(html.indexOf("  const bevaka ="), html.indexOf("  const status ="));
+      const result = runInNewContext(`let nr = 0; const vantar = {}; ${bridge} anropa('partier');`, context) as Promise<unknown>;
+      let settled = false;
+      const caught = result.catch(error => { settled = true; return error.message; });
+      for (let i = 0; i < 6; i++) {
+        await vi.advanceTimersByTimeAsync(5000);
+        listener({ source: parent, data: { kanal: 'etiketter', svarPa: 1, pending: true } });
+      }
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(20000);
+      expect(await caught).toBe("Inget svar från Makrill ERP.");
+    } finally { vi.useRealTimers(); }
   });
   it("fyller batch och QR från valt inkommet parti utan att ändra gramvikt eller datum", () => {
     const result = model().choose({ id: "parti-1", nr: "IL-2026-0123", qr: { bild: "qr" } });

@@ -261,6 +261,13 @@ export default function Etiketter() {
       const frame = iframeRef.current?.contentWindow;
       if (!frame || !isLabelMessage(event, frame)) return;
       const request = event.data as Record<string, unknown>;
+      const progress = () => {
+        if (iframeRef.current?.contentWindow === frame) {
+          frame.postMessage({ kanal: "etiketter", svarPa: request.id, pending: true }, "*");
+        }
+      };
+      progress();
+      const progressTimer = window.setInterval(progress, 5000);
       try {
         if (request.typ === "oppna_produkt") {
           const id = request.product_id;
@@ -285,6 +292,8 @@ export default function Etiketter() {
         if (iframeRef.current?.contentWindow === frame) {
           frame.postMessage({ kanal: "etiketter", svarPa: request.id, ok: false, fel: detail }, "*");
         }
+      } finally {
+        window.clearInterval(progressTimer);
       }
     };
     window.addEventListener("message", listener);
