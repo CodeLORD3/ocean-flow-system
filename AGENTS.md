@@ -15,7 +15,7 @@
 - Produktionens klarmarkering (`shop_orders.production_done_*`, `products.is_production_item`) packar rader via `useUpdateOrderLineStatus` och skapar aldrig lagerrörelser; databastriggers sköter "Ändrad efter klarmarkering" och spärrar ångra till den som markerade eller admin — så att stämpeln aldrig ljuger och behörigheten prövas serversidigt.
 - Frånvaro, semester, VAB och Ej tillgänglig valda under Skifttyp i passdialogen sparas via `admin_schedule_absence` (en transaktion: ev. passbyte + `admin_register_absence` eller `availability`) och blir aldrig rader i `shifts`/`shift_types` — så de räknas aldrig som schemalagd tid eller lön.
 - Städsignatur och dagsläge: `sign_store_cleaning`/`undo_store_cleaning` tar namn från inloggat konto (aldrig aktiv användare), ångrade rader sparas; notisen till kontoret byggs av `_dagslage` (samma funktion som adminrutan) och skickas av `dagslage_notify` via pg_cron med mottagare i `system_settings.dagslage_notis_mottagare` och dedupe_key per kontroll och dag — så siffrorna aldrig skiljer sig och ingen notis dubbleras.
-- Partietiketter byggs bara i `src/lib/lotQrLabelPdf.ts` (en sida per etikett i rullens exakta mått, QR till publicerade adressen `/lot/:id`) och omvandlingens bäst före räknas i `perform_lot_transformation` från tillverkningsdatum, så att etiketten och partiet aldrig visar olika uppgifter.
+- Partietiketter byggs bara i `src/lib/lotQrLabelPdf.ts` (en sida per etikett i det valda etikettformatets exakta mått, QR till publicerade adressen `/lot/:id`) och omvandlingens bäst före räknas i `perform_lot_transformation` från tillverkningsdatum, så att etiketten och partiet aldrig visar olika uppgifter.
 - E-postrapporter: pg_cron väcker `report-email` varje hel timme och funktionen avgör själv svensk tid/veckodag och om schemat är på (`report_email_settings.enabled`); alla siffror räknas i funktionen, AI skriver bara analys, och ett unikt index på lyckade körningar i `report_email_runs` hindrar dubbelutskick.
 - Personalkollen-pass utan utstämpling får sluttid butikens stängning + 30 min i `pk_import_run` (från `store_opening_hours`); stängd dag eller okänd tid lämnas som `saknar_utstampling`, och klockans 12-timmarsavslut på passet ogiltigförklaras — så att samma pass aldrig får två sluttider.
 - Edge functions read period data page by page with range() — the DB caps at 1000 rows and truncation corrupts payroll.
@@ -23,7 +23,7 @@
 <!-- LOVABLE:BEGIN -->
 - Order document downloads use `src/lib/orderDocumentPdf.ts` to generate paginated PDFs from data without popups; printing preserves the existing preview.
 <!-- LOVABLE:END -->
-- Lot QR PDFs: 62 × 85 mm DK-22212, to prevent clipping.
+- Label PDFs and food labels: Zebra ZD421, format chosen in label settings (DYMO S0904980 104 × 159 mm default, Brother 102 × 105 mm), read only via src/lib/labelFormat.ts, to prevent clipping.
 - Order access rules (shop_orders/shop_order_lines) check company access once per request via my_company_access_all()/my_company_ids(), never per row — per-row checks timed out for company-scoped staff and emptied the list.
 - Mail intake: PostalMime MIME-only decoding + bounded IMAP framing so large attachments fit edge CPU; newest-first; recovery needs service creds or server-verified admin.
 - Mail intake logs every unfinished known-sender message in `mail_intake_failures` (counted before heavy work, 3 retries, then `mail-intake-manual`); `mail_intake_watch` warns the office daily — no email disappears silently.
@@ -40,7 +40,7 @@
 - Whole-day approval with basis `stamplad` is converted by trigger `attestations_whole_day_stamped` into per-part decisions and `attestation_apply_parts` — so the payroll window (and thus OB/mertid) always matches the approved hours instead of staying clipped to the schedule.
 - Granska lön explains each day's attest via `src/lib/attestExplanation.ts`, built only from the attestation row and deciders — never recomputes minutes.
 - Schedule time paid by a "schema" decision (late in, early out, missed shift, whole-day Schematid) or by the 7-minute tolerance is added by `berakna_arbetstid_rad` as minutes at the scheduled clock times (scheduled break removed mid-part), and `attestation_apply_parts` no longer adds it separately — so OB and mertid follow paid hours without double counting.
-- PAXml 2.2 is built only by `supabase/functions/_shared/paxml.ts` (element names per the official paxml.xsd; time/absence as `tidtrans`, amounts as `lonetrans`, hourly wage in `personal/person/timlon` with only employee number, name and pay form) and the hourly wage comes from `hourlyRatesInPeriod`, shared with the Excel export — so both files always show the same wage.
+- PAXml 2.2 is built only by `supabase/functions/_shared/paxml.ts` (per official paxml.xsd) with hourly wage from `hourlyRatesInPeriod`, shared with the Excel export, so both files show the same wage.
 - Order weight: only `src/lib/orderWeight.ts`.
 - Partnerfeed: `partner-feed` (GET, Bearer key stored only as sha256 in `feed_partners`, admin RPCs rotate) builds replies field by field, caches 10 min, logs to `feed_hamtningar` (60/h) — so no internal fields leak.
 - Cooking food labels: `/etiketter?partier=…` prefilled from `foodLabelLot.ts`; never auto-ticks the delivery-note check.

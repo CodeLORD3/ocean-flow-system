@@ -541,7 +541,7 @@ export default function Arrivals() {
           )}
 
           <DialogFooter className="sm:justify-between">
-            {/* Etiketterna skrivs på Brother QL-800, 62 × 29 mm, med QR-kod
+            {/* Etiketterna skrivs på Zebra ZD421 i valt etikettformat, med QR-kod
                 som innehåller partinummret. */}
             <Button
               variant="outline"
@@ -570,7 +570,7 @@ export default function Arrivals() {
                 }
               }}
             >
-              <Printer className="h-3.5 w-3.5" /> Partietiketter (QL-800)
+              <Printer className="h-3.5 w-3.5" /> Partietiketter (Zebra ZD421)
             </Button>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={() => setOpenReport(null)}>

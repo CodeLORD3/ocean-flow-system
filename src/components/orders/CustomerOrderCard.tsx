@@ -186,7 +186,7 @@ export function CustomerOrderCard({
         barcode: l.products?.sku ?? null,
         currency,
       })),
-    );
+    ).catch((e: Error) => toast.error(e.message));
   };
 
   const customerName = order.customers_retail?.name || order.customer_name_snapshot || "Kund";

@@ -1,13 +1,18 @@
 import jsPDF from "jspdf";
 
+import { formatMm, LABEL_FORMATS, LAYOUT_H, LAYOUT_MARGIN, LAYOUT_W, readLabelFormat, type LabelFormat } from "@/lib/labelFormat";
+
 /**
- * Packetiketter för kundbeställningar, Brother QL-800 62 × 29 mm.
- * En etikett per vägd rad: produkt, vägd vikt, pris per kilo, totalpris,
- * packdatum, bäst före, partinummer och streckkod.
+ * Packetiketter för kundbeställningar, Zebra ZD421, i det valda etikettformatet
+ * (src/lib/labelFormat.ts), stående, en etikett per vägd rad, 100 % skala.
+ * Innehållet läggs ut för 102 × 105 mm med 4 mm marginal, uppifrån: produkt,
+ * vägd vikt, pris per enhet, totalpris, packdatum, bäst före, parti och stapelrad.
  */
 
-const LABEL_W = 62;
-const LABEL_H = 29;
+const M = LAYOUT_MARGIN;
+const CW = LAYOUT_W - 2 * M;
+const BOTTOM = LAYOUT_H - M;
+const lineH = (pt: number) => pt * 0.3528 * 1.2;
 
 export interface PackLabel {
   productName: string;
@@ -28,7 +33,7 @@ export interface PackLabel {
 const nf = (v: number, d = 2) =>
   Number(v).toLocaleString("sv-SE", { minimumFractionDigits: d, maximumFractionDigits: d });
 
-/** Enkel streckkodsliknande stapelrad utifrån teckenkoder (läsbar för QL-800). */
+/** Enkel streckkodsliknande stapelrad utifrån teckenkoder (läsbar för Zebra ZD421). */
 function drawBars(doc: jsPDF, value: string, x: number, y: number, w: number, h: number) {
   const chars = value.replace(/[^0-9A-Za-z]/g, "").slice(0, 20) || "0";
   const unit = w / (chars.length * 4);
@@ -43,49 +48,62 @@ function drawBars(doc: jsPDF, value: string, x: number, y: number, w: number, h:
   }
 }
 
-export function buildPackLabelDoc(labels: PackLabel[]) {
-  const doc = new jsPDF({ unit: "mm", format: [LABEL_W, LABEL_H], orientation: "landscape" });
+export function buildPackLabelDoc(labels: PackLabel[], format: LabelFormat = LABEL_FORMATS["dymo-104x159"]) {
+  const page: [number, number] = [format.widthMm, format.heightMm];
+  const doc = new jsPDF({ unit: "mm", format: page, orientation: "portrait" });
   let first = true;
 
   for (const l of labels) {
-    if (!first) doc.addPage([LABEL_W, LABEL_H], "landscape");
-    first = false;
-
-    doc.setTextColor(0);
+    const noFit = new Error(`Packetiketten för ${l.productName} ryms inte på etiketten ${formatMm(format)}. Kontrollera etikettens innehåll.`);
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(8.5);
-    doc.text(doc.splitTextToSize(l.productName, LABEL_W - 6)[0] ?? "", 3, 5.5);
-
-    doc.setFontSize(12);
-    doc.text(`${nf(l.weightKg, 3)} ${l.unit}`, 3, 12);
-
+    doc.setFontSize(14);
+    const title: string[] = doc.splitTextToSize(l.productName || "–", CW);
+    if (title.length > 3) throw noFit;
+    doc.setFontSize(20);
+    const weight: string[] = doc.splitTextToSize(`${nf(l.weightKg, 3)} ${l.unit}`, CW);
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(7);
-    const right: string[] = [];
-    if (l.pricePerUnit != null) right.push(`${nf(l.pricePerUnit)} ${l.currency || "kr"}/${l.unit}`);
-    if (l.total != null) right.push(`${nf(l.total)} ${l.currency || "kr"}`);
-    doc.text(right.join("   "), 3, 16.5);
-
-    doc.setFontSize(6);
-    const meta = [
+    doc.setFontSize(11.5);
+    const prices: string[] = [
+      l.pricePerUnit != null ? `${nf(l.pricePerUnit)} ${l.currency || "kr"}/${l.unit}` : null,
+      l.total != null ? `${nf(l.total)} ${l.currency || "kr"}` : null,
+    ].filter((t): t is string => !!t).flatMap((t) => doc.splitTextToSize(t, CW));
+    doc.setFontSize(10);
+    const meta: string[] = [
       `Packat ${l.packedDate}`,
       l.bestBefore ? `Bäst före ${l.bestBefore}` : null,
       l.shelfLifeOpenDays ? `Öppnad ${l.shelfLifeOpenDays} d` : null,
       l.lotNumber ? `Parti ${l.lotNumber}` : null,
-    ]
-      .filter(Boolean)
-      .join("  ·  ");
-    doc.text(meta, 3, 20);
+    ].filter((t): t is string => !!t).flatMap((t) => doc.splitTextToSize(t, CW));
 
-    drawBars(doc, l.barcode || l.lotNumber || l.productName, 3, 21.5, LABEL_W - 6, 5);
+    const yWeight = M + title.length * lineH(14) + 1;
+    const yPrices = yWeight + weight.length * lineH(20) + 1;
+    const yMeta = yPrices + prices.length * lineH(11.5) + 1;
+    const yBars = yMeta + meta.length * lineH(10) + 1.5;
+    if (yBars + 10 > BOTTOM) throw noFit;
+
+    if (!first) doc.addPage(page, "portrait");
+    first = false;
+    doc.setTextColor(0);
+    const lines = (ls: string[], top: number, step: number) => ls.forEach((t, i) => doc.text(t, M, top + i * step, { baseline: "top" }));
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(14);
+    lines(title, M, lineH(14));
+    doc.setFontSize(20);
+    lines(weight, yWeight, lineH(20));
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(11.5);
+    lines(prices, yPrices, lineH(11.5));
+    doc.setFontSize(10);
+    lines(meta, yMeta, lineH(10));
+    drawBars(doc, l.barcode || l.lotNumber || l.productName, M, yBars, CW, 10);
   }
 
   return doc;
 }
 
-export function printPackLabels(labels: PackLabel[]) {
+export async function printPackLabels(labels: PackLabel[]) {
   if (labels.length === 0) return;
-  const doc = buildPackLabelDoc(labels);
+  const doc = buildPackLabelDoc(labels, await readLabelFormat());
   const url = doc.output("bloburl");
   window.open(url as unknown as string, "_blank");
 }

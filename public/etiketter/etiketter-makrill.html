@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Etiketter · Dymo S0904980, 104 × 159 mm</title>
+<title>Etiketter · Zebra ZD421</title>
 <style id="sidstorlek">@page{size:104mm 159mm;margin:0}</style>
 <style>
 *{box-sizing:border-box}
@@ -55,8 +55,8 @@ ul.anm li:first-child{border-top:0}
 #mat{position:absolute;left:-9999px;top:0}
 #utskrift,#korr{display:none}
 
-/* ---------- ETIKETTEN (mått i mm, Dymo S0904980, etikett 104 × 159 mm, fast format; innehållet ritas i 104/faktor mm bredd och skalas upp med en gemensam faktor) ---------- */
-.ark102{width:104mm;height:159mm;overflow:hidden;background:#fff;box-sizing:border-box}
+/* ---------- ETIKETTEN (mått i mm, Zebra ZD421, valbart format: --eti-b × --eti-h; innehållet ritas i bredd/faktor mm och skalas upp med en gemensam faktor) ---------- */
+.ark102{width:var(--eti-b,104mm);height:var(--eti-h,159mm);overflow:hidden;background:#fff;box-sizing:border-box}
 .ark102 .etikett{transform-origin:0 0}
 #forhand .ark102,#korr .ark102{outline:.3mm solid #888}
 /* Kompakt läge (bara när 0,90 inte räcker): tätare radavstånd, halverade mellanrum i höjdled, logotypen 75 %. */
@@ -75,7 +75,7 @@ ul.anm li:first-child{border-top:0}
 .etikett.kompakt .datum b{margin-top:.15mm}
 .etikett.kompakt .fot{margin-top:.4mm}
 .etikett.kompakt .kod{margin-top:.4mm}
-.etikett{width:104mm;padding:3mm 3mm 2.5mm;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif;font-size:7.5pt;line-height:1.17;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.etikett{width:var(--eti-b,104mm);padding:3mm 3mm 2.5mm;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif;font-size:7.5pt;line-height:1.17;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .etikett p{margin:0 0 .9mm}
 .etikett .logo{display:block;width:40mm;height:6.77mm;margin:0 0 1.1mm;image-rendering:pixelated}
 .etikett .qrrad{display:flex;gap:1.5mm;align-items:center;margin:0 0 .9mm}
@@ -111,7 +111,7 @@ body.korr #korr{display:block;padding:8mm}
 #korr .nav{font-size:13px;margin:8px 0 0;position:sticky;top:0;background:#fff;padding:6px 0;border-bottom:1px solid #ddd;z-index:2}
 #korr h2{font-size:15px;margin:8mm 0 3mm;border-bottom:1px solid #999;padding-bottom:2px;break-after:avoid}
 #korr .ark{display:flex;flex-wrap:wrap;gap:4mm 3mm;align-items:flex-start}
-#korr .kort{break-inside:avoid;width:104mm}
+#korr .kort{break-inside:avoid;width:var(--eti-b,104mm)}
 #korr .kort .cap{font-size:8px;color:#333;margin-bottom:1mm;display:flex;gap:4px;align-items:center}
 
 .bro{margin:6px 0 0;font-size:12px;color:#555}
@@ -606,7 +606,7 @@ const UTAN_REDSKAP = ["FS-010-KOT"];
 <div class="app">
   <aside class="sid">
     <header>
-      <h1>Etiketter · Dymo S0904980, 104 × 159 mm</h1>
+      <h1>Etiketter · Zebra ZD421</h1>
       <p class="bro" id="brostatus" hidden></p>
       <input type="search" id="sok" placeholder="Sök namn eller artikelnummer">
       <div class="flikar" id="flikar"></div>
@@ -624,7 +624,7 @@ const UTAN_REDSKAP = ["FS-010-KOT"];
           <h2 id="rubrik">Välj en produkt</h2>
           <div class="falt" id="form"></div>
           <p style="margin:14px 0 0"><button class="knapp" id="skriv">Skriv ut</button></p>
-          <p class="hj">Skrivare: Dymo. Etikett: S0904980, 104 × 159 mm. Välj etikettstorleken 104 × 159 mm i skrivarens inställningar. Skala 100 %, inga marginaler.</p>
+          <p class="hj" id="skrivhj"></p>
         </div>
         <div class="ruta">
           <h2>Kontroll av uppgifterna</h2>
@@ -639,6 +639,7 @@ const UTAN_REDSKAP = ["FS-010-KOT"];
           <div class="falt">
             <label>Livsmedelsföretag</label><div id="ftg"></div>
             <label for="nr">Godkännandenummer</label><input type="text" id="nr" inputmode="numeric">
+            <label for="format">Etikett i skrivaren</label><select id="format"><option value="dymo-104x159">DYMO S0904980, 104 × 159 mm</option><option value="brother-102x105">Brother 102 × 105 mm (Tingstad)</option></select>
             <label for="fork">Förkortning i ovalen</label><select id="fork"><option value="EU">EU (gäller sedan 2024)</option><option value="EG">EG (får användas till och med 2028-12-31)</option></select>
             <label for="ejm">Märke på sammansatt</label><label style="color:inherit"><input type="checkbox" id="ejm"> Skriv ut såser, röror och färdigmat utan identifieringsmärke</label>
             <label for="unv">Näringsdeklaration</label><label style="color:inherit"><input type="checkbox" id="unv"> Undantaget för små mängder gäller oss (bilaga V punkt 19)</label>
@@ -667,7 +668,7 @@ const NYCKEL = "etiketter-ql800-v2";
 /* Inbyggt läge: sidan ligger i en ram i Makrill ERP. Rättningarna sparas då i databasen via värdsidan, inte i webbläsaren.
    Värdsidan ger ramen namnet "etiketter-inbyggd". ?inbyggd i adressen fungerar också. */
 const INBYGGD = window.parent !== window && (window.name === "etiketter-inbyggd" || new URLSearchParams(location.search).has("inbyggd"));
-let S = { nr: KONFIG.godkannandenr || "", fork: KONFIG.egForkortning, ejMarke: false, undantagNV: false, fam: {}, art: {} };
+let S = { nr: KONFIG.godkannandenr || "", format: "dymo-104x159", fork: KONFIG.egForkortning, ejMarke: false, undantagNV: false, fam: {}, art: {} };
 if (!INBYGGD) { try { Object.assign(S, JSON.parse(localStorage.getItem(NYCKEL) || "{}")); } catch (e) {} }
 if (!S.fam || typeof S.fam !== "object") S.fam = {};
 if (!S.art || typeof S.art !== "object") S.art = {};
@@ -692,7 +693,7 @@ const BRO = (() => {
   const status = (text, fel) => { const el = document.querySelector("#brostatus"); if (el) { el.hidden = false; el.textContent = text; el.className = "bro" + (fel ? " fel" : ""); } };
   /* Tillståndet delas upp i rader: en för företagsinställningarna, en per produktfamilj och en per artikel. */
   const rader = () => {
-    const ut = { "settings|foretag": { tabell: "settings", rad: { key: "foretag", value: { nr: S.nr, fork: S.fork, ejMarke: !!S.ejMarke, undantagNV: !!S.undantagNV } } } };
+    const ut = { "settings|foretag": { tabell: "settings", rad: { key: "foretag", value: { nr: S.nr, format: S.format, fork: S.fork, ejMarke: !!S.ejMarke, undantagNV: !!S.undantagNV } } } };
     Object.keys(S.fam).forEach(k => { if (S.fam[k] && Object.keys(S.fam[k]).length) ut["family_edits|" + k] = { tabell: "family_edits", rad: { family_id: k, data: S.fam[k] } }; });
     Object.keys(S.art).forEach(k => { if (S.art[k] && Object.keys(S.art[k]).length) ut["article_edits|" + k] = { tabell: "article_edits", rad: { article_id: k, data: S.art[k] } }; });
     return ut;
@@ -716,7 +717,7 @@ const BRO = (() => {
     async hamta() {
       const d = await anropa("hamta");
       kopplaDeklarationer(d.declarations || []);
-      (d.settings || []).forEach(r => { if (r.key === "foretag" && r.value) Object.assign(S, { nr: r.value.nr || S.nr, fork: r.value.fork || S.fork, ejMarke: !!r.value.ejMarke, undantagNV: !!r.value.undantagNV }); });
+      (d.settings || []).forEach(r => { if (r.key === "foretag" && r.value) Object.assign(S, { nr: r.value.nr || S.nr, format: r.value.format || "dymo-104x159", fork: r.value.fork || S.fork, ejMarke: !!r.value.ejMarke, undantagNV: !!r.value.undantagNV }); });
       (d.family_edits || []).forEach(r => { if (r.data) S.fam[r.family_id] = r.data; });
       (d.article_edits || []).forEach(r => { if (r.data) S.art[r.article_id] = r.data; });
       sparat = bild(rader());
@@ -946,9 +947,22 @@ function etikett(p, o) {
   el.innerHTML = h;
   return el;
 }
-/* Fast format 104 × 159 mm. Etiketten ritas i bredden 104/k mm och skalas med k, så att text, logotyp, oval, QR, linjer och marginaler växer lika mycket. */
-const ETI_B = 104, ETI_H = 159, FAKTORER = [1.6, 1.55, 1.5, 1.45, 1.4, 1.35, 1.3, 1.25, 1.2, 1.15, 1.1, 1.05, 1, 0.95, 0.9];
-const NOFIT = "Texten får inte plats på en etikett på 104 × 159 mm. Korta texten innan utskrift.";
+/* Valbart format (S.format, sparas i inställningen "foretag"). Etiketten ritas i bredden ETI_B/k mm och skalas med k, så att text, logotyp, oval, QR, linjer och marginaler växer lika mycket. */
+const FORMAT = { "dymo-104x159": { b: 104, h: 159, namn: "DYMO S0904980, 104 × 159 mm" }, "brother-102x105": { b: 102, h: 105, namn: "Brother 102 × 105 mm (Tingstad)" } };
+let ETI_B = 104, ETI_H = 159, NOFIT = "";
+const mattText = () => ETI_B + " × " + ETI_H + " mm";
+function satFormat() {
+  if (!FORMAT[S.format]) S.format = "dymo-104x159";
+  const f = FORMAT[S.format]; ETI_B = f.b; ETI_H = f.h;
+  NOFIT = "Texten får inte plats på en etikett på " + mattText() + ". Korta texten innan utskrift.";
+  document.documentElement.style.setProperty("--eti-b", ETI_B + "mm");
+  document.documentElement.style.setProperty("--eti-h", ETI_H + "mm");
+  const sid = document.querySelector("#sidstorlek"); if (sid && !document.body.classList.contains("korr")) sid.textContent = "@page{size:" + ETI_B + "mm " + ETI_H + "mm;margin:0}";
+  const hj = document.querySelector("#skrivhj"); if (hj) hj.textContent = "Skrivare: Zebra ZD421. Etikett: " + f.namn + ". Välj samma etikettstorlek i skrivarens inställningar. Skala 100 %, inga marginaler.";
+  const v = document.querySelector("#format"); if (v) v.value = S.format;
+}
+satFormat();
+const FAKTORER = [1.6, 1.55, 1.5, 1.45, 1.4, 1.35, 1.3, 1.25, 1.2, 1.15, 1.1, 1.05, 1, 0.95, 0.9];
 /* Under 1,00 delas nettoviktens teckenstorlek med k, så att siffrorna efter skalningen behåller minsta höjd enligt STAFS 2017:1. */
 function viktSkydd(el, k) {
   el.querySelectorAll(".vikt b").forEach(b => {
@@ -1192,7 +1206,7 @@ function ritaForhand() {
   const k = faktor([() => etikett(p, val())]);
   $("#forhand").innerHTML = ""; $("#forhand").appendChild(arkAv(etikett(p, val()), k));
   const kk = k ? k.k : 1, tal = x => x.toFixed(2).replace(/0$/, "").replace(".", ",");
-  $("#matt").textContent = (k ? "" : NOFIT + " ") + "Etikettens mått: 104 × 159 mm. Brödtext " + tal(7.5 * kk) + " pt Arial ger x-höjd " + tal(1.37 * kk) + " mm (kravet är minst 1,2 mm). Skala inte ned utskriften." + (k && k.c ? " Kompakt läge." : "");
+  $("#matt").textContent = (k ? "" : NOFIT + " ") + "Etikettens mått: " + mattText() + ". Brödtext " + tal(7.5 * kk) + " pt Arial ger x-höjd " + tal(1.37 * kk) + " mm (kravet är minst 1,2 mm). Skala inte ned utskriften." + (k && k.c ? " Kompakt läge." : "");
 }
 function valj(id) { if (id !== valt) { VALDPARTI = null; F.partisok = ""; } valt = id; if ($("#skriv").disabled) { $("#skriv").disabled = false; $("#skriv").textContent = "Skriv ut"; } nollstall(valtP()); $("#utskrift").innerHTML = ""; ritaLista(); ritaForm(); ritaKontroll(); ritaForhand(); }
 
@@ -1246,9 +1260,11 @@ $("#ratta").addEventListener("input", e => {
 });
 $("#ratta").addEventListener("click", e => { if (e.target.id === "r-produkt") BRO.oppnaProdukt(valtP()?.deklaration?.id); if (e.target.id === "r-noll") { const p = valtP(); delete S.fam[p.fam]; delete S.art[p.id]; spara(); ritaLista(); ritaKontroll(); ritaForhand(); } });
 $("#nr").value = S.nr; $("#ejm").checked = !!S.ejMarke; $("#unv").checked = !!S.undantagNV; $("#fork").value = S.fork || KONFIG.egForkortning;
+satFormat();
 $("#ftg").textContent = KONFIG.foretag + ", " + KONFIG.adress;
 const omStat = () => { spara(); ritaLista(); ritaAnm(); ritaForhand(); };
 $("#nr").addEventListener("input", e => { S.nr = e.target.value; omStat(); });
+$("#format").addEventListener("change", e => { S.format = e.target.value; satFormat(); $("#utskrift").innerHTML = ""; omStat(); });
 $("#fork").addEventListener("change", e => { S.fork = e.target.value; omStat(); });
 $("#ejm").addEventListener("change", e => { S.ejMarke = e.target.checked; omStat(); });
 $("#unv").addEventListener("change", e => { S.undantagNV = e.target.checked; omStat(); });
@@ -1280,7 +1296,7 @@ function forbered() {
   u.innerHTML = "";
   if (!k) return 0;
   for (const o of lista) u.appendChild(arkAv(etikett(p, o), k));
-  $("#sidstorlek").textContent = "@page{size:104mm 159mm;margin:0}";
+  $("#sidstorlek").textContent = "@page{size:" + ETI_B + "mm " + ETI_H + "mm;margin:0}";
   return k;
 }
 $("#skriv").addEventListener("click", () => {
@@ -1319,7 +1335,7 @@ function korrektur(bara) {
   $("#sidstorlek").textContent = "@page{size:A4;margin:8mm}";
   const k = $("#korr"), ant = { gron: 0, gul: 0, rod: 0 };
   P.forEach(p => ant[farg(p)]++);
-  let h = "<h1>Förhandsgranskning: etiketter för Dymo S0904980, 104 × 159 mm</h1><p style=\"margin:0;font-size:12px\">" + P.length + " etiketter i verklig storlek, datum räknat från " + datumText(new Date()) +
+  let h = "<h1>Förhandsgranskning: etiketter för Zebra ZD421, " + mattText() + "</h1><p style=\"margin:0;font-size:12px\">" + P.length + " etiketter i verklig storlek, datum räknat från " + datumText(new Date()) +
     ". Klara: " + ant.gron + ". Ska bekräftas: " + ant.gul + ". Uppgift saknas: " + ant.rod + ". Vikt, fångstområde och redskap fylls i per parti vid utskrift.</p>";
   h += '<p class="nav"><a href="etikettverktyg.html">← Tillbaka till verktyget</a> · ' +
     ORDNING.filter(g => !bara || g === bara).map(g => '<a href="#g-' + g + '">' + GRP[g].namn + " (" + P.filter(p => p.grp === g).length + ")</a>").join(" · ") + "</p>";

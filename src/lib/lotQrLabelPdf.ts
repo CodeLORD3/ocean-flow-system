@@ -2,22 +2,23 @@ import jsPDF from "jspdf";
 import QRCode from "qrcode";
 import JsBarcode from "jsbarcode";
 
+import { formatMm, LAYOUT_H, LAYOUT_MARGIN, LAYOUT_W, readLabelFormat, type LabelFormat, LABEL_FORMATS } from "@/lib/labelFormat";
+
 /**
- * Partietikett för Brother QL-800, vit plastfilm DK-22212 (62 mm löpande rulle).
- * En stående etikett per sida, exakt 62 × 85 mm, utskrift i 100 % skala.
- * Välj samma fasta längd i skrivardrivrutinen. 3 mm marginal ger 56 mm innehåll
- * inom skrivarens 58 mm tryckyta. 80 mm räcker inte för det långa exemplet.
- * QR-koden länkar till partiets sida på den publicerade adressen.
+ * Partietikett för Zebra ZD421, i det valda etikettformatets exakta mått
+ * (src/lib/labelFormat.ts). En stående etikett per sida, utskrift i 100 % skala.
+ * Innehållet läggs ut för 102 × 105 mm med 4 mm marginal, uppifrån; på högre
+ * etiketter blir resten tomt. QR-koden länkar till partiets sida på den publicerade adressen.
  */
-export const LABEL_W = 62;
-export const LABEL_H = 85;
-const MARGIN = 3;
+export const LABEL_W = LAYOUT_W;
+export const LABEL_H = LAYOUT_H;
+const MARGIN = LAYOUT_MARGIN;
 const CONTENT_W = LABEL_W - 2 * MARGIN;
-const QR_SIZE = 26;
-const BARCODE_H = 9;
-const BODY_PT = 7.5;
-const BODY_LINE = 3.1;
-const TITLE_LINE = 4.8;
+/** Storlekar i dagens (62 mm) mått; skalas med faktor 1,30 och stegvis ned till 1,00 om innehållet inte ryms. */
+const BASE = { qr: 26, barcode: 9, body: 7.5, bodyLine: 3.1, title: 13, titleLine: 4.8, weight: 16, weightStep: 8, gap: 1, qrGap: 2 };
+const FACTORS = [1.3, 1.25, 1.2, 1.15, 1.1, 1.05, 1];
+type Sizes = typeof BASE;
+const scaled = (k: number): Sizes => Object.fromEntries(Object.entries(BASE).map(([key, v]) => [key, v * k])) as Sizes;
 
 /** Publicerad adress, aldrig förhandsvisningen. */
 export const PUBLIC_APP_URL = "https://makrilltrade.com";
@@ -53,61 +54,72 @@ function code128(value: string): string {
   return bars;
 }
 
-function drawCode128(doc: jsPDF, bars: string, y: number) {
+function drawCode128(doc: jsPDF, bars: string, y: number, height: number) {
   const moduleW = CONTENT_W / (bars.length + 20);
   doc.setFillColor(0, 0, 0);
   for (let i = 0; i < bars.length; i++) {
     if (bars[i] !== "1") continue;
     const start = i;
     while (bars[i + 1] === "1") i++;
-    doc.rect(MARGIN + (start + 10) * moduleW, y, (i - start + 1) * moduleW, BARCODE_H, "F");
+    doc.rect(MARGIN + (start + 10) * moduleW, y, (i - start + 1) * moduleW, height, "F");
   }
 }
 
 /** Measure every line before drawing; never silently truncate traceability data. */
-function labelLayout(doc: jsPDF, l: LotLabel) {
+function labelLayout(doc: jsPDF, l: LotLabel, z: Sizes) {
+  const QR_SIZE = z.qr, BARCODE_H = z.barcode, BODY_PT = z.body, BODY_LINE = z.bodyLine, TITLE_LINE = z.titleLine;
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(13);
+  doc.setFontSize(z.title);
   const title: string[] = doc.splitTextToSize(l.productName || "–", CONTENT_W);
   doc.setFont("helvetica", "italic");
   doc.setFontSize(BODY_PT);
   const speciesText = [l.species, l.latinName].filter(Boolean).join(" · ");
   const species: string[] = speciesText ? doc.splitTextToSize(speciesText, CONTENT_W) : [];
-  const qrY = MARGIN + title.length * TITLE_LINE + species.length * BODY_LINE + 1;
+  const qrY = MARGIN + title.length * TITLE_LINE + species.length * BODY_LINE + z.gap;
   doc.setFont("helvetica", "normal");
   const footer: string[] = [
     l.catchArea ? `Fångst: ${l.catchArea}` : null,
     l.fishingGear ? `Redskap: ${l.fishingGear}` : null,
     l.origin,
   ].filter((text): text is string => !!text).flatMap((text) => doc.splitTextToSize(text, CONTENT_W));
-  const lotY = qrY + QR_SIZE + 1 + BODY_LINE;
-  const barcodeY = lotY + 1;
-  const footerY = barcodeY + BARCODE_H + 1;
+  const lotY = qrY + QR_SIZE + z.gap + BODY_LINE;
+  const barcodeY = lotY + z.gap;
+  const footerY = barcodeY + BARCODE_H + z.gap;
   const bottom = footerY + footer.length * BODY_LINE;
   doc.setFont("courier", "bold");
   doc.setFontSize(BODY_PT);
-  if (doc.getTextWidth(l.lotNumber) > CONTENT_W || bottom > LABEL_H - MARGIN) {
-    throw new Error(`Partietiketten för ${l.lotNumber} ryms inte på 62 × ${LABEL_H} mm. Förkorta inte spårbarhetsuppgifterna; kontrollera etikettens innehåll.`);
+  const fits = doc.getTextWidth(l.lotNumber) <= CONTENT_W && bottom <= LABEL_H - MARGIN;
+  return fits ? { title, species, qrY, lotY, barcodeY, footerY, footer } : null;
+}
+
+/** Största faktorn som innehållet ryms med; aldrig under dagens storlekar. */
+function fitLayout(doc: jsPDF, l: LotLabel, format: LabelFormat) {
+  for (const k of FACTORS) {
+    const z = scaled(k);
+    const layout = labelLayout(doc, l, z);
+    if (layout) return { layout, z };
   }
-  return { title, species, qrY, lotY, barcodeY, footerY, footer };
+  throw new Error(`Partietiketten för ${l.lotNumber} ryms inte på etiketten ${formatMm(format)}. Förkorta inte spårbarhetsuppgifterna; kontrollera etikettens innehåll.`);
 }
 
 /** Skapar PDF:en. copies = antal exemplar av varje etikett. */
-export async function buildLotLabelPdf(labels: LotLabel[], copies = 1): Promise<jsPDF> {
-  const doc = new jsPDF({ unit: "mm", format: [LABEL_W, LABEL_H], orientation: "portrait" });
+export async function buildLotLabelPdf(labels: LotLabel[], copies = 1, format: LabelFormat = LABEL_FORMATS["dymo-104x159"]): Promise<jsPDF> {
+  const page: [number, number] = [format.widthMm, format.heightMm];
+  const doc = new jsPDF({ unit: "mm", format: page, orientation: "portrait" });
   const n = Math.max(1, Math.floor(copies));
   let first = true;
   for (const l of labels) {
-    const layout = labelLayout(doc, l);
+    const { layout, z } = fitLayout(doc, l, format);
+    const QR_SIZE = z.qr, BODY_PT = z.body, BODY_LINE = z.bodyLine, TITLE_LINE = z.titleLine;
     const qr = await QRCode.toDataURL(lotUrl(l.lotId), { margin: 4, width: 600, errorCorrectionLevel: "M" });
     const bc = code128(l.lotNumber);
     for (let c = 0; c < n; c++) {
-      if (!first) doc.addPage([LABEL_W, LABEL_H], "portrait");
+      if (!first) doc.addPage(page, "portrait");
       first = false;
       doc.setTextColor(0);
 
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(13);
+      doc.setFontSize(z.title);
       const textLines = (lines: string[], x: number, top: number, step: number) => {
         for (let i = 0; i < lines.length; i++) doc.text(lines[i], x, top + i * step, { baseline: "top" });
       };
@@ -118,31 +130,31 @@ export async function buildLotLabelPdf(labels: LotLabel[], copies = 1): Promise<
         textLines(layout.species, MARGIN, MARGIN + layout.title.length * TITLE_LINE, BODY_LINE);
       }
       doc.addImage(qr, "PNG", MARGIN, layout.qrY, QR_SIZE, QR_SIZE);
-      const rightX = MARGIN + QR_SIZE + 2;
+      const rightX = MARGIN + QR_SIZE + z.qrGap;
       const rightW = LABEL_W - MARGIN - rightX;
       let rightY = layout.qrY;
       if (l.weightKg != null) {
         doc.setFont("helvetica", "bold");
-        doc.setFontSize(16);
+        doc.setFontSize(z.weight);
         const weight = `${kg1(l.weightKg)} kg`;
         while (doc.getTextWidth(weight) > rightW && doc.getFontSize() > BODY_PT) doc.setFontSize(doc.getFontSize() - 0.25);
         if (doc.getTextWidth(weight) > rightW) throw new Error("Vikten ryms inte på partietiketten.");
         doc.text(weight, rightX, rightY, { baseline: "top" });
-        rightY += 8;
+        rightY += z.weightStep;
       }
       const dateBlock = (caption: string, date: string, bold: boolean) => {
         doc.setFont("helvetica", bold ? "bold" : "normal");
         doc.setFontSize(BODY_PT);
         doc.text(caption, rightX, rightY, { baseline: "top" });
         doc.text(svDate(date), rightX, rightY + BODY_LINE, { baseline: "top" });
-        rightY += 2 * BODY_LINE + 1;
+        rightY += 2 * BODY_LINE + z.gap;
       };
       if (l.bestBefore) dateBlock("Bäst före", l.bestBefore, true);
       if (l.date) dateBlock(l.dateLabel || "Datum", l.date, false);
       doc.setFont("courier", "bold");
       doc.setFontSize(BODY_PT);
       doc.text(l.lotNumber, LABEL_W / 2, layout.lotY, { align: "center" });
-      drawCode128(doc, bc, layout.barcodeY);
+      drawCode128(doc, bc, layout.barcodeY, z.barcode);
       doc.setFont("helvetica", "normal");
       doc.setFontSize(BODY_PT);
       textLines(layout.footer, MARGIN, layout.footerY, BODY_LINE);
@@ -153,7 +165,7 @@ export async function buildLotLabelPdf(labels: LotLabel[], copies = 1): Promise<
 
 export async function printLotLabels(labels: LotLabel[], copies = 1) {
   if (!labels.length) throw new Error("Inga etiketter att skriva ut.");
-  const doc = await buildLotLabelPdf(labels, copies);
+  const doc = await buildLotLabelPdf(labels, copies, await readLabelFormat());
   doc.autoPrint();
   const url = doc.output("bloburl") as unknown as string;
   const w = window.open(url, "_blank");
