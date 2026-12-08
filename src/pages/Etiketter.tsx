@@ -8,6 +8,7 @@ import { labelOriginFromLot, lotIdsFromParam, lotQrImage } from "@/lib/foodLabel
 import { useSite } from "@/contexts/SiteContext";
 import type { Json, TablesInsert } from "@/integrations/supabase/types";
 import { labelDeclarations, markIngredientAllergens, readDeclarations } from "@/lib/productDeclarations";
+import { labelLotScope, readWholesaleLabelLots } from "@/lib/labelWholesaleLots";
 
 const targets = {
   settings: { table: "label_settings", key: "key", fields: ["key", "value"] },
@@ -119,16 +120,21 @@ const text = (v: unknown, max = 80) => (typeof v === "string" ? v.trim().slice(0
 
 /** Partiväljaren: partier i butikens och täckta butikers lager, sökbara på partinummer, artikel och leverantör. */
 async function searchLabelLots(storeId: string | null, request: Record<string, unknown>) {
-  if (!storeId) throw new Error("Välj butik för att se partierna i lagret.");
-  const { data, error } = await supabase.rpc("label_lot_choices", { _store_id: storeId, _q: text(request.q) || null, _latin: text(request.latin) || null, _art: text(request.art) || null });
+  const { data, error } = storeId
+    ? await supabase.rpc("label_lot_choices", { _store_id: storeId, _q: text(request.q) || null, _latin: text(request.latin) || null, _art: text(request.art) || null })
+    : { data: await readWholesaleLabelLots({ q: text(request.q), latin: text(request.latin), art: text(request.art) }), error: null };
   if (error) throw error;
   return (data ?? []).map((r) => ({ id: r.id, nr: r.lot_number, produkt: r.product_name, sku: r.sku, leverantor: r.supplier_name,
     saldo: r.saldo_kg, mottagen: r.senast_mottagen, bastFore: r.best_before, sammaArt: r.samma_art, test: r.is_test }));
 }
 
 async function pickLabelLot(storeId: string | null, id: unknown): Promise<LabelLot> {
-  if (!storeId) throw new Error("Välj butik för att se partierna i lagret.");
   if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) throw new Error("Ogiltigt parti");
+  if (!storeId) {
+    const row = (await readWholesaleLabelLots({}, id)).find(lot => lot.id === id);
+    if (!row) throw new Error("Partiet finns inte i grossistens lager.");
+    return toLabelLot(row, { sku: row.sku, name: row.product_name });
+  }
   const { data, error } = await supabase.rpc("label_lot_choices", { _store_id: storeId, _q: null, _latin: null, _art: null });
   if (error) throw error;
   let row = (data ?? []).find((r) => r.id === id);
@@ -205,9 +211,9 @@ export default function Etiketter() {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
-  const { activeStoreId } = useSite();
+  const { site, activeStoreId } = useSite();
   const storeRef = useRef<string | null>(null);
-  storeRef.current = activeStoreId ?? null;
+  storeRef.current = labelLotScope(site, activeStoreId);
   // Kokta partier i tur och ordning. Hålls i sidan så att kön finns kvar när man byter flik.
   const [queue, setQueue] = useState<string[]>([]);
   const [position, setPosition] = useState(0);
@@ -225,6 +231,7 @@ export default function Etiketter() {
   const [error, setError] = useState<string | null>(null);
   const [frameVersion, setFrameVersion] = useState(0);
   useEffect(() => { if (location.pathname === "/etiketter") setFrameVersion(v => v + 1); }, [location.pathname, location.key]);
+  useEffect(() => { setFrameVersion(v => v + 1); }, [site, activeStoreId]);
 
   useEffect(() => {
     const controller = new AbortController();

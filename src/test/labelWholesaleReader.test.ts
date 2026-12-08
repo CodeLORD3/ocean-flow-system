@@ -1,0 +1,38 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+const state = vi.hoisted(() => ({ calls: [] as unknown[][], movements: [] as unknown[], lots: [] as unknown[], error: null as unknown }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from(table: string) {
+  const chain: Record<string, unknown> = {};
+  for (const method of ["select", "in", "not", "order", "range", "eq"]) {
+    chain[method] = (...args: unknown[]) => { state.calls.push([table, method, ...args]); return chain; };
+  }
+  chain.then = (resolve: (value: unknown) => unknown) => resolve({ data: table === "lots" ? state.lots : state.movements, error: state.error });
+  return chain;
+} } }));
+import { readWholesaleLabelLots } from "@/lib/labelWholesaleLots";
+
+describe("Läsning av grossistpartier för etiketter", () => {
+  beforeEach(() => {
+    state.calls = []; state.error = null;
+    state.movements = [{ lot_id: "torsk", quantity_kg: 10.5, quantity_pieces: null, created_at: "2026-12-08T09:00:00Z" }];
+    state.lots = [{ id: "torsk", lot_number: "IL-123", status: "aktiv", best_before: null, quantity_kg: 12.5,
+      commercial_name: "Torsk", latin_name: "Gadus morhua", products: { name: "Torskrygg", sku: "TORSK" }, suppliers: { name: "Leverantör" } }];
+  });
+  it("söker och väljer grossistpartiet utan butiks-RPC", async () => {
+    const rows = await readWholesaleLabelLots({ q: "torskrygg", latin: "Gadus morhua" });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id: "torsk", saldo_kg: 10.5, samma_art: true });
+    expect(state.calls).toContainEqual(["stock_movements", "in", "storage_locations.location_type",
+      ["inkopslager", "grossistlager", "tillverkningslager", "leveranslager"]]);
+    const picked = await readWholesaleLabelLots({}, "torsk");
+    expect(picked[0]?.lot_number).toBe("IL-123");
+    expect(state.calls).toContainEqual(["stock_movements", "eq", "lot_id", "torsk"]);
+  });
+  it("tar inte med ett parti utan rörelser i tillåtet lager", async () => {
+    state.movements = [];
+    expect(await readWholesaleLabelLots({})).toEqual([]);
+  });
+  it("vidarebefordrar behörighetsfel utan annan läsväg", async () => {
+    state.error = new Error("permission denied");
+    await expect(readWholesaleLabelLots({})).rejects.toThrow("permission denied");
+  });
+});
