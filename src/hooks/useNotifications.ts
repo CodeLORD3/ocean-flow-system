@@ -13,6 +13,10 @@ interface NotificationRow {
   entity_id: string | null;
 }
 
+export function notificationStoreFilter(storeId: string, userId: string) {
+  return `store_id.eq.${storeId},and(user_id.eq.${userId},target_page.in.(/my-shifts,/staff-schedule,/schedule))`;
+}
+
 /**
  * Notiser är personliga: varje inloggat konto har sina egna läsmarkeringar i
  * notification_reads. Att en kollega i samma portal läst en notis påverkar
@@ -37,6 +41,7 @@ export function useNotifications() {
     queryKey: ["notification-counts", portal, activeStoreId, userId],
     enabled: !!userId,
     queryFn: async () => {
+      if (!userId) return [];
 
       let query = supabase
         .from("notifications")
@@ -47,7 +52,7 @@ export function useNotifications() {
         .limit(500);
 
       if (portal === "shop" && activeStoreId) {
-        query = query.eq("store_id", activeStoreId);
+        query = query.or(notificationStoreFilter(activeStoreId, userId));
       }
 
       const { data, error } = await query;

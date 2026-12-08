@@ -38,6 +38,7 @@ import { ScheduleImportDialog } from "@/components/schedule/ScheduleImportDialog
 import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { MobileScheduleView } from "@/components/schedule/MobileScheduleView";
+import { OwnPublishedShifts } from "@/components/staff/OwnPublishedShifts";
 
 const DAY_NAMES = ["Mån", "Tis", "Ons", "Tors", "Fre", "Lör", "Sön"];
 
@@ -354,6 +355,10 @@ export default function StaffSchedule() {
 
   return (
     <motion.main initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="staff-light h-full min-h-0 max-md:h-auto">
+      {readOnly && <div className="border-b border-border p-4">
+        <OwnPublishedShifts from={days[0]} to={days[6]} outsideStoreId={storeFilter === "all" ? null : storeFilter}
+          title={storeFilter === "all" ? "Dina pass i alla butiker" : "Dina pass i andra butiker"} />
+      </div>}
       {isMobile ? (
         <MobileScheduleView
           rows={rows}

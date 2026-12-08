@@ -12,6 +12,7 @@ import { useLegalEntities } from "@/hooks/useLegalEntities";
 import { dateKey, STATUS_LABEL, type LiveStatus } from "@/lib/liveStaff";
 import { formatHm, formatKr } from "@/lib/scheduleFormat";
 import { ShiftColleaguesPanel } from "@/components/staff/ShiftColleagues";
+import { OwnPublishedShifts } from "@/components/staff/OwnPublishedShifts";
 import { ManualClockInPanel } from "@/components/staff/ManualClockIn";
 import { ForgottenClockOutList } from "@/components/staff/ForgottenClockOut";
 import { useCanEditStamps } from "@/hooks/useCanEditStamps";
@@ -223,9 +224,9 @@ export default function PersonalHub() {
             <h2 className="text-[13px] font-semibold text-foreground max-md:text-[15px]">
               {which === "today" ? "Dagens pass" : "Gårdagens pass"}
             </h2>
-            <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-[10.5px] tabular-nums text-muted-foreground">
+            {level !== "employee" && <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-[10.5px] tabular-nums text-muted-foreground">
               {peopleCount} personer
-            </span>
+            </span>}
           </div>
           <NavLink
             to="/staff-schedule"
@@ -237,7 +238,7 @@ export default function PersonalHub() {
 
         <div className="min-h-0 flex-1 overflow-auto px-3 py-3 max-md:overflow-visible">
           <ShiftColleaguesPanel framed={false} />
-          {isLoading ? (
+          {level === "employee" ? <OwnPublishedShifts from={day} to={day} title={which === "today" ? "Dina pass idag" : "Dina pass igår"} /> : isLoading ? (
             <SlEmpty>Hämtar dagens pass …</SlEmpty>
           ) : shiftGroups.length === 0 ? (
             <SlEmpty>Inga planerade eller stämplade pass den här dagen.</SlEmpty>

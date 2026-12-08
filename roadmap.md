@@ -1,5 +1,10 @@
 # Roadmap
 
+## Egna pass i alla butiker
+- [x] Mina pass, anställds Personalhub och kalender delar läsning av egna publicerade pass utan butiksfilter; personliga passnotiser undantas från aktiv butik. Dagens kollegor följer redan dagens schemabutik. Inga behörigheter eller pass ändrade.
+- [x] Butiksnamn på varje eget pass och separat lista utanför butiksväljaren i StaffSchedule.
+- [x] Sju tester godkända. Edvins data: 11 Amhult + 4 Särö till 21 december, aktuellt hela december 11 + 7. Avskilda dator/mobilprov av Mina pass (veckobyte), egna pass utanför Särö och kalenderns Amhultspass godkända utan sidscroll, byggstatus OK. Edvins inloggning kunde inte användas eftersom godkännande inte var tillgängligt.
+
 ## Etapp S3
 - [x] Originalkopplade returer via payments.reference, idempotenta REFUND-händelser och chargebacks utan ny lagerrörelse; rollbackprov godkända.
 - [x] HTTP 200, 398 verkliga utbetalningsposter / 35 163,63 CHF / 719,90 CHF avgift; omkörning 398→398, profilkort verifierat.

@@ -26,7 +26,10 @@ import {
   useDeleteProtocolItem,
 } from "@/hooks/useMeetingProtocols";
 import { useStaff } from "@/hooks/useStaff";
-import { useCalendarStaffMarks } from "@/hooks/useCalendarStaffMarks";
+import { useCalendarStaffMarks, type CalendarStaffMark } from "@/hooks/useCalendarStaffMarks";
+import { ownShiftCalendarEntries, useOwnPublishedShifts } from "@/hooks/useOwnPublishedShifts";
+import { useStaffAuth } from "@/contexts/StaffAuthContext";
+import { staffLevelOf } from "@/lib/staffModuleAccess";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
@@ -114,7 +117,15 @@ export default function ScheduleCalendar() {
 
   const isShop = site === "shop";
   const { events, isLoading, addEvent, updateEvent, deleteEvent } = useScheduleEvents(site, year, isShop ? activeStoreId : null);
-  const { data: staffMarks } = useCalendarStaffMarks(year, isShop ? activeStoreId ?? null : null);
+  const { staff: me } = useStaffAuth();
+  const isEmployee = staffLevelOf(me) === "employee";
+  const { data: absenceMarks } = useCalendarStaffMarks(year, isShop ? activeStoreId ?? null : null);
+  const { data: ownShifts = [] } = useOwnPublishedShifts(`${year}-01-01`, `${year}-12-31`, isEmployee);
+  const staffMarks = useMemo(() => {
+    const marks = new Map<string, CalendarStaffMark[]>(absenceMarks);
+    for (const [day, mark] of ownShiftCalendarEntries(ownShifts)) marks.set(day, [mark, ...(marks.get(day) ?? [])]);
+    return marks;
+  }, [absenceMarks, ownShifts]);
   const createProtocol = useCreateMeetingProtocol();
   const updateProtocol = useUpdateMeetingProtocol();
   const addProtocolItem = useAddProtocolItem();
@@ -682,14 +693,14 @@ export default function ScheduleCalendar() {
                               title={`${m.name}: ${m.label}${m.note ? ` – ${m.note}` : ""}`}
                               className={cn(
                                 "text-[8px] mt-0.5 px-1 rounded-sm border border-dashed truncate",
-                                m.kind === "absence" ? "border-orange-500 text-orange-700 bg-orange-500/10" : "border-muted-foreground text-muted-foreground bg-muted/40",
+                                m.kind === "shift" ? "whitespace-normal break-words border-primary text-primary bg-muted text-xs" : m.kind === "absence" ? "border-orange-500 text-orange-700 bg-orange-500/10" : "border-muted-foreground text-muted-foreground bg-muted/40",
                               )}
                             >
                               {isMobile ? m.name : m.name.split(" ")[0]} · {m.label}
                             </div>
                           ))}
                           {(staffMarks?.get(cell.dateStr) ?? []).length > 3 && (
-                            <div className="hidden md:block text-[7px] text-muted-foreground mt-0.5">+{(staffMarks?.get(cell.dateStr) ?? []).length - 3} borta</div>
+                            <div className="hidden md:block text-[7px] text-muted-foreground mt-0.5">+{(staffMarks?.get(cell.dateStr) ?? []).length - 3} poster</div>
                           )}
                           {dayEvents.slice(0, isMobile ? undefined : 3).map(evt => (
                             <div
@@ -765,7 +776,7 @@ export default function ScheduleCalendar() {
 
         {(staffMarks?.get(selectedDate) ?? []).length > 0 && (
           <div className="space-y-1.5">
-            <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">Frånvaro & ej tillgänglig</p>
+            <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">{isEmployee ? "Dina pass, frånvaro & ej tillgänglig" : "Frånvaro & ej tillgänglig"}</p>
             {(staffMarks?.get(selectedDate) ?? []).map((m) => (
               <div key={m.key} className="flex flex-wrap items-baseline gap-x-2 rounded-sm border border-dashed border-border px-2 py-1.5 text-xs">
                 <span className="font-medium">{m.name}</span>

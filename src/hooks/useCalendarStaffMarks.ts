@@ -7,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
  */
 export type CalendarStaffMark = {
   key: string;
-  kind: "absence" | "unavailable";
+  kind: "absence" | "unavailable" | "shift";
   name: string;
   label: string;
   note: string | null;

@@ -20,6 +20,7 @@ import {
 } from "@/components/industry";
 import { StaffPageShell, StaffMetric } from "@/components/staff/StaffPageShell";
 import { ShiftColleaguesPanel } from "@/components/staff/ShiftColleagues";
+import { useMyEmployeeIds, useOwnPublishedShifts } from "@/hooks/useOwnPublishedShifts";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
@@ -81,18 +82,6 @@ function writeSickQueue(employeeId: string, dates: string[]) {
   }
 }
 
-/** Mina employee_id enligt databasens säkra hjälpfunktion. */
-function useMyEmployeeIds() {
-  return useQuery({
-    queryKey: ["my_employee_ids"],
-    queryFn: async () => {
-      const { data, error } = await supabase.rpc("my_employee_ids");
-      if (error) throw error;
-      return ((data ?? []) as unknown as string[]).filter(Boolean);
-    },
-  });
-}
-
 function useScheduleCutoff(storeId: string | null) {
   return useQuery({
     queryKey: ["schedule_cutoff", storeId],
@@ -141,7 +130,7 @@ export default function MyShifts() {
   const myEmployment = employments.find((e) => e.employee_id === myId && e.is_active);
   const storeId = myEmployment?.store_id ?? null;
 
-  const { data: myShifts = [] } = useEmployeeShifts(myIds, week[0], week[6]);
+  const { data: myShifts = [] } = useOwnPublishedShifts(week[0], week[6]);
   const { data: storeShifts = [] } = useShifts(storeId, week[0], week[6]);
   const { data: absenceShifts = [] } = useEmployeeShifts(myIds, absenceDraft.startDate, absenceDraft.endDate || absenceDraft.startDate);
   const { data: myRequests = [] } = useMyShiftRequests(myId);
@@ -262,6 +251,7 @@ export default function MyShifts() {
               <span className="text-[10.5px] leading-none opacity-80">{new Date(`${s.date}T12:00:00`).toLocaleDateString("sv-SE", { month: "short" }).replace(".", "")}</span>
             </div>
             <div className="min-w-0">
+              {mine && <p className="break-words text-sm font-medium text-foreground">{myShifts.find(shift => shift.id === s.id)?.store_name}</p>}
               <p className="ind-mono flex flex-wrap items-center gap-y-1 text-lg font-semibold leading-tight">
                 {s.start_time.slice(0, 5)}–{s.end_time.slice(0, 5)}
                 {s.date === today ? <span className="ml-2 align-middle text-xs font-semibold text-primary">Idag</span> : null}
