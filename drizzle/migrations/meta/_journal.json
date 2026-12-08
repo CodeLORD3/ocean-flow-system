@@ -967,6 +967,13 @@
       "when": 1796582517415,
       "tag": "0137_sumup_s3_scope_day_returns_and_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 138,
+      "version": "7",
+      "when": 1796734322808,
+      "tag": "0138_sumup_catalog_categories_staff_read",
+      "breakpoints": true
     }
   ]
 }
