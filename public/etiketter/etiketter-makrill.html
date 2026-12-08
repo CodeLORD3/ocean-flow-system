@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Etiketter · Zebra ZD421, 102 × 105 mm</title>
-<style id="sidstorlek">@page{size:102mm 105mm;margin:0}</style>
+<title>Etiketter · Dymo S0904980, 104 × 159 mm</title>
+<style id="sidstorlek">@page{size:104mm 159mm;margin:0}</style>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -55,8 +55,8 @@ ul.anm li:first-child{border-top:0}
 #mat{position:absolute;left:-9999px;top:0}
 #utskrift,#korr{display:none}
 
-/* ---------- ETIKETTEN (mått i mm, Zebra ZD421, Brother-etikett 102 × 105 mm, fast format; innehållet ritas i 102/faktor mm bredd och skalas upp med en gemensam faktor) ---------- */
-.ark102{width:102mm;height:105mm;overflow:hidden;background:#fff;box-sizing:border-box}
+/* ---------- ETIKETTEN (mått i mm, Dymo S0904980, etikett 104 × 159 mm, fast format; innehållet ritas i 104/faktor mm bredd och skalas upp med en gemensam faktor) ---------- */
+.ark102{width:104mm;height:159mm;overflow:hidden;background:#fff;box-sizing:border-box}
 .ark102 .etikett{transform-origin:0 0}
 #forhand .ark102,#korr .ark102{outline:.3mm solid #888}
 /* Kompakt läge (bara när 0,90 inte räcker): tätare radavstånd, halverade mellanrum i höjdled, logotypen 75 %. */
@@ -75,7 +75,7 @@ ul.anm li:first-child{border-top:0}
 .etikett.kompakt .datum b{margin-top:.15mm}
 .etikett.kompakt .fot{margin-top:.4mm}
 .etikett.kompakt .kod{margin-top:.4mm}
-.etikett{width:102mm;padding:3mm 3mm 2.5mm;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif;font-size:7.5pt;line-height:1.17;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.etikett{width:104mm;padding:3mm 3mm 2.5mm;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif;font-size:7.5pt;line-height:1.17;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .etikett p{margin:0 0 .9mm}
 .etikett .logo{display:block;width:40mm;height:6.77mm;margin:0 0 1.1mm;image-rendering:pixelated}
 .etikett .qrrad{display:flex;gap:1.5mm;align-items:center;margin:0 0 .9mm}
@@ -111,7 +111,7 @@ body.korr #korr{display:block;padding:8mm}
 #korr .nav{font-size:13px;margin:8px 0 0;position:sticky;top:0;background:#fff;padding:6px 0;border-bottom:1px solid #ddd;z-index:2}
 #korr h2{font-size:15px;margin:8mm 0 3mm;border-bottom:1px solid #999;padding-bottom:2px;break-after:avoid}
 #korr .ark{display:flex;flex-wrap:wrap;gap:4mm 3mm;align-items:flex-start}
-#korr .kort{break-inside:avoid;width:102mm}
+#korr .kort{break-inside:avoid;width:104mm}
 #korr .kort .cap{font-size:8px;color:#333;margin-bottom:1mm;display:flex;gap:4px;align-items:center}
 
 .bro{margin:6px 0 0;font-size:12px;color:#555}
@@ -606,7 +606,7 @@ const UTAN_REDSKAP = ["FS-010-KOT"];
 <div class="app">
   <aside class="sid">
     <header>
-      <h1>Etiketter · Zebra ZD421, 102 × 105 mm</h1>
+      <h1>Etiketter · Dymo S0904980, 104 × 159 mm</h1>
       <p class="bro" id="brostatus" hidden></p>
       <input type="search" id="sok" placeholder="Sök namn eller artikelnummer">
       <div class="flikar" id="flikar"></div>
@@ -624,7 +624,7 @@ const UTAN_REDSKAP = ["FS-010-KOT"];
           <h2 id="rubrik">Välj en produkt</h2>
           <div class="falt" id="form"></div>
           <p style="margin:14px 0 0"><button class="knapp" id="skriv">Skriv ut</button></p>
-          <p class="hj">Skrivare: Zebra ZD421. Etikett: Brother 102 × 105 mm, köpt från Tingstad. Välj etikettstorleken 102 × 105 mm i skrivarens inställningar. Skala 100 %, inga marginaler.</p>
+          <p class="hj">Skrivare: Dymo. Etikett: S0904980, 104 × 159 mm. Välj etikettstorleken 104 × 159 mm i skrivarens inställningar. Skala 100 %, inga marginaler.</p>
         </div>
         <div class="ruta">
           <h2>Kontroll av uppgifterna</h2>
@@ -946,9 +946,9 @@ function etikett(p, o) {
   el.innerHTML = h;
   return el;
 }
-/* Fast format 102 × 105 mm. Etiketten ritas i bredden 102/k mm och skalas med k, så att text, logotyp, oval, QR, linjer och marginaler växer lika mycket. */
-const ETI_B = 102, ETI_H = 105, FAKTORER = [1.6, 1.55, 1.5, 1.45, 1.4, 1.35, 1.3, 1.25, 1.2, 1.15, 1.1, 1.05, 1, 0.95, 0.9];
-const NOFIT = "Texten får inte plats på en etikett på 102 × 105 mm. Korta texten innan utskrift.";
+/* Fast format 104 × 159 mm. Etiketten ritas i bredden 104/k mm och skalas med k, så att text, logotyp, oval, QR, linjer och marginaler växer lika mycket. */
+const ETI_B = 104, ETI_H = 159, FAKTORER = [1.6, 1.55, 1.5, 1.45, 1.4, 1.35, 1.3, 1.25, 1.2, 1.15, 1.1, 1.05, 1, 0.95, 0.9];
+const NOFIT = "Texten får inte plats på en etikett på 104 × 159 mm. Korta texten innan utskrift.";
 /* Under 1,00 delas nettoviktens teckenstorlek med k, så att siffrorna efter skalningen behåller minsta höjd enligt STAFS 2017:1. */
 function viktSkydd(el, k) {
   el.querySelectorAll(".vikt b").forEach(b => {
@@ -1192,7 +1192,7 @@ function ritaForhand() {
   const k = faktor([() => etikett(p, val())]);
   $("#forhand").innerHTML = ""; $("#forhand").appendChild(arkAv(etikett(p, val()), k));
   const kk = k ? k.k : 1, tal = x => x.toFixed(2).replace(/0$/, "").replace(".", ",");
-  $("#matt").textContent = (k ? "" : NOFIT + " ") + "Etikettens mått: 102 × 105 mm. Brödtext " + tal(7.5 * kk) + " pt Arial ger x-höjd " + tal(1.37 * kk) + " mm (kravet är minst 1,2 mm). Skala inte ned utskriften." + (k && k.c ? " Kompakt läge." : "");
+  $("#matt").textContent = (k ? "" : NOFIT + " ") + "Etikettens mått: 104 × 159 mm. Brödtext " + tal(7.5 * kk) + " pt Arial ger x-höjd " + tal(1.37 * kk) + " mm (kravet är minst 1,2 mm). Skala inte ned utskriften." + (k && k.c ? " Kompakt läge." : "");
 }
 function valj(id) { if (id !== valt) { VALDPARTI = null; F.partisok = ""; } valt = id; if ($("#skriv").disabled) { $("#skriv").disabled = false; $("#skriv").textContent = "Skriv ut"; } nollstall(valtP()); $("#utskrift").innerHTML = ""; ritaLista(); ritaForm(); ritaKontroll(); ritaForhand(); }
 
@@ -1280,7 +1280,7 @@ function forbered() {
   u.innerHTML = "";
   if (!k) return 0;
   for (const o of lista) u.appendChild(arkAv(etikett(p, o), k));
-  $("#sidstorlek").textContent = "@page{size:102mm 105mm;margin:0}";
+  $("#sidstorlek").textContent = "@page{size:104mm 159mm;margin:0}";
   return k;
 }
 $("#skriv").addEventListener("click", () => {
@@ -1319,7 +1319,7 @@ function korrektur(bara) {
   $("#sidstorlek").textContent = "@page{size:A4;margin:8mm}";
   const k = $("#korr"), ant = { gron: 0, gul: 0, rod: 0 };
   P.forEach(p => ant[farg(p)]++);
-  let h = "<h1>Förhandsgranskning: etiketter för Zebra ZD421, 102 × 105 mm</h1><p style=\"margin:0;font-size:12px\">" + P.length + " etiketter i verklig storlek, datum räknat från " + datumText(new Date()) +
+  let h = "<h1>Förhandsgranskning: etiketter för Dymo S0904980, 104 × 159 mm</h1><p style=\"margin:0;font-size:12px\">" + P.length + " etiketter i verklig storlek, datum räknat från " + datumText(new Date()) +
     ". Klara: " + ant.gron + ". Ska bekräftas: " + ant.gul + ". Uppgift saknas: " + ant.rod + ". Vikt, fångstområde och redskap fylls i per parti vid utskrift.</p>";
   h += '<p class="nav"><a href="etikettverktyg.html">← Tillbaka till verktyget</a> · ' +
     ORDNING.filter(g => !bara || g === bara).map(g => '<a href="#g-' + g + '">' + GRP[g].namn + " (" + P.filter(p => p.grp === g).length + ")</a>").join(" · ") + "</p>";
