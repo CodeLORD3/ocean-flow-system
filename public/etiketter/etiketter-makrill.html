@@ -59,6 +59,22 @@ ul.anm li:first-child{border-top:0}
 .ark102{width:102mm;height:105mm;overflow:hidden;background:#fff;box-sizing:border-box}
 .ark102 .etikett{transform-origin:0 0}
 #forhand .ark102,#korr .ark102{outline:.3mm solid #888}
+/* Kompakt läge (bara när 0,90 inte räcker): tätare radavstånd, halverade mellanrum i höjdled, logotypen 75 %. */
+.etikett.kompakt{line-height:1.08;padding-top:1.5mm;padding-bottom:1.25mm}
+.etikett.kompakt p{margin-bottom:.45mm}
+.etikett.kompakt .logo{width:30mm;height:5.08mm;margin-bottom:.55mm}
+.etikett.kompakt .qrrad{margin-bottom:.45mm}
+.etikett.kompakt .vm{padding-bottom:.35mm;margin-bottom:.55mm}
+.etikett.kompakt .namn{margin-bottom:.35mm}
+.etikett.kompakt .tom{padding-top:.5mm;padding-bottom:.5mm}
+.etikett.kompakt .vikt{margin-top:.3mm;margin-bottom:.6mm}
+.etikett.kompakt .nv{margin-bottom:.5mm}
+.etikett.kompakt .nv caption{padding-bottom:.15mm}
+.etikett.kompakt .nv td{padding-top:.075mm;padding-bottom:.075mm}
+.etikett.kompakt .datum{padding-top:.45mm;padding-bottom:.45mm;margin-top:.5mm;margin-bottom:.5mm}
+.etikett.kompakt .datum b{margin-top:.15mm}
+.etikett.kompakt .fot{margin-top:.4mm}
+.etikett.kompakt .kod{margin-top:.4mm}
 .etikett{width:102mm;padding:3mm 3mm 2.5mm;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif;font-size:7.5pt;line-height:1.17;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .etikett p{margin:0 0 .9mm}
 .etikett .logo{display:block;width:40mm;height:6.77mm;margin:0 0 1.1mm;image-rendering:pixelated}
@@ -941,21 +957,23 @@ function viktSkydd(el, k) {
     if (fs) b.style.fontSize = (k < 1 ? fs / k : fs).toFixed(3) + "mm";
   });
 }
-function ryms(el, k) {
-  viktSkydd(el, k);
+function ryms(el, k, c) {
+  viktSkydd(el, k); el.classList.toggle("kompakt", !!c);
   const m = $("#mat"); m.innerHTML = ""; el.style.width = (ETI_B / k) + "mm"; el.style.transform = ""; m.appendChild(el);
   const h = el.getBoundingClientRect().height / MM;
   m.innerHTML = "";
   return h * k <= ETI_H + 0.01;
 }
-/* Största faktorn (0,90–1,60 i steg om 0,05) som alla etiketter i utskriften ryms med; null om inte ens 0,90 räcker. */
+/* Största faktorn (0,90–1,60 i steg om 0,05) som alla etiketter i utskriften ryms med; därefter 0,90 i kompakt läge; null om inte heller det räcker. Svar: { k, c }. */
 function faktor(gora) {
-  for (const k of FAKTORER) if (gora.every(f => ryms(f(), k))) return k;
+  for (const k of FAKTORER) if (gora.every(f => ryms(f(), k))) return { k, c: false };
+  if (gora.every(f => ryms(f(), 0.9, true))) return { k: 0.9, c: true };
   return null;
 }
-function arkAv(el, k) {
+function arkAv(el, f) {
   const a = document.createElement("div"); a.className = "ark102";
-  viktSkydd(el, k);
+  const k = f ? f.k : 1;
+  viktSkydd(el, k); el.classList.toggle("kompakt", !!(f && f.c));
   el.style.width = (ETI_B / k) + "mm"; el.style.transform = "scale(" + k + ")";
   a.appendChild(el); return a;
 }
@@ -1172,9 +1190,9 @@ function ritaRatta() {
 function ritaForhand() {
   const p = valtP(); if (!p) return;
   const k = faktor([() => etikett(p, val())]);
-  $("#forhand").innerHTML = ""; $("#forhand").appendChild(arkAv(etikett(p, val()), k || 1));
-  const kk = k || 1, tal = x => x.toFixed(2).replace(/0$/, "").replace(".", ",");
-  $("#matt").textContent = (k ? "" : NOFIT + " ") + "Etikettens mått: 102 × 105 mm. Brödtext " + tal(7.5 * kk) + " pt Arial ger x-höjd " + tal(1.37 * kk) + " mm (kravet är minst 1,2 mm). Skala inte ned utskriften.";
+  $("#forhand").innerHTML = ""; $("#forhand").appendChild(arkAv(etikett(p, val()), k));
+  const kk = k ? k.k : 1, tal = x => x.toFixed(2).replace(/0$/, "").replace(".", ",");
+  $("#matt").textContent = (k ? "" : NOFIT + " ") + "Etikettens mått: 102 × 105 mm. Brödtext " + tal(7.5 * kk) + " pt Arial ger x-höjd " + tal(1.37 * kk) + " mm (kravet är minst 1,2 mm). Skala inte ned utskriften." + (k && k.c ? " Kompakt läge." : "");
 }
 function valj(id) { if (id !== valt) { VALDPARTI = null; F.partisok = ""; } valt = id; if ($("#skriv").disabled) { $("#skriv").disabled = false; $("#skriv").textContent = "Skriv ut"; } nollstall(valtP()); $("#utskrift").innerHTML = ""; ritaLista(); ritaForm(); ritaKontroll(); ritaForhand(); }
 
@@ -1313,7 +1331,7 @@ function korrektur(bara) {
     r.forEach(p => {
       const kort = document.createElement("div"); kort.className = "kort";
       kort.innerHTML = '<div class="cap"><span class="prick ' + farg(p) + '"></span>' + esc(p.id) + "</div>";
-      kort.appendChild(arkAv(etikett(p, {}), faktor([() => etikett(p, {})]) || 1)); ark.appendChild(kort);
+      kort.appendChild(arkAv(etikett(p, {}), faktor([() => etikett(p, {})]))); ark.appendChild(kort);
     });
   });
 }
