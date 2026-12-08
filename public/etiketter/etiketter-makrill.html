@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Etiketter · Brother 102 × 105 mm</title>
+<title>Etiketter · Zebra ZD421, 102 × 105 mm</title>
 <style id="sidstorlek">@page{size:102mm 105mm;margin:0}</style>
 <style>
 *{box-sizing:border-box}
@@ -55,7 +55,7 @@ ul.anm li:first-child{border-top:0}
 #mat{position:absolute;left:-9999px;top:0}
 #utskrift,#korr{display:none}
 
-/* ---------- ETIKETTEN (mått i mm, Brother-etikett 102 × 105 mm, fast format; innehållet ritas i 102/faktor mm bredd och skalas upp med en gemensam faktor) ---------- */
+/* ---------- ETIKETTEN (mått i mm, Zebra ZD421, Brother-etikett 102 × 105 mm, fast format; innehållet ritas i 102/faktor mm bredd och skalas upp med en gemensam faktor) ---------- */
 .ark102{width:102mm;height:105mm;overflow:hidden;background:#fff;box-sizing:border-box}
 .ark102 .etikett{transform-origin:0 0}
 #forhand .ark102,#korr .ark102{outline:.3mm solid #888}
@@ -606,7 +606,7 @@ const UTAN_REDSKAP = ["FS-010-KOT"];
 <div class="app">
   <aside class="sid">
     <header>
-      <h1>Etiketter · Brother 102 × 105 mm</h1>
+      <h1>Etiketter · Zebra ZD421, 102 × 105 mm</h1>
       <p class="bro" id="brostatus" hidden></p>
       <input type="search" id="sok" placeholder="Sök namn eller artikelnummer">
       <div class="flikar" id="flikar"></div>
@@ -624,7 +624,7 @@ const UTAN_REDSKAP = ["FS-010-KOT"];
           <h2 id="rubrik">Välj en produkt</h2>
           <div class="falt" id="form"></div>
           <p style="margin:14px 0 0"><button class="knapp" id="skriv">Skriv ut</button></p>
-          <p class="hj">Skrivare: Brother. Etikett: 102 × 105 mm, köpt från Tingstad. Skala 100 %, inga marginaler. Sidstorleken är 102 × 105 mm.</p>
+          <p class="hj">Skrivare: Zebra ZD421. Etikett: Brother 102 × 105 mm, köpt från Tingstad. Välj etikettstorleken 102 × 105 mm i skrivarens inställningar. Skala 100 %, inga marginaler.</p>
         </div>
         <div class="ruta">
           <h2>Kontroll av uppgifterna</h2>
@@ -1319,7 +1319,7 @@ function korrektur(bara) {
   $("#sidstorlek").textContent = "@page{size:A4;margin:8mm}";
   const k = $("#korr"), ant = { gron: 0, gul: 0, rod: 0 };
   P.forEach(p => ant[farg(p)]++);
-  let h = "<h1>Förhandsgranskning: etiketter för Brother, 102 × 105 mm</h1><p style=\"margin:0;font-size:12px\">" + P.length + " etiketter i verklig storlek, datum räknat från " + datumText(new Date()) +
+  let h = "<h1>Förhandsgranskning: etiketter för Zebra ZD421, 102 × 105 mm</h1><p style=\"margin:0;font-size:12px\">" + P.length + " etiketter i verklig storlek, datum räknat från " + datumText(new Date()) +
     ". Klara: " + ant.gron + ". Ska bekräftas: " + ant.gul + ". Uppgift saknas: " + ant.rod + ". Vikt, fångstområde och redskap fylls i per parti vid utskrift.</p>";
   h += '<p class="nav"><a href="etikettverktyg.html">← Tillbaka till verktyget</a> · ' +
     ORDNING.filter(g => !bara || g === bara).map(g => '<a href="#g-' + g + '">' + GRP[g].namn + " (" + P.filter(p => p.grp === g).length + ")</a>").join(" · ") + "</p>";
