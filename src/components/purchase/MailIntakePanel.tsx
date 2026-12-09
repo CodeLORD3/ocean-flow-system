@@ -7,6 +7,7 @@
  * öppnar den för partibokföring.
  */
 import { useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { resolveStorageUrl } from "@/lib/signedStorage";
 import { useNavigate } from "react-router-dom";
 import { formatDistanceToNow } from "date-fns";
@@ -15,6 +16,7 @@ import { AlertTriangle, Copy, ExternalLink, Inbox, Loader2, Lock, Mail, RefreshC
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -29,6 +31,7 @@ import {
   useMailRuns,
   useMailSenders,
   useSupplierDocuments,
+  supplierDocumentsForView,
 } from "@/hooks/useSupplierDocuments";
 import { SupplierCandidatesPanel } from "@/components/purchase/SupplierCandidatesPanel";
 import { MailFailuresList, useMailFailures } from "@/components/purchase/MailFailuresList";
@@ -38,6 +41,7 @@ import {
   approveInvoice,
   matchInvoiceToLots,
   rejectDocument,
+  setSupplierDocumentQueueStatus,
   type SupplierDocument,
 } from "@/lib/supplierDocumentIntake";
 
@@ -55,6 +59,7 @@ const ageHours = (iso: string) => (Date.now() - new Date(iso).getTime()) / 3_600
 
 export function MailIntakePanel({ onOpenReport }: { onOpenReport?: (id: string) => void }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { data: documents = [], isLoading } = useSupplierDocuments();
   const { data: messages = [] } = useMailMessages();
   const { data: senders = [] } = useMailSenders();
@@ -69,18 +74,18 @@ export function MailIntakePanel({ onOpenReport }: { onOpenReport?: (id: string) 
 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [approveError, setApproveError] = useState<string | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<SupplierDocument | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
   const [newPattern, setNewPattern] = useState("");
   const [newSupplier, setNewSupplier] = useState<string>("");
   const [newPortal, setNewPortal] = useState(false);
   const [folder, setFolder] = useState("Test");
 
   const drafts = useMemo(
-    () =>
-      documents.filter(
-        (d) => d.status === "utkast" && d.parse_status === "tolkad" && d.doc_type !== "paminnelse",
-      ),
+    () => supplierDocumentsForView(documents, "drafts"),
     [documents],
   );
+  const needsAction = useMemo(() => supplierDocumentsForView(documents, "needs-action"), [documents]);
   const reminders = useMemo(
     () => documents.filter((d) => d.doc_type === "paminnelse" || d.status === "endast_info"),
     [documents],
@@ -112,6 +117,13 @@ export function MailIntakePanel({ onOpenReport }: { onOpenReport?: (id: string) 
 
   const lastRun = runs[0];
 
+  const updateQueueCache = (id: string, status: string, reason: string | null) => {
+    queryClient.setQueryData<SupplierDocument[]>(["supplier-documents"], (current) =>
+      current?.map((doc) => doc.id === id ? { ...doc, status, reject_reason: reason } : doc));
+    setApproveError(null);
+    invalidate();
+  };
+
   const handleApprove = async (doc: SupplierDocument) => {
     setBusyId(doc.id);
     setApproveError(null);
@@ -135,27 +147,54 @@ export function MailIntakePanel({ onOpenReport }: { onOpenReport?: (id: string) 
       }
       invalidate();
     } catch (e: any) {
-      // Felet visas kvar på kortet — en toast som försvinner gör att attesten
-      // ser ut att "inte göra något" när den i själva verket stoppats.
       console.error("Attest misslyckades", e);
       const msg = e?.message || e?.error_description || e?.details || "Okänt fel vid attest.";
-      setApproveError(msg);
-      toast({ title: "Kunde inte attestera", description: msg, variant: "destructive" });
+      let description = msg;
+      try {
+        await setSupplierDocumentQueueStatus(doc.id, "behover_atgard", msg);
+        updateQueueCache(doc.id, "behover_atgard", msg);
+      } catch (saveError) {
+        description = `${msg} Status kunde inte sparas: ${saveError instanceof Error ? saveError.message : String(saveError)}`;
+        setApproveError(description);
+      }
+      toast({ title: "Kunde inte attestera", description, variant: "destructive" });
     } finally {
       setBusyId(null);
     }
   };
 
 
-  const handleReject = async (doc: SupplierDocument) => {
-    const reason = window.prompt("Orsak till avvisning?") ?? "";
-    if (!reason.trim()) return;
+  const openReject = (doc: SupplierDocument) => {
+    setRejectReason("");
+    setRejectTarget(doc);
+  };
+
+  const handleReject = async () => {
+    if (!rejectTarget || !rejectReason.trim()) return;
+    const doc = rejectTarget;
+    setBusyId(doc.id);
     try {
-      await rejectDocument(doc.id, reason.trim());
+      await rejectDocument(doc.id, rejectReason.trim());
+      updateQueueCache(doc.id, "avvisad", rejectReason.trim());
+      setRejectTarget(null);
       toast({ title: "Dokumentet avvisat" });
-      invalidate();
     } catch (e: any) {
       toast({ title: "Fel", description: e.message, variant: "destructive" });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleRetry = async (doc: SupplierDocument) => {
+    setBusyId(doc.id);
+    try {
+      await setSupplierDocumentQueueStatus(doc.id, "utkast", null);
+      updateQueueCache(doc.id, "utkast", null);
+      toast({ title: "Dokumentet väntar på attest igen" });
+    } catch (e) {
+      toast({ title: "Kunde inte skicka till attest", description: e instanceof Error ? e.message : String(e), variant: "destructive" });
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -230,14 +269,14 @@ export function MailIntakePanel({ onOpenReport }: { onOpenReport?: (id: string) 
       </div>
 
       <Tabs defaultValue="drafts" className="flex-1 flex flex-col min-h-0">
-        <TabsList className="mx-3 mt-2 h-8 max-w-[calc(100%-1.5rem)] overflow-x-auto justify-start">
+        <TabsList className="mx-3 mt-2 h-auto max-w-[calc(100%-1.5rem)] flex-wrap justify-start">
           <TabsTrigger value="drafts" className="text-xs">
             Väntar på attest
             {drafts.length > 0 && <Badge variant="secondary" className="ml-1.5 h-4 px-1 text-[10px]">{drafts.length}</Badge>}
           </TabsTrigger>
           <TabsTrigger value="failures" className="text-xs">
             Behöver åtgärd
-            {failures.length > 0 && <Badge variant="destructive" className="ml-1.5 h-4 px-1 text-[10px]">{failures.length}</Badge>}
+            {failures.length + needsAction.length > 0 && <Badge variant="destructive" className="ml-1.5 h-4 px-1 text-[10px]">{failures.length + needsAction.length}</Badge>}
           </TabsTrigger>
           <TabsTrigger value="unknown" className="text-xs">
             Okända avsändare
@@ -260,7 +299,16 @@ export function MailIntakePanel({ onOpenReport }: { onOpenReport?: (id: string) 
         </TabsList>
 
         <TabsContent value="failures" className="flex-1 min-h-0 m-0">
-          <MailFailuresList failures={failures} />
+          <div className="flex h-full min-h-0 flex-col overflow-y-auto">
+            <div className="shrink-0 divide-y">
+              {needsAction.map((doc) => (
+                <NeedsActionDocument key={doc.id} doc={doc}
+                  supplierName={suppliers.find((supplier) => supplier.id === doc.supplier_id)?.name}
+                  busy={busyId === doc.id} onRetry={() => handleRetry(doc)} onReject={() => openReject(doc)} />
+              ))}
+            </div>
+            <div className="min-h-64 shrink-0"><MailFailuresList failures={failures} /></div>
+          </div>
         </TabsContent>
 
         <TabsContent value="candidates" className="flex-1 min-h-0 m-0">
@@ -354,14 +402,14 @@ export function MailIntakePanel({ onOpenReport }: { onOpenReport?: (id: string) 
                     )
                   }
                   onApprove={() => handleApprove(doc)}
-                  onReject={() => handleReject(doc)}
+                  onReject={() => openReject(doc)}
                 />
               ))}
 
               {drafts.length > 1 && (
                 <div className="p-3 text-[11px] text-muted-foreground flex items-center gap-1.5">
                   <Lock className="h-3 w-3" />
-                  {drafts.length - 1} dokument väntar i kön — nästa visas när det här är attesterat eller avvisat.
+                  {drafts.length - 1} dokument väntar i kön. Nästa visas när det här är attesterat, avvisat eller flyttat till Behöver åtgärd.
                 </div>
               )}
             </div>
@@ -585,6 +633,20 @@ export function MailIntakePanel({ onOpenReport }: { onOpenReport?: (id: string) 
           </ScrollArea>
         </TabsContent>
       </Tabs>
+      <Dialog open={rejectTarget !== null} onOpenChange={(open) => { if (!open && !busyId) setRejectTarget(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Avvisa dokument</DialogTitle>
+            <DialogDescription className="break-words">{rejectTarget?.file_name || "Ange en orsak till avvisningen."}</DialogDescription>
+          </DialogHeader>
+          <label htmlFor="document-reject-reason" className="text-sm font-medium">Orsak till avvisning</label>
+          <Input id="document-reject-reason" value={rejectReason} onChange={(event) => setRejectReason(event.target.value)} disabled={busyId !== null} />
+          <DialogFooter>
+            <Button variant="outline" disabled={busyId !== null} onClick={() => setRejectTarget(null)}>Avbryt</Button>
+            <Button variant="destructive" disabled={busyId !== null || !rejectReason.trim()} onClick={handleReject}>Avvisa</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -593,6 +655,37 @@ export function MailIntakePanel({ onOpenReport }: { onOpenReport?: (id: string) 
  * Ett dokument i kön: liten förhandsvisning av de tolkade raderna plus attest/avvisa.
  * Nästa dokument visas först när det här är hanterat.
  */
+function NeedsActionDocument({ doc, supplierName, busy, onRetry, onReject }: {
+  doc: SupplierDocument; supplierName?: string; busy: boolean; onRetry: () => void; onReject: () => void;
+}) {
+  const [fileUrl, setFileUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    resolveStorageUrl(doc.storage_path ? `/storage/v1/object/public/leverantorsdokument/${doc.storage_path}` : null)
+      .then((url) => { if (active) setFileUrl(url); })
+      .catch(() => { if (active) setFileUrl(null); });
+    return () => { active = false; };
+  }, [doc.storage_path]);
+  return (
+    <div className="min-w-0 space-y-2 p-3">
+      <div className="flex flex-wrap items-center gap-2 text-xs font-medium">
+        <Badge variant="outline">{docTypeLabel[doc.doc_type] ?? doc.doc_type}</Badge>
+        <span className="min-w-0 break-words">{doc.file_name}</span>
+      </div>
+      <p className="break-words text-xs text-muted-foreground">
+        {supplierName || doc.parsed?.document?.supplier_name || "Okänd leverantör"}
+        {doc.document_number ? ` · nr ${doc.document_number}` : ""}
+      </p>
+      <p className="break-words text-xs text-destructive">{doc.reject_reason || doc.parse_error}</p>
+      <div className="flex flex-wrap gap-2">
+        {fileUrl && <Button variant="outline" size="sm" asChild><a href={fileUrl} target="_blank" rel="noreferrer"><ExternalLink className="mr-1 h-3.5 w-3.5" />Öppna filen</a></Button>}
+        <Button variant="outline" size="sm" disabled={busy} onClick={onRetry}><RefreshCw className="mr-1 h-3.5 w-3.5" />Skicka till attest igen</Button>
+        <Button variant="outline" size="sm" disabled={busy} onClick={onReject}>Avvisa</Button>
+      </div>
+    </div>
+  );
+}
+
 function DraftQueueCard({
   doc,
   suppliers,

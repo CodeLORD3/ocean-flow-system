@@ -299,10 +299,22 @@ export async function approveInvoice(doc: SupplierDocument, rows: InvoiceMatchRo
   return updated;
 }
 
-export async function rejectDocument(id: string, reason: string): Promise<void> {
-  const { error } = await supabase
+/** Move only queue status and its reason; verify that existing access allowed the write. */
+export async function setSupplierDocumentQueueStatus(
+  id: string,
+  status: "behover_atgard" | "utkast" | "avvisad",
+  reason: string | null,
+): Promise<void> {
+  const { data, error } = await supabase
     .from("supplier_documents")
-    .update({ status: "avvisad", reject_reason: reason })
-    .eq("id", id);
+    .update({ status, reject_reason: reason })
+    .eq("id", id)
+    .select("id")
+    .single();
   if (error) throw error;
+  if (!data) throw new Error("Dokumentets status kunde inte sparas.");
+}
+
+export async function rejectDocument(id: string, reason: string): Promise<void> {
+  await setSupplierDocumentQueueStatus(id, "avvisad", reason);
 }

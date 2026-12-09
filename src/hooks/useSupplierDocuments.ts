@@ -2,6 +2,13 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { SupplierDocument } from "@/lib/supplierDocumentIntake";
 
+/** Shared view filters for the mail intake queue. */
+export function supplierDocumentsForView(documents: SupplierDocument[], view: "drafts" | "needs-action") {
+  return documents.filter((doc) => view === "needs-action"
+    ? doc.status === "behover_atgard"
+    : doc.status === "utkast" && doc.parse_status === "tolkad" && doc.doc_type !== "paminnelse");
+}
+
 export interface MailSender {
   id: string;
   pattern: string;

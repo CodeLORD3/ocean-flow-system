@@ -1,5 +1,11 @@
 # Roadmap
 
+## Mejlinloppets attestkö
+- [x] Misslyckad attest flyttar dokument till behover_atgard och sparar felet i reject_reason. Nästa utkast visas direkt efter bekräftad sparning. Behöver åtgärd visar dokument före mejlfel, inkluderar dem i räknaren och erbjuder filöppning, nytt attestförsök och avvisning.
+- [x] Gemensam avvisningsdialog med orsak på båda flikarna. Tolkning, attestfunktioner, matchning och behörigheter lämnas orörda. Status är fri text, ingen migration behövs.
+- [x] Tolv tester godkända: nio kötester och tre befintliga rapporttester. Filter, nästa dokument efter fel för faktura/kreditnota/följesedel, fakturans prisattest, återföring, avvisningsdialog på båda flikarna och nekad statusuppdatering provade med isolerade data. Automatisk byggstatus OK. Dokumenterat i docs/mail-intake-queue.md, inga riktiga dokument eller behörigheter ändrade.
+- [ ] Inloggad webbläsarkontroll av Mejlinloppet: beställarens appkonto kunde inte erhållas. Ingen åtkomst utökad för provet.
+
 ## HR-mottagare
 - [x] HR-lista med Caisa. Sex HR-uppgifter skapas via hr_notify som mottagarspecifika in_app-notiser med namn och neutral text. absence_approved/absence_rejected behåller anställd som mottagare. Nattjobbets hr_daily_checks, skaparen hr_notify, sms/e-postjobbet hr-notify, klockans useHrNotifications/HrNotificationCenter och AppLayouts gemensamma dator/mobilklocka kodgranskade. Äldre HR-uppgifter i extern kö skickas inte heller längre av hr-notify (driftsatt).
 - [x] Eriks angivna kopia markerad läst, en oläst kopia skapad till Caisa och verifierad. Caisas kopia lästes därefter under arbetet, den lässtatusen lämnades orörd. Åtta klienttester och databasprov av sex HR-uppgifter, två anställdbeslut, dubbletter, två mottagare och separat lässtatus godkända. Caisas läsning/läsmarkering provad under authenticated med befintlig RLS och återställd. Noll provnotiser kvar. Befintliga behörigheter oförändrade. Automatisk byggstatus OK. Webbläsarinloggning som Caisa kunde inte erhållas, full separat manuell typkontroll är inte tillåten i miljön.
