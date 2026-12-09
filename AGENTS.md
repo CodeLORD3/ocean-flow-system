@@ -57,4 +57,4 @@
 - SumUp catalog robot (`x-robot-token`, sha256 only) and panel share `_shared/sumupCatalog.ts`; runs logged.
 - Butikspris: cost basis < 10 kr is a placeholder (`MIN_KOSTNADSBAS`), never priced.
 - SumUp POS assortment: `sumup_catalog_categories` (missing = off), read by export, hide-rows and butikspris; SumUp can't delete, so hide.
-- Kolli och partinummer från följesedlar: `parse-foljesedel` returnerar `kolli` + `kolli_printed`/`lots_printed`, båda inläsningsvägarna mappar via `src/lib/purchaseLineKolli.ts` till `purchase_report_lines.kolli/kolli_saknas/parti_saknas`, och `post_purchase_report_internal` skriver kolli till `lots.colli_count` bara när raden blir ett parti — så att uppgiften aldrig tappas tyst eller gissas.
+- Kolli/parti från följesedel: mappas bara via `src/lib/purchaseLineKolli.ts`; kolli till `lots.colli_count` bara när raden blir ett parti, aldrig gissat.
