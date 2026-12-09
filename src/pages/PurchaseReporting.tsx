@@ -4,6 +4,7 @@ import { markOrderLinesBehandlas } from "@/lib/orderStatusSync";
 import { recordMovement } from "@/lib/stockLedger";
 
 import { PdfViewer } from "@/components/PdfViewer";
+import { PrintPurchaseDocumentButton } from "@/components/purchase/PrintPurchaseDocumentButton";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchPurchaseReportLines, fetchPurchaseReports } from "@/lib/purchaseReportRows";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -882,6 +883,12 @@ function ReportSection({
           <Badge variant="secondary" className="text-[10px] shrink-0">Ej bekräftad</Badge>
         )}
       </div>
+
+      {report.file_url && (
+        <div className="px-3 py-2">
+          <PrintPurchaseDocumentButton fileUrl={report.file_url} fileName={report.file_name} />
+        </div>
+      )}
 
       {/* Expanded content */}
       {expanded && (
@@ -2213,9 +2220,20 @@ export default function PurchaseReporting() {
 
                         </div>
 
+                        {r.file_url && (
+                          <div className="px-3 pb-2">
+                            <PrintPurchaseDocumentButton fileUrl={r.file_url} fileName={r.file_name} />
+                          </div>
+                        )}
+
                         {/* Expanded document viewer */}
                         {isExpanded && (
                           <div className="border-t bg-background">
+                            {r.file_url && (
+                              <div className="flex flex-wrap justify-center px-3 py-2">
+                                <PrintPurchaseDocumentButton fileUrl={r.file_url} fileName={r.file_name} />
+                              </div>
+                            )}
                             {/* Zoom controls */}
                             <div className="flex items-center justify-center gap-1 py-1.5 border-b bg-muted/20">
                               <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setZoom((z) => Math.max(0.25, z - 0.25))}>
