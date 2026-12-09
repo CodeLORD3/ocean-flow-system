@@ -17086,6 +17086,8 @@ export type Database = {
           fx_rate: number | null
           grade: string | null
           id: string
+          kolli: number | null
+          kolli_saknas: boolean
           latin_name: string | null
           line_total: number | null
           line_total_source: number | null
@@ -17095,6 +17097,7 @@ export type Database = {
           movement_id: string | null
           ordered_quantity: number | null
           parent_line_id: string | null
+          parti_saknas: boolean
           presentation: string | null
           product_id: string | null
           product_name: string
@@ -17134,6 +17137,8 @@ export type Database = {
           fx_rate?: number | null
           grade?: string | null
           id?: string
+          kolli?: number | null
+          kolli_saknas?: boolean
           latin_name?: string | null
           line_total?: number | null
           line_total_source?: number | null
@@ -17143,6 +17148,7 @@ export type Database = {
           movement_id?: string | null
           ordered_quantity?: number | null
           parent_line_id?: string | null
+          parti_saknas?: boolean
           presentation?: string | null
           product_id?: string | null
           product_name: string
@@ -17181,6 +17187,8 @@ export type Database = {
           fx_rate?: number | null
           grade?: string | null
           id?: string
+          kolli?: number | null
+          kolli_saknas?: boolean
           latin_name?: string | null
           line_total?: number | null
           line_total_source?: number | null
@@ -17190,6 +17198,7 @@ export type Database = {
           movement_id?: string | null
           ordered_quantity?: number | null
           parent_line_id?: string | null
+          parti_saknas?: boolean
           presentation?: string | null
           product_id?: string | null
           product_name?: string

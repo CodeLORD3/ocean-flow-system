@@ -107,6 +107,9 @@ type ReportLine = {
   presentation?: string | null;
   size_grade?: number | null;
   match_method?: string | null;
+  kolli?: number | null;
+  kolli_saknas?: boolean | null;
+  parti_saknas?: boolean | null;
 };
 
 type Report = {
@@ -558,11 +561,13 @@ function LotNumberEditor({
   documentDate,
   locked,
   onSave,
+  onSaveKolli,
 }: {
   line: any;
   documentDate?: string | null;
   locked: boolean;
   onSave: (numbers: string[]) => void;
+  onSaveKolli: (kolli: number | null) => void;
 }) {
   const lots = plausibleLots(line);
   const raw = ((line.lot_numbers ?? []) as string[]).filter(Boolean);
@@ -579,9 +584,33 @@ function LotNumberEditor({
     setValue("");
   };
 
+  const kolliMissing = line.kolli == null && !!line.kolli_saknas;
+  const partiMissing = lots.length === 0 && !!line.parti_saknas;
+
   return (
-    <div className="flex items-center gap-1.5 text-[11px] min-w-0">
-      <span className="truncate flex-1 text-muted-foreground">{line.product_name}</span>
+    <div className="flex flex-wrap items-center gap-1.5 text-[11px] min-w-0">
+      <span className="truncate flex-1 min-w-[90px] text-muted-foreground">{line.product_name}</span>
+      {locked ? (
+        <span className="tabular-nums" title="Antal kolli">{line.kolli != null ? `${line.kolli} kolli` : ""}</span>
+      ) : (
+        <Input
+          key={`k-${line.id}-${line.kolli ?? ""}`}
+          aria-label={`Kolli för ${line.product_name}`}
+          type="number"
+          inputMode="numeric"
+          min={0}
+          step={1}
+          className="h-5 w-[52px] px-1 text-[11px] tabular-nums"
+          placeholder="kolli"
+          defaultValue={line.kolli ?? ""}
+          onBlur={(e) => {
+            const k = parseKolli(e.target.value);
+            if (k !== (line.kolli ?? null)) onSaveKolli(k);
+          }}
+        />
+      )}
+      {kolliMissing && <Badge variant="destructive" className="h-4 px-1 text-[9px]">Kolli saknas</Badge>}
+      {partiMissing && <Badge variant="destructive" className="h-4 px-1 text-[9px]">Parti saknas</Badge>}
       {lots.length > 0 ? (
         <>
           {lots.map((n) => (
@@ -893,7 +922,11 @@ function ReportSection({
           {/* Partinummer per rad — visar om följesedelns batchnummer lästes in */}
           <div className="px-3 py-2 border-t bg-muted/10 space-y-1">
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-medium text-muted-foreground">Partinummer från följesedeln</span>
+              <span className="text-[11px] font-medium text-muted-foreground">Kolli och partinummer från följesedeln</span>
+              <span className="text-[10px] font-medium tabular-nums">Summa {sumKolli(lines as any)} kolli</span>
+              {lines.some((l) => (l.kolli == null && l.kolli_saknas) || (plausibleLots(l as any).length === 0 && l.parti_saknas)) && (
+                <Badge variant="destructive" className="h-4 px-1 text-[9px]">Uppgifter saknas</Badge>
+              )}
               <span className="text-[10px] text-muted-foreground tabular-nums">
                 {lines.filter((l) => plausibleLots(l as any).length > 0).length} av {lines.length} rader
               </span>
@@ -916,14 +949,15 @@ function ReportSection({
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-0.5">
               {lines.map((l) => (
                 <LotNumberEditor
                   key={l.id}
                   line={l as any}
                   documentDate={(report as any).document_date ?? report.report_date}
                   locked={isLocked}
-                  onSave={(numbers) => onUpdateLine(l.id, { lot_numbers: numbers } as any)}
+                  onSave={(numbers) => onUpdateLine(l.id, { lot_numbers: numbers, parti_saknas: false } as any)}
+                  onSaveKolli={(kolli) => onUpdateLine(l.id, { kolli, kolli_saknas: false })}
                 />
               ))}
             </div>
@@ -1001,6 +1035,7 @@ import { buildSupplierIndex, lookupSupplier, matchProduct } from "@/lib/foljesed
 import { unpostPurchaseReport } from "@/lib/purchaseReportPosting";
 import { edgeErrorMessage } from "@/lib/edgeError";
 import { safeDate } from "@/lib/parsedDates";
+import { kolliFieldsFromParsed, parseKolli, sumKolli } from "@/lib/purchaseLineKolli";
 
 /** SHA-256 av filen — grunden för dubblettspärren vid uppladdning. */
 async function sha256Hex(file: File): Promise<string> {
@@ -1469,6 +1504,7 @@ export default function PurchaseReporting() {
                 latin_name: p.latin_name ?? null,
                 species_fao_code: p.species_fao_code ?? null,
                 lot_numbers: Array.isArray(p.lot_numbers) ? p.lot_numbers.filter(Boolean) : [],
+                ...kolliFieldsFromParsed(p),
                 best_before: safeDate(p.best_before),
                 catch_area: p.catch_area ?? null,
                 catch_date_from: safeDate(p.catch_date_from),

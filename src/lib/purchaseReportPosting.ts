@@ -38,6 +38,7 @@ export interface PostingLine {
   ordered_quantity?: number | null;
   lot_numbers?: string[] | null;
   batch_quantities?: Record<string, number> | null;
+  kolli?: number | null;
   best_before?: string | null;
   catch_area?: string | null;
   catch_date_from?: string | null;
@@ -65,6 +66,8 @@ export interface PlannedLot {
   presentation: string | null;
   faoCode: string | null;
   latinName: string | null;
+  /** Antal kolli från följesedeln; null när raden delas på flera partier. */
+  colli: number | null;
 }
 
 export interface PostingPlan {
@@ -218,6 +221,10 @@ export function buildPostingPlan(
 
 
 
+    // Kolli kan bara följa med när raden blir ett parti — annars okänd fördelning.
+    const lineColli =
+      line.kolli != null && Object.keys(allocation).length === 1 ? Number(line.kolli) : null;
+
     for (const [lotNumber, lotQty] of Object.entries(allocation)) {
       const qty = Number(lotQty || 0);
       if (qty <= 0) continue;
@@ -233,6 +240,7 @@ export function buildPostingPlan(
         }
         existing.catchArea = existing.catchArea || line.catch_area || null;
         existing.vesselName = existing.vesselName || line.vessel_name || null;
+        if (lineColli != null) existing.colli = (existing.colli ?? 0) + lineColli;
       } else {
         groups.set(key, {
           key,
@@ -251,6 +259,7 @@ export function buildPostingPlan(
           presentation: line.presentation ?? null,
           faoCode: line.species_fao_code ?? null,
           latinName: line.latin_name ?? null,
+          colli: lineColli,
         });
       }
     }
@@ -304,6 +313,7 @@ export async function postPurchaseReport(params: {
     latin_name: lot.latinName,
     line_ids: lot.lineIds,
     parent_line_id: lot.parentLineId,
+    colli: lot.colli,
   }));
 
   const { data, error } = await (supabase as any).rpc("post_purchase_report", {

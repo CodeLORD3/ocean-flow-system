@@ -121,7 +121,7 @@ Extract BOTH the document header and ALL product lines.
 Header: supplier_name, supplier_org_no, document_number (följesedelsnummer/fakturanummer/avräkningsnummer), document_type (foljesedel|faktura|auktionsavrakning), document_date, delivery_date, total_ex_vat, total_amount, notes.
 If the document has no number at all (common on auction notes), leave document_number null — do not invent one.
 
-Each line: product_name, supplier_article_no, size_grade, quantity, unit (kg/st/förp/låda), unit_price, line_total, ordered_quantity (only if the document shows both ordered and delivered), latin_name, species_fao_code, lot_numbers (array — every parti-/batch-/klubbslagsnummer printed on the line), best_before, catch_area (FAO area), catch_date_from, catch_date_to, fishing_gear, fishing_gear_code, vessel_name, vessel_reg, vessel_nation, presentation (hel/urtagen/filé/skalad), condition (färsk/fryst/kokt), grade, certificate.
+Each line: product_name, supplier_article_no, size_grade, quantity, unit (kg/st/förp/låda), kolli (integer number of packages/boxes on the line, e.g. "2 kollin" = 2), kolli_printed (true if a package count is printed on the line), unit_price, line_total, ordered_quantity (only if the document shows both ordered and delivered), latin_name, species_fao_code, lot_numbers (array — every parti-/batch-/klubbslagsnummer printed on the line), lots_printed (true if any lot/batch number is printed on the line), best_before, catch_area (FAO area), catch_date_from, catch_date_to, fishing_gear, fishing_gear_code, vessel_name, vessel_reg, vessel_nation, presentation (hel/urtagen/filé/skalad), condition (färsk/fryst/kokt), grade, certificate.
 
 Rules:
 - size_grade: the EU sorting class printed on the line as a single digit 1-9 ("Torsk 3", "Sej stl 1", "klass 2"). A count range like "16-20" or "6-10" is NOT a sorting class — leave size_grade null and keep the range in product_name.
@@ -129,6 +129,8 @@ Rules:
 - Copy latin names and batch numbers exactly as printed, including misspellings.
 - lot_numbers: ONLY the real parti-/batch-/klubbslagsnummer, which always contains digits. Quality class and seller/vessel short codes printed on the line (e.g. "Kategori A ToCa", "Kat B JaAn") are NOT lot numbers — put the class in grade and the seller/vessel code in vessel_name, and leave lot_numbers empty if no real number is printed.
 - Göteborgs Fiskauktion (GFA) prints the traceability number as a number, a dot and a longer number, e.g. "10012.6194994". Always capture that exact string in lot_numbers when it appears on the line, keeping the dot and all digits.
+- kolli is ALWAYS required when printed ("1 kolli", "4 kollin", "2 lådor", "Kolli: 3"). Never put the package count in quantity or lot_numbers. Each priced row on a GFA note is its own line with its own kolli and lot number.
+- If a value is printed but unreadable, still set kolli_printed/lots_printed true and leave the value null.
 - Dates as YYYY-MM-DD.
 - Use null for anything not printed on the document. Never guess.`,
           },
@@ -177,6 +179,9 @@ Rules:
                         size_grade: { type: ["number", "null"] },
                         quantity: { type: ["number", "null"] },
                         unit: { type: ["string", "null"] },
+                        kolli: { type: ["integer", "null"] },
+                        kolli_printed: { type: ["boolean", "null"] },
+                        lots_printed: { type: ["boolean", "null"] },
                         unit_price: { type: ["number", "null"] },
                         line_total: { type: ["number", "null"] },
                         ordered_quantity: { type: ["number", "null"] },

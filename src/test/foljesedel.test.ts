@@ -175,3 +175,17 @@ describe("storlekssortering", () => {
     expect(nameSimilarity("Skruv M6", "Hel Torsk 3")).toBeLessThan(0.2);
   });
 });
+
+describe("kolli följer med till partiet", () => {
+  it("ett parti per rad får radens kolli, samma parti på två rader summeras", () => {
+    const plan = buildPostingPlan([
+      line({ id: "a", lot_numbers: ["10012.6347314"], quantity: 40, unit_price: 170, kolli: 2 }),
+      line({ id: "b", lot_numbers: ["10012.6347314"], quantity: 20, unit_price: 166, kolli: 1 }),
+    ]);
+    expect(plan.lots[0].colli).toBe(3);
+  });
+  it("rad delad på flera partier får inget gissat kolli", () => {
+    const plan = buildPostingPlan([line({ lot_numbers: ["A1", "A2"], quantity: 10, kolli: 2 })]);
+    expect(plan.lots.every((l) => l.colli === null)).toBe(true);
+  });
+});

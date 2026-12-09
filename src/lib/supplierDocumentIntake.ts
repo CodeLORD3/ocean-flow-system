@@ -12,6 +12,7 @@ import type { MatchProduct } from "@/lib/foljesedelMatch";
 import type { SizeGrade } from "@/lib/sizeGrades";
 import { safeDate } from "@/lib/parsedDates";
 import { cleanLotNumbers, sellerCodeFrom } from "@/lib/lotNumbers";
+import { kolliFieldsFromParsed } from "@/lib/purchaseLineKolli";
 
 export interface SupplierDocument {
   id: string;
@@ -170,6 +171,7 @@ export async function approveDeliveryNote(
       // Kvalitetsklass och säljarkod ("Kategori A ToCa") är inget partinummer —
       // säljarkoden sparas som båt/säljare i stället.
       lot_numbers: cleanLotNumbers(p.lot_numbers),
+      ...kolliFieldsFromParsed(p),
       best_before: safeDate(p.best_before),
       catch_area: p.catch_area ?? null,
       catch_date_from: safeDate(p.catch_date_from),
