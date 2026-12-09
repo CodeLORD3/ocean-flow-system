@@ -72,6 +72,7 @@ export function StorePhotoStrip({
   const upload = useUploadEntityImage();
   const updateImage = useUpdateEntityImage();
   const fileRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
   const [index, setIndex] = useState<number | null>(null);
   const [allOpen, setAllOpen] = useState(false);
   const [zoneFilter, setZoneFilter] = useState<string>("alla");
@@ -186,6 +187,7 @@ export function StorePhotoStrip({
       toast.error(e?.message ?? "Kunde inte ladda upp bilden");
     } finally {
       if (fileRef.current) fileRef.current.value = "";
+      if (cameraRef.current) cameraRef.current.value = "";
     }
   }
 
@@ -263,8 +265,8 @@ export function StorePhotoStrip({
 
   return (
     <div className="rounded-xl border border-border bg-card p-3">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <p className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
           <ImageIcon className="h-3.5 w-3.5" /> Senaste bilderna från butiken
           {allImages.length > 0 && <span className="tabular-nums">· {allImages.length}</span>}
         </p>
@@ -301,22 +303,43 @@ export function StorePhotoStrip({
             Alla bilder
             <ChevronDown className={cn("h-3.5 w-3.5 transition", allOpen && "rotate-180")} />
           </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-7 gap-1.5 rounded-full px-2.5 text-xs"
-            onClick={() => fileRef.current?.click()}
-            disabled={upload.isPending}
-          >
-            {upload.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
-            Ny bild
-          </Button>
         </div>
+      </div>
+
+      {/* Uppladdning: egen rad så knapparna alltid syns, även på smal mobil */}
+      <div className="mb-2 flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          className="h-10 flex-1 gap-2 text-sm sm:h-8 sm:flex-none sm:text-xs"
+          onClick={() => fileRef.current?.click()}
+          disabled={upload.isPending}
+        >
+          {upload.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImageIcon className="h-4 w-4" />}
+          Lägg till bild
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-10 flex-1 gap-2 text-sm sm:h-8 sm:flex-none sm:text-xs"
+          onClick={() => cameraRef.current?.click()}
+          disabled={upload.isPending}
+        >
+          <Camera className="h-4 w-4" />
+          Ta foto
+        </Button>
         <input
           ref={fileRef}
           type="file"
           accept="image/*"
           multiple
+          className="hidden"
+          onChange={(e) => onPick(e.target.files)}
+        />
+        <input
+          ref={cameraRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
           className="hidden"
           onChange={(e) => onPick(e.target.files)}
         />
