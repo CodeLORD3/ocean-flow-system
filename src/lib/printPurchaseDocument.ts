@@ -1,7 +1,7 @@
-import { resolveStorageUrl } from "@/lib/signedStorage";
+import { getPurchaseDocumentUrl } from "@/lib/purchaseDocumentUrl";
 
 /** Reserve the tab before signing/fetching, while the click still permits popups. */
-export async function printPurchaseDocument(fileUrl: string, fileName: string): Promise<void> {
+export async function printPurchaseDocument(reportId: string, fileName: string): Promise<void> {
   const tab = window.open("about:blank", "_blank");
   if (!tab) throw new Error("Tillåt popupfönster för att öppna följesedeln.");
   tab.opener = null;
@@ -9,10 +9,10 @@ export async function printPurchaseDocument(fileUrl: string, fileName: string): 
 
   let url: string | null;
   try {
-    url = await resolveStorageUrl(fileUrl);
+    url = await getPurchaseDocumentUrl(reportId);
     if (!url) throw new Error("Följesedeln kunde inte öppnas.");
   } catch (error) {
-    tab.close();
+    tab.document.body.textContent = error instanceof Error ? error.message : "Följesedeln kunde inte öppnas. Försök igen.";
     throw error;
   }
   if (tab.closed) return;
@@ -34,7 +34,7 @@ export async function printPurchaseDocument(fileUrl: string, fileName: string): 
   };
   try {
     const response = await fetch(url);
-    if (!response.ok) { fallback(); return; }
+    if (!response.ok) throw new Error("Originaldokumentet kunde inte hämtas. Försök igen.");
     const blob = await response.blob();
     if (tab.closed) return;
     objectUrl = URL.createObjectURL(blob);
@@ -60,5 +60,9 @@ export async function printPurchaseDocument(fileUrl: string, fileName: string): 
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     }, { once: true });
     tab.document.body.appendChild(media);
-  } catch { fallback(); }
+  } catch (error) {
+    clearTimeout(timer);
+    if (!tab.closed) tab.document.body.textContent = error instanceof Error ? error.message : "Dokumentet kunde inte hämtas. Försök igen.";
+    throw error;
+  }
 }

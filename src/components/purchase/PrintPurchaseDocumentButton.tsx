@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 import { printPurchaseDocument } from "@/lib/printPurchaseDocument";
 
-export function PrintPurchaseDocumentButton({ fileUrl, fileName }: { fileUrl: string | null; fileName: string }) {
+export function PrintPurchaseDocumentButton({ reportId, fileUrl, fileName }: { reportId: string; fileUrl: string | null; fileName: string }) {
   const [loading, setLoading] = useState(false);
   if (!fileUrl) return null;
   return (
@@ -17,7 +17,7 @@ export function PrintPurchaseDocumentButton({ fileUrl, fileName }: { fileUrl: st
       onClick={async (event) => {
         event.stopPropagation();
         setLoading(true);
-        try { await printPurchaseDocument(fileUrl, fileName); }
+        try { await printPurchaseDocument(reportId, fileName); }
         catch (error) {
           toast({ title: "Kunde inte öppna följesedeln", description: error instanceof Error ? error.message : "Försök igen.", variant: "destructive" });
         } finally { setLoading(false); }

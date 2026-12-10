@@ -158,3 +158,7 @@
 - [x] Adminpanel, Nimpos-bekräftelse och status per profil; inloggat testkonto 390/1280 px verifierade nyckeltest och formulär.
 - [x] 39 Deno-tester och rollback-prov; verklig poll HTTP 200 (0 nya/fel), saknad pilotnyckel, admin-torrkörning och dagsrapport 1326,98/24 + 4841,22/56, 5 dec 5070,96/74; två jobb oförändrade; bevis i docs/sumup-integration.md.
 - [ ] Separat full projekt-TypeScript-kontroll: manuellt körning tillåts inte i denna miljö; automatiskt bygge visar build OK, inte ett verifierat fullständigt typecheck-resultat.
+
+## Följesedelsutskrift med privat original
+- [x] Utskrift och förhandsvisning använder rapportavgränsad dokumenttjänst med befintlig RLS och fem minuters signerad URL. Inga bucketpolicyer eller rapportdata ändras. Fel visas i fliken och i inköpsrapporteringen.
+- [x] Tjänsten driftsatt. GFA-original hämtat via testkonto: HTTP 200, 380786 byte, PDF-header och tre sidor. Konto utan rapportåtkomst fick 403. Testbehörighet borttagen. Utskriftens dokumentram öppnades i webbläsaren, men full inköpsrapportvy och Caisas inloggning kunde inte verifieras. Automatisk byggstatus OK.

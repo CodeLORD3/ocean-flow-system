@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { printPurchaseDocument } from "@/lib/printPurchaseDocument";
-import { resolveStorageUrl } from "@/lib/signedStorage";
+import { getPurchaseDocumentUrl } from "@/lib/purchaseDocumentUrl";
 
-vi.mock("@/lib/signedStorage", () => ({ resolveStorageUrl: vi.fn() }));
+vi.mock("@/lib/purchaseDocumentUrl", () => ({ getPurchaseDocumentUrl: vi.fn() }));
 
 describe("original purchase document printing", () => {
   let tab: { document: Document; opener: unknown; closed: boolean; close: ReturnType<typeof vi.fn>; location: { replace: ReturnType<typeof vi.fn> }; focus: ReturnType<typeof vi.fn>; print: ReturnType<typeof vi.fn>; addEventListener: ReturnType<typeof vi.fn> };
@@ -11,7 +11,7 @@ describe("original purchase document printing", () => {
     tab = { document: document.implementation.createHTMLDocument(), opener: window, closed: false, close: vi.fn(), location: { replace: vi.fn() }, focus: vi.fn(), print: vi.fn(), addEventListener: vi.fn() };
     vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window);
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Chrome/131");
-    vi.mocked(resolveStorageUrl).mockResolvedValue("https://documents.example/signed-original.pdf");
+    vi.mocked(getPurchaseDocumentUrl).mockResolvedValue("https://documents.example/signed-original.pdf");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, blob: async () => new Blob(["original"], { type: "application/pdf" }) }));
     vi.stubGlobal("URL", { createObjectURL: vi.fn(() => "blob:original"), revokeObjectURL: vi.fn() });
   });
@@ -19,7 +19,7 @@ describe("original purchase document printing", () => {
 
   it("signs the original URL and prints the loaded PDF, not the report page", async () => {
     await printPurchaseDocument("/storage/v1/object/public/leverantorsdokument/original.pdf", "original.pdf");
-    expect(resolveStorageUrl).toHaveBeenCalledWith("/storage/v1/object/public/leverantorsdokument/original.pdf");
+    expect(getPurchaseDocumentUrl).toHaveBeenCalledWith("/storage/v1/object/public/leverantorsdokument/original.pdf");
     expect(fetch).toHaveBeenCalledWith("https://documents.example/signed-original.pdf");
     const frame = tab.document.querySelector("iframe");
     if (!frame) throw new Error("Missing document frame");
@@ -62,16 +62,17 @@ describe("original purchase document printing", () => {
     expect(tab.print).toHaveBeenCalledTimes(1);
   });
 
-  it("closes the reserved tab if the private file cannot be signed", async () => {
-    vi.mocked(resolveStorageUrl).mockResolvedValue(null);
+  it("shows an error in the reserved tab if the private file cannot be signed", async () => {
+    vi.mocked(getPurchaseDocumentUrl).mockRejectedValue(new Error("Följesedeln kunde inte öppnas."));
     await expect(printPurchaseDocument("stored.pdf", "original.pdf")).rejects.toThrow("Följesedeln kunde inte öppnas.");
-    expect(tab.close).toHaveBeenCalledTimes(1);
+    expect(tab.close).not.toHaveBeenCalled();
+    expect(tab.document.body.textContent).toContain("Följesedeln kunde inte öppnas.");
     expect(fetch).not.toHaveBeenCalled();
   });
 
   it("reports blocked popups without fetching a private document", async () => {
     vi.mocked(window.open).mockReturnValue(null);
     await expect(printPurchaseDocument("stored.pdf", "original.pdf")).rejects.toThrow("Tillåt popupfönster");
-    expect(resolveStorageUrl).not.toHaveBeenCalled();
+    expect(getPurchaseDocumentUrl).not.toHaveBeenCalled();
   });
 });

@@ -30,7 +30,7 @@ import { format } from "date-fns";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useProducts } from "@/hooks/useProducts";
 import { useSuppliers } from "@/hooks/useSuppliers";
-import { useSignedUrl } from "@/hooks/useSignedUrl";
+import { getPurchaseDocumentUrl } from "@/lib/purchaseDocumentUrl";
 import { useSizeGrades, useSupplierArticleMap, learnSupplierArticle } from "@/hooks/useSizeGrades";
 import { suggestProducts } from "@/lib/foljesedelMatch";
 import { isAuctionLotNumber, extractAuctionLotNumber } from "@/lib/lotNumbers";
@@ -886,7 +886,7 @@ function ReportSection({
 
       {report.file_url && (
         <div className="px-3 py-2">
-          <PrintPurchaseDocumentButton fileUrl={report.file_url} fileName={report.file_name} />
+          <PrintPurchaseDocumentButton reportId={report.id} fileUrl={report.file_url} fileName={report.file_name} />
         </div>
       )}
 
@@ -2222,7 +2222,7 @@ export default function PurchaseReporting() {
 
                         {r.file_url && (
                           <div className="px-3 pb-2">
-                            <PrintPurchaseDocumentButton fileUrl={r.file_url} fileName={r.file_name} />
+                            <PrintPurchaseDocumentButton reportId={r.id} fileUrl={r.file_url} fileName={r.file_name} />
                           </div>
                         )}
 
@@ -2231,7 +2231,7 @@ export default function PurchaseReporting() {
                           <div className="border-t bg-background">
                             {r.file_url && (
                               <div className="flex flex-wrap justify-center px-3 py-2">
-                                <PrintPurchaseDocumentButton fileUrl={r.file_url} fileName={r.file_name} />
+                                <PrintPurchaseDocumentButton reportId={r.id} fileUrl={r.file_url} fileName={r.file_name} />
                               </div>
                             )}
                             {/* Zoom controls */}
@@ -2251,7 +2251,7 @@ export default function PurchaseReporting() {
                               <DocumentMagnifier>
                                 {r.file_url ? (
                                   <PurchaseDocPreview
-                                    url={r.file_url}
+                                    reportId={r.id}
                                     fileName={r.file_name}
                                     zoom={zoom}
                                   />
@@ -2275,8 +2275,14 @@ export default function PurchaseReporting() {
   );
 }
 
-function PurchaseDocPreview({ url, fileName, zoom }: { url: string; fileName: string; zoom: number }) {
-  const signed = useSignedUrl(url);
+function PurchaseDocPreview({ reportId, fileName, zoom }: { reportId: string; fileName: string; zoom: number }) {
+  const { data: signed, error } = useQuery({
+    queryKey: ["purchase-document-url", reportId],
+    queryFn: () => getPurchaseDocumentUrl(reportId),
+    staleTime: 240000,
+    gcTime: 240000,
+  });
+  if (error) return <p role="alert" className="text-sm text-destructive text-center py-8">{error instanceof Error ? error.message : "Dokumentet kunde inte öppnas."}</p>;
   if (!signed) {
     return <p className="text-sm text-muted-foreground text-center py-8">Laddar dokument…</p>;
   }
