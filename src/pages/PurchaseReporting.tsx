@@ -5,6 +5,7 @@ import { recordMovement } from "@/lib/stockLedger";
 
 import { PdfViewer } from "@/components/PdfViewer";
 import { PrintPurchaseDocumentButton } from "@/components/purchase/PrintPurchaseDocumentButton";
+import { CopyPurchaseReportsButton } from "@/components/purchase/CopyPurchaseReportsButton";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchPurchaseReportLines, fetchPurchaseReports } from "@/lib/purchaseReportRows";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -1705,8 +1706,9 @@ export default function PurchaseReporting() {
   );
 
   return (
-    <div className="h-[calc(100vh-4rem)]">
-      <ResizablePanelGroup direction="horizontal" className="h-full rounded-lg border">
+    <div className="flex h-[calc(100vh-4rem)] min-w-0 flex-col">
+      <CopyPurchaseReportsButton />
+      <ResizablePanelGroup direction="horizontal" className="min-h-0 flex-1 rounded-lg border">
         {/* LEFT: Product list */}
         <ResizablePanel defaultSize={70} minSize={35}>
           <div className="flex flex-col h-full">

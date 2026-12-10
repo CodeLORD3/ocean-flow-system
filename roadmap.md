@@ -1,5 +1,10 @@
 # Roadmap
 
+## Kopiera dagens följesedlar
+- [x] Datumval med svensk dag och kopieringsknapp överst i Inköpsrapportering. Läsning sker med befintlig åtkomst och sidindelning, även för arkiverade rapporter på valt rapportdatum. Endast dokumentfält exporteras, saknade kolli och partier märks SAKNAS. Reservdialog med markerbar text vid nekad urklippsåtkomst. Ingen data eller annan webbplats ändras.
+- [x] Tio riktade tester av text, Stockholms dygnsgräns, fullständig hämtning, valt datum, kopiering och nekad urklippsåtkomst. Avskilt mobilprov 390 × 844 med testuppgifter: knapp inom skärmen och reservdialog med markerad text, kolli och alla partier. Automatisk byggkontroll OK.
+- [ ] Inloggad sidkontroll: testkontot når inte Inköpsrapportering och beställarens konto kan inte erhållas. Ingen behörighet ändrad för kontrollen.
+
 ## Mejlinloppets attestkö
 - [x] Misslyckad attest flyttar dokument till behover_atgard och sparar felet i reject_reason. Nästa utkast visas direkt efter bekräftad sparning. Behöver åtgärd visar dokument före mejlfel, inkluderar dem i räknaren och erbjuder filöppning, nytt attestförsök och avvisning.
 - [x] Gemensam avvisningsdialog med orsak på båda flikarna. Tolkning, attestfunktioner, matchning och behörigheter lämnas orörda. Status är fri text, ingen migration behövs.
