@@ -28543,6 +28543,13 @@ export type Database = {
       }
       haccp_lot_flags: { Args: { _lot_id: string }; Returns: Json }
       haccp_lot_holds: { Args: { _lot_id: string }; Returns: Json }
+      haccp_store_measurers: {
+        Args: { _store_id: string }
+        Returns: {
+          id: string
+          name: string
+        }[]
+      }
       haccp_store_roles_set: {
         Args: {
           _deputy: string

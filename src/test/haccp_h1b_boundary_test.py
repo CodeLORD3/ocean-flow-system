@@ -42,7 +42,7 @@ ROLLBACK;""")[0])
             print(f"Kokning {temp} °C: {json.dumps(row, ensure_ascii=False)}")
 
     def test_chilling(self):
-        for minutes, temp, status in ((240, 4.0, "godkand"), (241, 4.0, "avvikelse"), (240, 4.1, "avvikelse")):
+        for minutes, temp, status in ((240, 8.0, "godkand"), (241, 8.0, "avvikelse"), (240, 8.1, "avvikelse")):
             row = json.loads(psql(f"""BEGIN;
 \\i src/test/haccpH1bBoundaryFixtures.sql
 INSERT INTO public.chilling_records(id,lot_id,start_at,end_at,end_temp_c) VALUES('30000000-0000-4000-8000-000000000011','30000000-0000-4000-8000-000000000009','2026-11-30 08:00:00+01',timestamptz '2026-11-30 08:00:00+01'+interval '{minutes} minutes',{temp});

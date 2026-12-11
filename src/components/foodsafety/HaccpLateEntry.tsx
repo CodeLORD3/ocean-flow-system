@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { haccpTime } from "@/lib/haccp";
 import { defaultTemperatureSign, parseHaccpTemperature, temperatureText, type TemperatureSign } from "@/lib/haccpTemperature";
-import { applyToSelected, assessCookBatch, lateMeasuredAt, timeAfter, type CcpLimits } from "@/lib/haccpLateEntry";
+import { applyToSelected, assessCookBatch, chillEndAt, chillStartAt, lateMeasuredAt, type CcpLimits } from "@/lib/haccpLateEntry";
 import { TemperatureField } from "./TemperatureField";
 import { TemperatureConfirmation } from "./TemperatureConfirmation";
 
@@ -22,9 +22,10 @@ const nowTime = () => new Date().toLocaleTimeString("sv-SE", { timeZone: "Europe
 
 function useStoreStaff(storeId: string) {
   return useQuery({ queryKey: ["haccp_store_staff", storeId], queryFn: async () => {
-    const { data, error } = await db.from("staff").select("id,first_name,last_name").eq("store_id", storeId).order("first_name");
+    const { data, error } = await db.rpc("haccp_store_measurers", { _store_id: storeId });
     if (error) throw error;
-    return (data ?? []).map((s: any) => ({ id: s.id as string, name: `${s.first_name ?? ""} ${s.last_name ?? ""}`.trim() }));
+    const seen = new Set<string>();
+    return ((data ?? []) as { id: string; name: string }[]).filter(s => !seen.has(s.id) && seen.add(s.id)).sort((a, b) => a.name.localeCompare(b.name, "sv"));
   } });
 }
 
@@ -121,7 +122,8 @@ export function CookJournalForm({ storeId, today, onInsert = (row: any) => db.fr
   const preview = useMemo(() => {
     if (!limits.data || core.ok === false || !f.done) return null;
     try {
-      const chill = f.chillStart && f.chillEnd && endT.ok ? { startIso: timeAfter(f.date, f.done, f.chillStart), endIso: timeAfter(f.date, f.chillStart, f.chillEnd), endTempC: endT.value } : null;
+      const s = f.chillStart && f.chillEnd && endT.ok ? chillStartAt(f.date, f.done, f.chillStart) : null;
+      const chill = s && endT.ok ? { startIso: s, endIso: chillEndAt(s, f.chillEnd), endTempC: endT.value } : null;
       return assessCookBatch(limits.data, core.value, chill);
     } catch { return null; }
   }, [limits.data, core, endT, f]);
@@ -136,8 +138,8 @@ export function CookJournalForm({ storeId, today, onInsert = (row: any) => db.fr
       const doneAt = lateMeasuredAt(f.date, f.done);
       const anyChill = f.chillStart || f.chillEnd || f.endTemp;
       if (anyChill && (!f.chillStart || !f.chillEnd || endT.ok === false)) throw new Error("Ange nedkylningens start, slut och sluttemperatur");
-      const chillStart = anyChill ? timeAfter(f.date, f.done, f.chillStart) : null;
-      const chillEnd = anyChill && chillStart ? timeAfter(f.date, f.chillStart, f.chillEnd) : null;
+      const chillStart = anyChill ? chillStartAt(f.date, f.done, f.chillStart) : null;
+      const chillEnd = anyChill && chillStart ? chillEndAt(chillStart, f.chillEnd) : null;
       if (chillEnd && new Date(chillEnd) > new Date()) throw new Error("Nedkylningens slut får inte ligga i framtiden");
       const weight = f.weight.trim() ? Math.round(Number(f.weight.replace(",", ".")) * 10) / 10 : null;
       if (weight !== null && !(weight > 0)) throw new Error("Ange en giltig vikt");

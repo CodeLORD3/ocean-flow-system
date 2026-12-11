@@ -1002,6 +1002,13 @@
       "when": 1796999648860,
       "tag": "0142_haccp_efterregistrering",
       "breakpoints": true
+    },
+    {
+      "idx": 143,
+      "version": "7",
+      "when": 1797000721167,
+      "tag": "0143_haccp_chill_8_and_measurers",
+      "breakpoints": true
     }
   ]
 }

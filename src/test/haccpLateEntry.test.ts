@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { applyToSelected, assessCookBatch, enteredAfterSigning, iceTestApproved, isLateEntry, lateMeasuredAt, timeAfter } from "@/lib/haccpLateEntry";
+import { applyToSelected, assessCookBatch, enteredAfterSigning, iceTestApproved, isLateEntry, lateMeasuredAt, chillStartAt, chillEndAt } from "@/lib/haccpLateEntry";
 import { haccpCookJournalMark, haccpRecordMark } from "@/lib/haccpExport";
 
-const L = { core_min_c: 75, chill_max_c: 4, chill_max_minutes: 240 };
+const L = { core_min_c: 75, chill_max_c: 8, chill_max_minutes: 240 };
 
 describe("isvattentest, gräns 0,5 °C (Baldvin 2026-12-11)", () => {
   it("godkänt inom 0,5 från 0", () => { expect(iceTestApproved(0.5)).toBe(true); expect(iceTestApproved(-0.5)).toBe(true); expect(iceTestApproved(0)).toBe(true); });
@@ -20,7 +20,15 @@ describe("efterregistrering", () => {
     expect(enteredAfterSigning("2026-12-11T14:00:00Z", "2026-12-03T17:00:00Z")).toBe(true);
     expect(enteredAfterSigning("2026-12-03T16:00:00Z", "2026-12-03T17:00:00Z")).toBe(false);
   });
-  it("nedkylning över midnatt räknas till nästa dag", () => { expect(timeAfter("2026-12-03", "22:00", "01:00")).toBe("2026-12-04T00:00:00.000Z"); });
+  const mins = (a: string, b: string) => (new Date(b).getTime() - new Date(a).getTime()) / 60000;
+  it("koket klart 12:30, start 12:30, slut 16:10 ger 220 minuter samma dag", () => {
+    const s = chillStartAt("2026-12-03", "12:30", "12:30"); expect(s).toBe("2026-12-03T11:30:00.000Z"); expect(mins(s, chillEndAt(s, "16:10"))).toBe(220);
+  });
+  it("koket klart 23:10, start 23:30, slut 02:30 ger 180 minuter över midnatt", () => {
+    const s = chillStartAt("2026-12-03", "23:10", "23:30"); const e = chillEndAt(s, "02:30"); expect(mins(s, e)).toBe(180); expect(e).toBe("2026-12-04T01:30:00.000Z");
+  });
+  it("koket klart 23:50, start 00:05 ger start nästa dygn", () => { expect(chillStartAt("2026-12-03", "23:50", "00:05")).toBe("2026-12-03T23:05:00.000Z"); });
+  it("slut samma klockslag som start är fel", () => { expect(() => chillEndAt(chillStartAt("2026-12-03", "12:30", "12:30"), "12:30")).toThrow("Nedkylningens slut måste vara efter starten"); });
 });
 
 describe("kokjournal bedöms mot gränserna", () => {
@@ -28,7 +36,8 @@ describe("kokjournal bedöms mot gränserna", () => {
   it("godkänd sats", () => { expect(assessCookBatch(L, 82, chill("2026-12-03T08:00:00Z", "2026-12-03T11:00:00Z", 3.5)).ok).toBe(true); });
   it("kärna under 75", () => { expect(assessCookBatch(L, 74.9, null).ok).toBe(false); });
   it("för varm eller för lång nedkylning", () => {
-    expect(assessCookBatch(L, 80, chill("2026-12-03T08:00:00Z", "2026-12-03T11:00:00Z", 4.1)).ok).toBe(false);
+    expect(assessCookBatch(L, 80, chill("2026-12-03T08:00:00Z", "2026-12-03T11:00:00Z", 8.1)).ok).toBe(false);
+    expect(assessCookBatch(L, 80, chill("2026-12-03T08:00:00Z", "2026-12-03T11:00:00Z", 8)).ok).toBe(true);
     const r = assessCookBatch(L, 80, chill("2026-12-03T08:00:00Z", "2026-12-03T12:01:00Z", 3));
     expect(r.ok).toBe(false); expect(r.minutes).toBe(241);
   });

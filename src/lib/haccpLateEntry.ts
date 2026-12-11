@@ -28,12 +28,19 @@ export function lateMeasuredAt(date: string, time: string, now = new Date()): st
   return iso;
 }
 
-/** Klockslag efter ett annat samma natt: slut före start betyder nästa dag. */
-export function timeAfter(date: string, startTime: string, endTime: string): string {
-  const start = haccpStockholmIso(`${date}T${startTime}`);
-  let end = haccpStockholmIso(`${date}T${endTime}`);
-  if (new Date(end) <= new Date(start)) end = new Date(new Date(end).getTime() + 24 * 3600_000).toISOString();
-  return end;
+const nextDay = (d: string) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); };
+
+/** Nedkylningens start: samma eller senare klockslag än koket klart = samma dygn, tidigare = nästa dygn. */
+export function chillStartAt(date: string, doneTime: string, startTime: string): string {
+  return haccpStockholmIso(`${startTime < doneTime ? nextDay(date) : date}T${startTime}`);
+}
+
+/** Nedkylningens slut räknat från faktisk start: senare klockslag = samma dygn, tidigare = dygnet efter, samma = fel. */
+export function chillEndAt(startIso: string, endTime: string): string {
+  const day = stockholmDay(startIso);
+  const startTime = new Date(startIso).toLocaleTimeString("sv-SE", { timeZone: "Europe/Stockholm", hour: "2-digit", minute: "2-digit" });
+  if (endTime === startTime) throw new Error("Nedkylningens slut måste vara efter starten");
+  return haccpStockholmIso(`${endTime < startTime ? nextDay(day) : day}T${endTime}`);
 }
 
 export type CcpLimits = { core_min_c: number; chill_max_c: number; chill_max_minutes: number };

@@ -5,10 +5,9 @@ import { MemoryRouter } from "react-router-dom";
 
 const chain = (data: any) => { const c: any = {}; for (const k of ["select", "eq", "neq", "ilike", "in", "is", "not", "gte", "lt", "lte", "limit"]) c[k] = () => c; c.order = () => c; c.then = (r: any) => Promise.resolve({ data, error: null }).then(r); return c; };
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
-  from: (t: string) => chain(t === "staff" ? [{ id: "s1", first_name: "Mensur", last_name: "K" }]
-    : t === "control_points" ? [{ id: "frys", name: "Frys", unit: "°C", limit_min: null, limit_max: -18 }, { id: "kyl", name: "Kylrum", unit: "°C", limit_min: null, limit_max: 2 }]
+  from: (t: string) => chain(t === "control_points" ? [{ id: "frys", name: "Frys", unit: "°C", limit_min: null, limit_max: -18 }, { id: "kyl", name: "Kylrum", unit: "°C", limit_min: null, limit_max: 2 }]
     : t === "products" ? [{ id: "p1", name: "Kokta havskräftor", sku: "HAVS-001-K" }] : []),
-  rpc: (n: string) => Promise.resolve({ data: n === "haccp_ccp_limits" ? { core_min_c: 75, chill_max_c: 4, chill_max_minutes: 240 } : true, error: null }),
+  rpc: (n: string) => Promise.resolve({ data: n === "haccp_ccp_limits" ? { core_min_c: 75, chill_max_c: 8, chill_max_minutes: 240 } : n === "haccp_store_measurers" ? [{ id: "s1", name: "Mensur K" }, { id: "s1", name: "Mensur K" }] : true, error: null }),
 } }));
 import { CookJournalForm, LateTemperatures } from "@/components/foodsafety/HaccpLateEntry";
 

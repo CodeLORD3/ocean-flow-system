@@ -26,14 +26,14 @@ ROLLBACK;
         self.assertEqual(row, {"minutes": minutes, "temperature": temperature, "status": status, "deviation": deviation})
         print(f"{minutes} minuter, {temperature} °C: {status}; avvikelselänk={deviation}")
 
-    def test_240_minutes_at_4_degrees_approved(self):
-        self.check_boundary(4, 240, 4, "godkand", False)
+    def test_240_minutes_at_8_degrees_approved(self):
+        self.check_boundary(4, 240, 8, "godkand", False)
 
     def test_241_minutes_deviation(self):
-        self.check_boundary(5, 241, 4, "avvikelse", True)
+        self.check_boundary(5, 241, 8, "avvikelse", True)
 
-    def test_4_point_1_degrees_deviation(self):
-        self.check_boundary(6, 240, 4.1, "avvikelse", True)
+    def test_8_point_1_degrees_deviation(self):
+        self.check_boundary(6, 240, 8.1, "avvikelse", True)
 
 
 if __name__ == "__main__":

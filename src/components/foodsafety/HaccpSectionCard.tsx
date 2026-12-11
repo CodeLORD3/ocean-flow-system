@@ -23,7 +23,7 @@ export default function HaccpSectionCard({ section, storeId, readonly, busy, rev
     {section.nyckel === "mottagning" && <p className="text-sm">Färsk fisk högst 2 °C, övriga kylvaror högst 4 °C.</p>}
     {section.nyckel === "kokning" && <p className="text-sm">Kärntemperatur minst 75 °C. Lagens temperatur högst 4 °C, pH sparas per sats.</p>}
     {section.nyckel === "utlastning" && <p className="text-sm">Kylvaror högst 4 °C, frysvaror högst −18 °C. Varje skickad order ska ha temperatur.</p>}
-    {section.nyckel === "nedkylning" && <p className="text-sm">Kokta skaldjur ska kylas till högst 4 °C inom fyra timmar (240 minuter).</p>}
+    {section.nyckel === "nedkylning" && <p className="text-sm">Kokta skaldjur ska kylas till högst 8 °C inom fyra timmar (240 minuter).</p>}
     {section.nyckel === "avvikelser" && <p className="text-sm">Öppna avvikelser: <span className="font-mono tabular-nums">{section.auto_rader.length}</span></p>}
     {section.nyckel === "kokning" && !readonly && !section.reviewed && <HaccpCookFromRaw storeId={storeId} onSaved={refresh} />}
     {section.auto_rader.length === 0 && <p className="text-sm text-muted-foreground">{section.auto_status === "saknas" ? "Underlag saknas för dagens kontroll." : "Inga registreringar i dag."}</p>}

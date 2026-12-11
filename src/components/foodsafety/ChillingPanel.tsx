@@ -12,7 +12,7 @@ import { EmptyState } from "@/components/EmptyState";
 
 /**
  * Nedkylning av kokta skaldjur, kopplad till partiet.
- * Databasen bedömer resultatet: över fyra grader eller längre än fyra timmar (240 minuter)
+ * Databasen bedömer resultatet: över åtta grader eller längre än fyra timmar (240 minuter)
  * blir en avvikelse automatiskt.
  */
 export default function ChillingPanel() {
@@ -90,7 +90,7 @@ export default function ChillingPanel() {
     <div className="space-y-3">
       <div className="rounded-md border border-border bg-card p-3">
         <p className="mb-2 text-xs text-muted-foreground">
-          Kokta skaldjur ska kylas till högst 4 °C inom fyra timmar (240 minuter). Registrera per parti, så
+          Kokta skaldjur ska kylas till högst 8 °C inom fyra timmar (240 minuter). Registrera per parti, så
           skapas en avvikelse automatiskt om gränsen överskrids.
         </p>
         <div className="grid gap-2 sm:grid-cols-3">
