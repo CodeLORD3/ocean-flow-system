@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { haccpRpc } from "@/hooks/useHaccpDay";
 import { haccpTime } from "@/lib/haccp";
 import { weekStart } from "@/lib/haccpWeek";
+import { HaccpLateWeekList } from "./HaccpLateRecords";
 
 type WeekDay = { day: string; status: string; signed_by_name: string | null; signed_at: string | null; sections: { nyckel: string; rubrik: string; auto_status: string; reviewed: boolean }[] };
 type Week = { week_start: string; week_end: string; days: WeekDay[]; deviations: { id: string; rubrik: string; beskrivning: string | null; atgard: string | null; skapad: string; stangd: string | null }[]; can_sign: boolean; ansvarig: string | null; ersattare: string | null; review: { signed_by_name: string; signed_at: string; comment: string } | null };
@@ -39,6 +40,7 @@ export default function HaccpWeekReview({ storeId, today }: { storeId: string; t
       <div className="space-y-2"><h3 className="font-medium">Veckans avvikelser (<span className="font-mono">{w.deviations.length}</span>)</h3>
         {w.deviations.length === 0 ? <p className="text-sm text-muted-foreground">Inga avvikelser denna vecka.</p> : <ul className="divide-y divide-border">{w.deviations.map(dv => <li key={dv.id} className="py-2 text-sm break-words"><p className="font-medium">{dv.rubrik}</p>{dv.beskrivning && <p>{dv.beskrivning}</p>}<p className="text-muted-foreground"><span className="font-mono">{haccpTime(dv.skapad)}</span> · {dv.stangd ? "Stängd" : "Öppen"} · Åtgärd: {dv.atgard || "Saknas"}</p></li>)}</ul>}
       </div>
+      <HaccpLateWeekList storeId={storeId} from={w.week_start} to={w.week_end} signed={Object.fromEntries(w.days.map(d => [d.day, d.status === "signerad" ? d.signed_at : null]))} />
       {w.review ? <div className="rounded-md border border-border border-l-4 border-l-success bg-card p-4 text-sm space-y-1"><p className="font-medium text-success">Veckan signerad av {w.review.signed_by_name}</p><p className="font-mono">{haccpTime(w.review.signed_at)}</p><p>{w.review.comment}</p></div>
         : w.can_sign ? <div className="space-y-2"><Label className="block space-y-1">Kommentar, minst 10 tecken<Textarea aria-label="Kommentar veckogenomgång" value={comment} onChange={e => setComment(e.target.value)} /></Label><Button className="min-h-11 w-full sm:w-auto" disabled={comment.trim().length < 10 || sign.isPending} onClick={() => sign.mutate()}>Signera veckan</Button></div>
         : <p className="text-sm text-muted-foreground">Veckan signeras av HACCP-ansvarig eller ersättare.</p>}

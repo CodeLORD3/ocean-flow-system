@@ -43,13 +43,14 @@ export async function fetchHaccpExport({ storeId, from, to }: HaccpExportInput) 
   const [points, reviews, deviations, cases, docs] = await Promise.all([
     all<any>(() => sb.from("control_points").select("id,name,category,unit,limit_min,limit_max").eq("store_id", storeId).order("id")),
     all<any>(() => sb.from("haccp_day_reviews").select("day,status,signed_by_name,signed_at").eq("store_id", storeId).gte("day", from).lte("day", to).order("day")),
-    all<any>(() => sb.from("deviations").select("id,created_at,title,immediate_action,corrective_action,closed_at").eq("store_id", storeId).gte("created_at", lo).lt("created_at", hi).order("created_at")),
+    all<any>(() => sb.from("deviations").select("id,created_at,title,immediate_action,corrective_action,closed_at,actions_filled_by_name,actions_filled_at").eq("store_id", storeId).gte("created_at", lo).lt("created_at", hi).order("created_at")),
     all<any>(() => sb.from("authority_cases").select("id,myndighet,diarienummer,krav,status,deadline").eq("store_id", storeId).order("id")),
     sb.storage.from("haccp-dokument").list(storeId, { sortBy: { column: "name", order: "asc" } }).then((r: any) => { if (r.error) throw r.error; return (r.data ?? []).filter((f: any) => f.id); }),
   ]);
 
   const pointIds = points.map(p => p.id);
-  const records = pointIds.length ? await all<any>(() => sb.from("control_records").select("id,control_point_id,value_numeric,value_text,status,measured_at,comment").in("control_point_id", pointIds).gte("measured_at", lo).lt("measured_at", hi).order("measured_at").order("id")) : [];
+  const cookJournal = await all<any>(() => sb.from("haccp_cook_journal").select("id,cooked_on,sheet_ref,batch,weight_kg,cook_done_at,core_temp_c,chill_start_at,chill_end_at,chill_end_temp_c,chill_minutes,status,measured_by_name,basis,is_late,entered_at,entered_by_name,products(name),lots(lot_number)").eq("store_id", storeId).gte("cooked_on", from).lte("cooked_on", to).order("cook_done_at").order("id"));
+  const records = pointIds.length ? await all<any>(() => sb.from("control_records").select("id,control_point_id,value_numeric,value_text,status,measured_at,comment,measured_by_name,entered_at,entered_by_name,entry_basis").in("control_point_id", pointIds).gte("measured_at", lo).lt("measured_at", hi).order("measured_at").order("id")) : [];
 
   const moves = loc ? await all<any>(() => sb.from("stock_movements").select("id,created_at,movement_type,quantity_kg,quantity_pieces,lot_id,product_id").eq("location_id", loc).gte("created_at", lo).lt("created_at", hi).in("movement_type", ["overforing_in", "inleverans", "kundorder", "forsaljning", "overforing_ut"]).order("created_at").order("id")) : [];
   const inPeriod = moves.filter(m => inside(m.created_at));
@@ -73,6 +74,7 @@ export async function fetchHaccpExport({ storeId, from, to }: HaccpExportInput) 
     outgoing: inPeriod.filter(m => ["kundorder", "forsaljning", "overforing_ut"].includes(m.movement_type)).map(m => ({ ...line(m), typ: m.movement_type })),
     cooking: cooking.filter(c => c.cook_start && inside(c.cook_start)).map(c => ({ ...c, lot: lotBy.get(c.lot_id) })),
     chilling: chilling.filter(c => c.start_at && inside(c.start_at)).map(c => ({ ...c, lot: lotBy.get(c.lot_id) })),
+    cookJournal,
     reviews, deviations: deviations.filter(d => inside(d.created_at)), cases, docs: docs as any[],
   };
 }
@@ -86,6 +88,18 @@ export function haccpLotMarks(lot: any, withTemp: boolean): string {
     marks.push(`Efterregistrerad (mättid ${lot.receiving_temp_measured_at ? stockholmTime(lot.receiving_temp_measured_at) : "okänd"}, källa ${lot.receiving_temp_source || "okänd"}${lot.receiving_temp_recorded_at ? `, registrerad ${stockholmTime(lot.receiving_temp_recorded_at)}` : ""})`);
   }
   return marks.join(". ");
+}
+
+/** "Efterregistrerad" för temperaturer som förts in i efterhand (entered_at satt). */
+export function haccpRecordMark(r: any): string {
+  if (!r?.entered_at) return "";
+  return `Efterregistrerad (mätt av ${r.measured_by_name || "okänd"}, införd ${stockholmTime(r.entered_at)} av ${r.entered_by_name || "okänd"}, underlag ${r.entry_basis || "saknas"})`;
+}
+
+/** Kokjournalens markering: efterregistrerad när den förts in efter kokdagen. */
+export function haccpCookJournalMark(c: any): string {
+  const base = `Mätt av ${c.measured_by_name || "okänd"}, införd ${stockholmTime(c.entered_at)} av ${c.entered_by_name || "okänd"}`;
+  return c.is_late ? `Efterregistrerad (${base}, underlag ${c.basis || "saknas"})` : base;
 }
 
 const TYP: Record<string, string> = { kundorder: "Kundorder", forsaljning: "Försäljning", overforing_ut: "Överföring ut" };
@@ -120,12 +134,13 @@ export async function buildHaccpExportPdf(input: HaccpExportInput) {
     y = (doc as any).lastAutoTable.finalY + 6;
   };
   section("Dagsjournal och signering", ["Datum", "Status", "Signerad av", "Signerad"], d.reviews.map(r => [r.day, r.status === "signerad" ? "Signerad" : r.status === "oppen" ? "Öppen" : r.status, r.signed_by_name ?? "", r.signed_at ? stockholmTime(r.signed_at) : ""]));
-  section("Temperaturkontroller", ["Tid", "Kontrollpunkt", "Värde", "Gräns", "Status", "Kommentar"], d.temperatures.map(r => [stockholmTime(r.measured_at), r.point?.name ?? "", r.value_numeric != null ? `${num(r.value_numeric)} ${r.point?.unit ?? ""}` : r.value_text ?? "", r.point ? `${num(r.point.limit_min)} - ${num(r.point.limit_max)}` : "", r.status ?? "", r.comment ?? ""]));
+  section("Temperaturkontroller", ["Tid", "Kontrollpunkt", "Värde", "Gräns", "Status", "Kommentar", "Markering"], d.temperatures.map(r => [stockholmTime(r.measured_at), r.point?.name ?? "", r.value_numeric != null ? `${num(r.value_numeric)} ${r.point?.unit ?? ""}` : r.value_text ?? "", r.point ? `${num(r.point.limit_min)} - ${num(r.point.limit_max)}` : "", r.status ?? "", r.comment ?? "", haccpRecordMark(r)]));
+  section("Kokjournal per sats", ["Koket klart", "Produkt", "Blad-ID", "Sats", "Kg", "Kärntemp (C)", "Nedkylning", "Sluttemp", "Status", "Markering"], d.cookJournal.map(c => [stockholmTime(c.cook_done_at), c.products?.name ?? "", c.sheet_ref, c.batch ?? "", num(c.weight_kg), num(c.core_temp_c), c.chill_end_at ? `${stockholmTime(c.chill_start_at)} - ${stockholmTime(c.chill_end_at)} (${c.chill_minutes} min)` : "", num(c.chill_end_temp_c), c.status === "avvikelse" ? "Avvikelse" : "Godkänd", haccpCookJournalMark(c) + (c.lots?.lot_number ? `. Parti ${c.lots.lot_number}` : "")]));
   section("Kokning (CCP 1)", ["Start", "Slut", "Parti", "Kärntemp (C)", "Status", "Markering"], d.cooking.map(c => [stockholmTime(c.cook_start), c.cook_end ? stockholmTime(c.cook_end) : "", c.lot?.lot_number ?? "", num(c.core_temp_c), c.status ?? "", haccpLotMarks(c.lot, false)]));
   section("Nedkylning (CCP 2)", ["Start", "Slut", "Parti", "Minuter", "Sluttemp", "Status", "Markering"], d.chilling.map(c => [stockholmTime(c.start_at), c.end_at ? stockholmTime(c.end_at) : "", c.lot?.lot_number ?? "", c.duration_minutes ?? "", num(c.end_temp_c), c.status ?? "", haccpLotMarks(c.lot, false)]));
   section("Mottagning till butikens lager", ["Tid", "Vara", "Parti", "Kg", "St", "Mottagningstemp", "Markering"], d.receiving.map(r => [r.tid, r.vara, r.parti, num(r.kg), r.st ?? "", r.temp != null ? `${num(r.temp)} C` : "", haccpLotMarks(r.lot, true)]));
   section("Utleverans och försäljning", ["Tid", "Typ", "Vara", "Parti", "Kg", "St"], d.outgoing.map(r => [r.tid, TYP[r.typ] ?? r.typ, r.vara, r.parti, num(Math.abs(r.kg ?? 0)), r.st != null ? Math.abs(r.st) : ""]));
-  section("Avvikelser", ["Skapad", "Rubrik", "Direkt åtgärd", "Korrigerande åtgärd", "Stängd"], d.deviations.map(v => [stockholmTime(v.created_at), v.title ?? "", v.immediate_action ?? "", v.corrective_action ?? "", v.closed_at ? stockholmTime(v.closed_at) : "Öppen"]));
+  section("Avvikelser", ["Skapad", "Rubrik", "Direkt åtgärd", "Korrigerande åtgärd", "Ifyllt av", "Stängd"], d.deviations.map(v => [stockholmTime(v.created_at), v.title ?? "", v.immediate_action ?? "", v.corrective_action ?? "", v.actions_filled_at ? `${v.actions_filled_by_name ?? "okänd"} ${stockholmTime(v.actions_filled_at)}` : "", v.closed_at ? stockholmTime(v.closed_at) : "Öppen"]));
   section("Myndighetsärenden", ["Myndighet", "Diarienummer", "Krav", "Status", "Deadline"], d.cases.map(c => [c.myndighet ?? "", c.diarienummer ?? "", c.krav ?? "", c.status ?? "", c.deadline ?? ""]));
   section("Journaler och bilagor på HACCP-sidan", ["Fil", "Senast ändrad"], d.docs.map(f => [f.name, f.updated_at ? stockholmTime(f.updated_at) : ""]));
   const n = doc.getNumberOfPages();

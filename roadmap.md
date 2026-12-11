@@ -173,3 +173,5 @@
 ## Följesedelsutskrift med privat original
 - [x] Utskrift och förhandsvisning använder rapportavgränsad dokumenttjänst med befintlig RLS och fem minuters signerad URL. Inga bucketpolicyer eller rapportdata ändras. Fel visas i fliken och i inköpsrapporteringen.
 - [x] Tjänsten driftsatt. GFA-original hämtat via testkonto: HTTP 200, 380786 byte, PDF-header och tre sidor. Konto utan rapportåtkomst fick 403. Testbehörighet borttagen. Utskriftens dokumentram öppnades i webbläsaren, men full inköpsrapportvy och Caisas inloggning kunde inte verifieras. Automatisk byggstatus OK.
+
+- [ ] HACCP efterregistrering (2026-12-11): byggt, väntar på Baldvins granskning och publicering. Kontroll i 390x844 inloggad återstår.

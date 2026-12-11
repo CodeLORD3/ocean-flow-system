@@ -3642,11 +3642,16 @@ export type Database = {
           control_point_id: string
           created_at: string
           deviation_id: string | null
+          entered_at: string | null
+          entered_by: string | null
+          entered_by_name: string | null
+          entry_basis: string | null
           id: string
           instrument_id: string | null
           lot_id: string | null
           measured_at: string
           measured_by: string | null
+          measured_by_name: string | null
           photo_path: string | null
           status: string
           updated_at: string
@@ -3660,11 +3665,16 @@ export type Database = {
           control_point_id: string
           created_at?: string
           deviation_id?: string | null
+          entered_at?: string | null
+          entered_by?: string | null
+          entered_by_name?: string | null
+          entry_basis?: string | null
           id?: string
           instrument_id?: string | null
           lot_id?: string | null
           measured_at?: string
           measured_by?: string | null
+          measured_by_name?: string | null
           photo_path?: string | null
           status?: string
           updated_at?: string
@@ -3677,11 +3687,16 @@ export type Database = {
           control_point_id?: string
           created_at?: string
           deviation_id?: string | null
+          entered_at?: string | null
+          entered_by?: string | null
+          entered_by_name?: string | null
+          entry_basis?: string | null
           id?: string
           instrument_id?: string | null
           lot_id?: string | null
           measured_at?: string
           measured_by?: string | null
+          measured_by_name?: string | null
           photo_path?: string | null
           status?: string
           updated_at?: string
@@ -5895,6 +5910,9 @@ export type Database = {
       }
       deviations: {
         Row: {
+          actions_filled_at: string | null
+          actions_filled_by: string | null
+          actions_filled_by_name: string | null
           closed_at: string | null
           closed_by: string | null
           corrective_action: string | null
@@ -5918,6 +5936,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          actions_filled_at?: string | null
+          actions_filled_by?: string | null
+          actions_filled_by_name?: string | null
           closed_at?: string | null
           closed_by?: string | null
           corrective_action?: string | null
@@ -5940,6 +5961,9 @@ export type Database = {
           verification?: string | null
         }
         Update: {
+          actions_filled_at?: string | null
+          actions_filled_by?: string | null
+          actions_filled_by_name?: string | null
           closed_at?: string | null
           closed_by?: string | null
           corrective_action?: string | null
@@ -8025,6 +8049,165 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      haccp_cook_journal: {
+        Row: {
+          basis: string | null
+          batch: string | null
+          chill_end_at: string | null
+          chill_end_temp_c: number | null
+          chill_minutes: number | null
+          chill_start_at: string | null
+          chill_status: string | null
+          cook_done_at: string
+          cooked_on: string
+          core_status: string
+          core_temp_c: number
+          created_at: string
+          deviation_id: string | null
+          entered_at: string
+          entered_by: string | null
+          entered_by_name: string | null
+          id: string
+          is_late: boolean
+          lot_id: string | null
+          measured_by: string | null
+          measured_by_name: string
+          product_id: string
+          sheet_ref: string
+          status: string
+          store_id: string
+          weight_kg: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          basis?: string | null
+          batch?: string | null
+          chill_end_at?: string | null
+          chill_end_temp_c?: number | null
+          chill_minutes?: number | null
+          chill_start_at?: string | null
+          chill_status?: string | null
+          cook_done_at: string
+          cooked_on: string
+          core_status?: string
+          core_temp_c: number
+          created_at?: string
+          deviation_id?: string | null
+          entered_at?: string
+          entered_by?: string | null
+          entered_by_name?: string | null
+          id?: string
+          is_late?: boolean
+          lot_id?: string | null
+          measured_by?: string | null
+          measured_by_name: string
+          product_id: string
+          sheet_ref: string
+          status?: string
+          store_id: string
+          weight_kg?: number | null
+        }
+        Update: {
+          basis?: string | null
+          batch?: string | null
+          chill_end_at?: string | null
+          chill_end_temp_c?: number | null
+          chill_minutes?: number | null
+          chill_start_at?: string | null
+          chill_status?: string | null
+          cook_done_at?: string
+          cooked_on?: string
+          core_status?: string
+          core_temp_c?: number
+          created_at?: string
+          deviation_id?: string | null
+          entered_at?: string
+          entered_by?: string | null
+          entered_by_name?: string | null
+          id?: string
+          is_late?: boolean
+          lot_id?: string | null
+          measured_by?: string | null
+          measured_by_name?: string
+          product_id?: string
+          sheet_ref?: string
+          status?: string
+          store_id?: string
+          weight_kg?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "haccp_cook_journal_deviation_id_fkey"
+            columns: ["deviation_id"]
+            isOneToOne: false
+            referencedRelation: "deviations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "haccp_cook_journal_lot_id_fkey"
+            columns: ["lot_id"]
+            isOneToOne: false
+            referencedRelation: "lot_remaining"
+            referencedColumns: ["lot_id"]
+          },
+          {
+            foreignKeyName: "haccp_cook_journal_lot_id_fkey"
+            columns: ["lot_id"]
+            isOneToOne: false
+            referencedRelation: "lots"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "haccp_cook_journal_measured_by_fkey"
+            columns: ["measured_by"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "haccp_cook_journal_measured_by_fkey"
+            columns: ["measured_by"]
+            isOneToOne: false
+            referencedRelation: "staff_access"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "haccp_cook_journal_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "effective_product_declarations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "haccp_cook_journal_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "haccp_cook_journal_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "monthly_store_reports"
+            referencedColumns: ["store_id"]
+          },
+          {
+            foreignKeyName: "haccp_cook_journal_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "haccp_cook_journal_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "v_negative_flags_review"
+            referencedColumns: ["store_id"]
+          },
+        ]
       }
       haccp_day_reviews: {
         Row: {
@@ -28270,10 +28453,15 @@ export type Database = {
         Args: { _day: string; _history?: boolean; _store_id: string }
         Returns: undefined
       }
+      haccp_can_late_register: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       haccp_can_see_history: {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      haccp_ccp_limits: { Args: Record<PropertyKey, never>; Returns: Json }
       haccp_cook_from_raw: {
         Args: {
           _brine_ph: number
@@ -28342,6 +28530,16 @@ export type Database = {
       haccp_instrument_create: {
         Args: { _name: string; _placement: string; _store_id: string }
         Returns: string
+      }
+      haccp_late_register_temps: {
+        Args: {
+          _basis: string
+          _measured_at: string
+          _measured_by: string
+          _store_id: string
+          _values: Json
+        }
+        Returns: Json
       }
       haccp_lot_flags: { Args: { _lot_id: string }; Returns: Json }
       haccp_lot_holds: { Args: { _lot_id: string }; Returns: Json }

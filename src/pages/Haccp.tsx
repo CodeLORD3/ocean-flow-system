@@ -17,6 +17,8 @@ import HaccpDocuments from "@/components/foodsafety/HaccpDocuments";
 import HaccpExportButton from "@/components/foodsafety/HaccpExportButton";
 import HaccpWeekReview from "@/components/foodsafety/HaccpWeekReview";
 import HaccpThermometers from "@/components/foodsafety/HaccpThermometers";
+import HaccpLateEntry from "@/components/foodsafety/HaccpLateEntry";
+import HaccpLateRecords from "@/components/foodsafety/HaccpLateRecords";
 import HaccpRoleSettings from "@/components/foodsafety/HaccpRoleSettings";
 
 export default function Haccp() {
@@ -45,6 +47,7 @@ export default function Haccp() {
     {day.can_see_history && <div className="space-y-3"><Tabs value={tab} onValueChange={setTab}><TabsList><TabsTrigger className="min-h-11" value="journal">Dagsjournal</TabsTrigger><TabsTrigger className="min-h-11" value="history">Historik</TabsTrigger></TabsList></Tabs><Label className="block space-y-1">Datum<Input aria-label="Journalens datum" className="min-h-11" type="date" value={date} max={today} onChange={e => { if (e.target.value) { setDate(e.target.value); setEditingHistory(false); } }} /></Label></div>}
     {tab === "history" && day.can_see_history ? <section className="divide-y divide-border border-y border-border">{history.isLoading && <p>Hämtar historik…</p>}{history.isError && <p role="alert">Kunde inte hämta historiken</p>}{history.data?.map(row => <Button variant="ghost" className="h-auto min-h-11 w-full justify-between gap-3 py-3 whitespace-normal text-left" key={row.day} onClick={() => { setDate(row.day); setEditingHistory(false); setTab("journal"); }}><span><span className="font-mono">{row.day}</span><br />{row.status === "signerad" ? "Signerad" : row.status === "oppen" ? "Öppen" : "Ej påbörjad"}{row.signed_by_name && ` av ${row.signed_by_name}`}<br />{haccpTime(row.signed_at)}</span><span className="font-mono shrink-0">{row.deviation_count} saknas/avviker</span></Button>)}</section> : <>
       {day.sections.map(s => <HaccpSectionCard key={`${activeStoreId}-${date}-${s.nyckel}-${s.reviewed}`} section={s} storeId={activeStoreId} readonly={readonly} busy={action.isPending} refresh={() => query.refetch()} review={comment => run("haccp_day_review_section", { _section: s.nyckel, _comment: comment })} />)}
+      <HaccpLateRecords key={`late-${activeStoreId}-${date}`} storeId={activeStoreId} day={date} signedAt={day.status === "signerad" ? day.signed_at : null} />
       <div className="sticky bottom-0 z-10 border-t border-border bg-background p-4 pr-16 space-y-2">
         {day.status === "signerad" ? <><p className="font-medium text-success">Signerad av {day.signed_by_name}</p><p className="font-mono text-sm">{haccpTime(day.signed_at)}</p>{day.can_see_history && <Button variant="outline" className="min-h-11" onClick={() => setReopen(true)}>Öppna igen</Button>}</> : <>
           <p className="text-sm">{remaining.length ? `Återstår: ${remaining.map(s => s.rubrik).join(", ")}` : "Alla avsnitt är genomgångna."}</p>
@@ -53,6 +56,7 @@ export default function Haccp() {
       </div>
     </>}
     <HaccpWeekReview key={`week-${activeStoreId}`} storeId={activeStoreId} today={today} />
+    <HaccpLateEntry key={`late-entry-${activeStoreId}`} storeId={activeStoreId} today={today} />
     <HaccpThermometers key={`thermo-${activeStoreId}`} storeId={activeStoreId} today={today} staffName={staff ? `${staff.first_name} ${staff.last_name}`.trim() : ""} />
     <HaccpDocuments storeId={activeStoreId} />
     {canManageSettings && date === today && <HaccpSettings key={`${activeStoreId}-${JSON.stringify(day.settings)}`} day={day} />}
