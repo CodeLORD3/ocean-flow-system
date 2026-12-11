@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
-import { haccpControlRows, haccpLimitText, haccpCleaningRows, haccpSectionReviewRows, haccpDeviationBlocks, haccpIceTestRows, staffNameMap } from "@/lib/haccpExport";
+import { haccpControlRows, haccpLimitText, haccpCleaningRows, haccpSectionReviewRows, haccpDayHistoryRows, haccpDeviationBlocks, haccpIceTestRows, staffNameMap } from "@/lib/haccpExport";
 
 const at = "2026-12-10T08:00:00Z";
 describe("HACCP-utdragets rader", () => {
@@ -29,11 +29,18 @@ describe("HACCP-utdragets rader", () => {
     const [row] = haccpCleaningRows([{ dag: "2026-12-10", staff_name: "Maebel Hassen", signed_at: at, undone_at: "2026-12-10T09:00:00Z", undone_by_name: "Baldvin Ahlander" }]);
     expect(row[3]).toBe("Ångrad 2026-12-10 10:00 av Baldvin Ahlander");
   });
-  it("granskning per avsnitt och återöppning", () => {
-    const rows = haccpSectionReviewRows([{ day: "2026-12-10", sections: { rengoring: { reviewed: false }, temperatur: { reviewed: true, reviewed_by_name: "Irma Pahne", reviewed_at: at, comment: "OK" } }, reopen_log: [{ name: "Baldvin Ahlander", at, reason: "Fel värde" }] }]);
-    expect(rows[0]).toEqual(["2026-12-10", "Temperatur (OPRP 2)", "Ja", "Irma Pahne", "2026-12-10 09:00", "OK"]);
-    expect(rows[1].slice(1, 3)).toEqual(["Rengöring (OPRP 3)", "Nej"]);
-    expect(rows[2][5]).toBe("Skäl: Fel värde");
+  it("dagsjournal från haccp_day_history, även ej påbörjad, stigande", () => {
+    const rows = haccpDayHistoryRows([{ day: "2026-12-10", status: "ej_paborjad", deviation_count: 3 }, { day: "2026-12-09", status: "signerad", signed_by_name: "Irma Pahne", signed_at: at, deviation_count: 0 }]);
+    expect(rows[0]).toEqual(["2026-12-09", "Signerad", "Irma Pahne", "2026-12-10 09:00", "0"]);
+    expect(rows[1]).toEqual(["2026-12-10", "Ej påbörjad", "", "", "3"]);
+  });
+  it("granskning per avsnitt från haccp_day_get", () => {
+    const rows = haccpSectionReviewRows([{ day: "2026-12-09", sections: [
+      { nyckel: "temperatur", rubrik: "Temperatur (OPRP 2)", auto_status: "ok", reviewed: true, reviewed_by_name: "Irma Pahne", reviewed_at: at, comment: "OK" },
+      { nyckel: "rengoring", rubrik: "Rengöring (OPRP 3)", auto_status: "saknas", reviewed: false },
+    ] }]);
+    expect(rows[0]).toEqual(["2026-12-09", "Temperatur (OPRP 2)", "Ok", "Ja", "Irma Pahne", "2026-12-10 09:00", "OK"]);
+    expect(rows[1].slice(1, 4)).toEqual(["Rengöring (OPRP 3)", "Saknas", "Nej"]);
   });
   it("avvikelse med grundorsak och verifiering", () => {
     const [b] = haccpDeviationBlocks([{ created_at: at, title: "Frys", root_cause: "Dörr öppen", verification: "Ny mätning -19,0", responsibleLabel: "Irma Pahne" }]);

@@ -24,6 +24,13 @@ async function all<T>(build: () => any, table = ""): Promise<T[]> {
   }
 }
 
+/** RPC som avbryter exporten med tydligt fel om den nekas, så att inget avsnitt blir tomt av behörighetsskäl. */
+async function rpcOrFail(fn: string, args: Record<string, unknown>): Promise<any> {
+  const { data, error } = await sb.rpc(fn, args);
+  if (error) throw new Error(`Utdraget kunde inte skapas: ${fn} nekades (${error.message}).`);
+  return data;
+}
+
 export interface HaccpExportInput { storeId: string; storeName: string; from: string; to: string; exportedBy: string }
 
 /** Period [from, to] i svenska datum; gränser som UTC-tider med marginal, filtreras sedan på svenskt datum. */
@@ -42,7 +49,7 @@ export async function fetchHaccpExport({ storeId, from, to }: HaccpExportInput) 
 
   const [points, reviews, deviations, cases, docs] = await Promise.all([
     all<any>(() => sb.from("control_points").select("id,name,category,unit,limit_min,limit_max").eq("store_id", storeId).order("id")),
-    all<any>(() => sb.from("haccp_day_reviews").select("day,status,signed_by_name,signed_at,sections,reopen_log").eq("store_id", storeId).gte("day", from).lte("day", to).order("day")),
+    rpcOrFail("haccp_day_history", { _store_id: storeId, _from: from, _to: to }),
     all<any>(() => sb.from("deviations").select("id,created_at,title,description,immediate_action,root_cause,corrective_action,verification,responsible,responsible_staff_id,closed_at,actions_filled_by_name,actions_filled_at").eq("store_id", storeId).gte("created_at", lo).lt("created_at", hi).order("created_at")),
     all<any>(() => sb.from("authority_cases").select("id,myndighet,diarienummer,krav,status,deadline").eq("store_id", storeId).order("id")),
     sb.storage.from("haccp-dokument").list(storeId, { sortBy: { column: "name", order: "asc" } }).then((r: any) => { if (r.error) throw r.error; return (r.data ?? []).filter((f: any) => f.id); }),
@@ -55,6 +62,16 @@ export async function fetchHaccpExport({ storeId, from, to }: HaccpExportInput) 
     all<any>(() => sb.from("instrument_ice_tests").select("id,instrument_id,tested_on,reading_c,approved,action,measured_by_name,created_at").eq("store_id", storeId).gte("tested_on", from).lte("tested_on", to).order("tested_on").order("created_at").order("id"), "instrument_ice_tests"),
     all<any>(() => sb.from("instruments").select("id,name,instrument_type,serial_number,placement,active").eq("store_id", storeId).order("name").order("id"), "instruments"),
   ]);
+  const history = (Array.isArray(reviews) ? reviews : []) as any[];
+  const dayJournals: { day: string; sections: any[] }[] = [];
+  for (const h of history.filter(h => h.status !== "ej_paborjad")) {
+    const j = await rpcOrFail("haccp_day_get", { _store_id: storeId, _day: h.day });
+    dayJournals.push({ day: h.day, sections: Array.isArray(j?.sections) ? j.sections : [] });
+  }
+  const { data: auth } = await sb.auth.getUser();
+  const uid = auth?.user?.id;
+  const [ra, rp] = uid ? await Promise.all([sb.rpc("has_role", { _user_id: uid, _role: "admin" }), sb.rpc("is_platform_admin", { _user_id: uid })]) : [{ data: false }, { data: false }];
+  const canReadCases = !!(ra?.data || rp?.data);
   const pointIds = points.map(p => p.id);
   const cookJournal = await all<any>(() => sb.from("haccp_cook_journal").select("id,cooked_on,sheet_ref,batch,weight_kg,cook_done_at,core_temp_c,chill_start_at,chill_end_at,chill_end_temp_c,chill_minutes,status,measured_by_name,basis,is_late,entered_at,entered_by_name,products(name),lots(lot_number)").eq("store_id", storeId).gte("cooked_on", from).lte("cooked_on", to).order("cook_done_at").order("id"));
   const records = pointIds.length ? await all<any>(() => sb.from("control_records").select("id,control_point_id,value_numeric,value_bool,value_text,status,measured_at,comment,measured_by,measured_by_name,instrument_id,entered_at,entered_by_name,entry_basis").in("control_point_id", pointIds).gte("measured_at", lo).lt("measured_at", hi).order("measured_at").order("id")) : [];
@@ -94,7 +111,7 @@ export async function fetchHaccpExport({ storeId, from, to }: HaccpExportInput) 
     cooking: cooking.filter(c => c.cook_start && inside(c.cook_start)).map(c => ({ ...c, lot: lotBy.get(c.lot_id) })),
     chilling: chilling.filter(c => c.start_at && inside(c.start_at)).map(c => ({ ...c, lot: lotBy.get(c.lot_id) })),
     cookJournal,
-    reviews, deviations: deviations.filter(d => inside(d.created_at)).map(v => ({ ...v, responsibleLabel: v.responsible || names.get(v.responsible_staff_id) || "" })), cases, docs: docs as any[],
+    reviews: history, dayJournals, canReadCases, deviations: deviations.filter(d => inside(d.created_at)).map(v => ({ ...v, responsibleLabel: v.responsible || names.get(v.responsible_staff_id) || "" })), cases, docs: docs as any[],
   };
 }
 
@@ -164,23 +181,18 @@ export const HACCP_SECTION_TITLES: Record<string, string> = {
   kokning: "Kokning (CCP 1) och lag (OPRP 7)", nedkylning: "Nedkylning (CCP 2)", utlastning: "Utlastning", markning: "Märkning (OPRP 4)",
   hallbarhet: "Hållbarhet (OPRP 5)", avvikelser: "Avvikelser",
 };
-const SECTION_ORDER = Object.keys(HACCP_SECTION_TITLES);
 
-/** En rad per dag och avsnitt, plus rader för varje gång dagen öppnats igen. */
-export function haccpSectionReviewRows(reviews: any[]): string[][] {
-  const out: string[][] = [];
-  for (const r of reviews) {
-    const s = r.sections ?? {};
-    const keys = Object.keys(s).sort((a, b) => (SECTION_ORDER.indexOf(a) + 1 || 99) - (SECTION_ORDER.indexOf(b) + 1 || 99));
-    for (const k of keys) {
-      const v = s[k] ?? {};
-      out.push([r.day, HACCP_SECTION_TITLES[k] ?? k, v.reviewed ? "Ja" : "Nej", v.reviewed_by_name ?? "", v.reviewed_at ? stockholmTime(v.reviewed_at) : "", v.comment ?? ""]);
-    }
-    for (const o of Array.isArray(r.reopen_log) ? r.reopen_log : []) {
-      out.push([r.day, "Dagen öppnad igen", "", o.name ?? "", o.at ? stockholmTime(o.at) : "", `Skäl: ${o.reason ?? ""}`]);
-    }
-  }
-  return out;
+const DAY_STATUS: Record<string, string> = { signerad: "Signerad", oppen: "Öppen", ej_paborjad: "Ej påbörjad" };
+const AUTO_STATUS: Record<string, string> = { ok: "Ok", saknas: "Saknas", avvikelse: "Avvikelse", inget_idag: "Inget i dag" };
+
+/** Dagsjournal och signering från haccp_day_history: alla dagar i perioden, stigande. */
+export function haccpDayHistoryRows(history: any[]): string[][] {
+  return [...history].sort((x, y) => String(x.day).localeCompare(String(y.day))).map(h => [h.day, DAY_STATUS[h.status] ?? h.status ?? "", h.signed_by_name ?? "", h.signed_at ? stockholmTime(h.signed_at) : "", String(h.deviation_count ?? 0)]);
+}
+
+/** En rad per dag och avsnitt från haccp_day_get. */
+export function haccpSectionReviewRows(days: { day: string; sections: any[] }[]): string[][] {
+  return [...days].sort((x, y) => x.day.localeCompare(y.day)).flatMap(d => d.sections.map(v => [d.day, v.rubrik ?? HACCP_SECTION_TITLES[v.nyckel] ?? v.nyckel ?? "", AUTO_STATUS[v.auto_status] ?? v.auto_status ?? "", v.reviewed ? "Ja" : "Nej", v.reviewed_by_name ?? "", v.reviewed_at ? stockholmTime(v.reviewed_at) : "", v.comment ?? ""]));
 }
 
 export function haccpCleaningRows(rows: any[]): string[][] {
@@ -229,17 +241,17 @@ export async function buildHaccpExportPdf(input: HaccpExportInput) {
   doc.setFont("helvetica", "normal"); doc.setFontSize(9);
   doc.text(txt(`Period ${input.from} - ${input.to}. Hämtat direkt ur Makrilltrade vid exporttillfället. Tomma avsnitt betyder att inget är registrerat i systemet för perioden.`), 10, 30);
   y = 36;
-  const section = (title: string, columns: string[], rows: (string | number)[][]) => {
+  const section = (title: string, columns: string[], rows: (string | number)[][], emptyText = "Inget registrerat i Makrilltrade för perioden.") => {
     autoTable(doc, {
       startY: y, head: [[{ content: txt(`${title} (${rows.length})`), colSpan: columns.length, styles: { fillColor: marin, textColor: 255, fontStyle: "bold" } }], columns.map(txt)],
-      body: rows.length ? rows.map(r => r.map(c => txt(String(c ?? "")))) : [[{ content: "Inget registrerat i Makrilltrade för perioden.", colSpan: columns.length, styles: { textColor: 110, fontStyle: "italic" } }]],
+      body: rows.length ? rows.map(r => r.map(c => txt(String(c ?? "")))) : [[{ content: emptyText, colSpan: columns.length, styles: { textColor: 110, fontStyle: "italic" } }]],
       styles: { fontSize: 8, cellPadding: 1.4, overflow: "linebreak" }, headStyles: { fillColor: [230, 236, 240], textColor: 20 },
       margin: { top: 18, left: 10, right: 10, bottom: 14 }, didDrawPage: () => head(),
     });
     y = (doc as any).lastAutoTable.finalY + 6;
   };
-  section("Dagsjournal och signering", ["Datum", "Status", "Signerad av", "Signerad"], d.reviews.map(r => [r.day, r.status === "signerad" ? "Signerad" : r.status === "oppen" ? "Öppen" : r.status, r.signed_by_name ?? "", r.signed_at ? stockholmTime(r.signed_at) : ""]));
-  section("Dagsjournal: granskning per avsnitt", ["Datum", "Avsnitt", "Granskad", "Granskad av", "Tid", "Kommentar"], haccpSectionReviewRows(d.reviews));
+  section("Dagsjournal och signering", ["Datum", "Status", "Signerad av", "Signerad", "Avsnitt med anmärkning"], haccpDayHistoryRows(d.reviews));
+  section("Dagsjournal: granskning per avsnitt", ["Datum", "Avsnitt", "Systemets status", "Granskad", "Granskad av", "Tid", "Kommentar"], haccpSectionReviewRows(d.dayJournals));
   section("Veckogenomgång", ["Vecka", "Kommentar", "Signerad av", "Signerad"], haccpWeekRows(d.weeks));
   const ctrl = haccpControlRows(d.temperatures);
   const cc = ["Tid", "Kontrollpunkt", "Värde", "Gräns", "Status", "Mätt av", "Termometer", "Kommentar", "Markering"];
@@ -268,7 +280,7 @@ export async function buildHaccpExportPdf(input: HaccpExportInput) {
     });
     y = (doc as any).lastAutoTable.finalY + 6;
   }
-  section("Myndighetsärenden", ["Myndighet", "Diarienummer", "Krav", "Status", "Deadline"], d.cases.map(c => [c.myndighet ?? "", c.diarienummer ?? "", c.krav ?? "", c.status ?? "", c.deadline ?? ""]));
+  section("Myndighetsärenden", ["Myndighet", "Diarienummer", "Krav", "Status", "Deadline"], d.canReadCases ? d.cases.map(c => [c.myndighet ?? "", c.diarienummer ?? "", c.krav ?? "", c.status ?? "", c.deadline ?? ""]) : [], d.canReadCases ? undefined : "Kan inte läsas med din behörighet");
   section("Journaler och bilagor på HACCP-sidan", ["Fil", "Senast ändrad"], d.docs.map(f => [f.name, f.updated_at ? stockholmTime(f.updated_at) : ""]));
   const n = doc.getNumberOfPages();
   for (let i = 1; i <= n; i++) {
