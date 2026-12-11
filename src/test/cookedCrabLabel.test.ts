@@ -34,10 +34,10 @@ describe("kokt krabba och befintliga krabbklor", () => {
     expect(dom.window.eval('F.pack = "2026-12-30"; etikett(P.find(p => p.id === "FS-007-K-HEL"), val()).querySelector(".datum b").textContent')).toBe("03.01.2027");
     dom.window.close();
   });
-  it("ändrar inte havskräftors eller hummers befintliga hållbarhet", () => {
+  it("kokta havskräftor och hummer följer tillfälliga taket 4 dagar (regel A, 2026-12-11)", () => {
     const dom = open();
-    expect(dom.window.eval('hbAv(P.find(p => p.id === "HAVS-001-K-XL"))')).toBe(9);
-    expect(dom.window.eval('hbAv(P.find(p => p.id === "FS-010-KS"))')).toBe(9);
+    expect(dom.window.eval('hbAv(P.find(p => p.id === "HAVS-001-K-XL"))')).toBe(4);
+    expect(dom.window.eval('hbAv(P.find(p => p.id === "FS-010-KS"))')).toBe(4);
     dom.window.close();
   });
   it("kokta havskräftstjärtar är Nephrops norvegicus med 4 dagars bäst före", () => {
