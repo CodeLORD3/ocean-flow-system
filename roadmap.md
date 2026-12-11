@@ -1,5 +1,11 @@
 # Roadmap
 
+## HACCP temperaturregistrering, beställd 11 december
+- [x] Gemensam teckentolkning, fryspunktens formatkrav och kontrollfråga i dagsjournalen och Egenkontroll. Mottagning har plus som förval och valbart minus. Gränser hämtas från control_points utan schemaändring.
+- [x] Enhetstester för tecken, format, gränsvärden och båda kontrollpunktsvyerna, med helt simulerat sparande. Avskilt mobilprov i 390 × 844 av dagsjournal, Egenkontroll och mottagning: knapp, tolkad text, felmeddelande, Rätta och kontrollfråga. Inga slutliga sparaknappstryck i webbläsaren, 0 skrivförsök, 0 sidfel. Ingen riktig inloggad butiksjournal provad.
+- [x] Automatisk typkontroll och build OK. Separata manuella kommandon har inte körts eftersom miljön förbjuder dem. Inga provvärden, historiska ändringar, schemaändringar eller publicering.
+- [x] Regeln gäller alla kontrollpunktsregistreringar: HaccpRegistration och FoodSafety är de två anroparna av useRegisterMeasurement, som behåller befintlig sparväg. Dagsjournalens rad saknar gränser och hämtar dem nu separat med befintlig läsrätt. Kodlästa signeringsflöden i Haccp/HaccpSectionCard/useHaccpDay samt grade_control_record lämnade oförändrade. Utlastning, isvattentest, kokning och nedkylning är separata mätningar, inte kontrollpunktsregistreringar.
+
 ## Kopiera dagens följesedlar
 - [x] Datumval med svensk dag och kopieringsknapp överst i Inköpsrapportering. Läsning sker med befintlig åtkomst och sidindelning, även för arkiverade rapporter på valt rapportdatum. Endast dokumentfält exporteras, saknade kolli och partier märks SAKNAS. Reservdialog med markerbar text vid nekad urklippsåtkomst. Ingen data eller annan webbplats ändras.
 - [x] Tio riktade tester av text, Stockholms dygnsgräns, fullständig hämtning, valt datum, kopiering och nekad urklippsåtkomst. Avskilt mobilprov 390 × 844 med testuppgifter: knapp inom skärmen och reservdialog med markerad text, kolli och alla partier. Automatisk byggkontroll OK.

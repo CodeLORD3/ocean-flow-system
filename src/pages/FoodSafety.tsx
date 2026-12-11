@@ -28,7 +28,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { NumberField, parseNumber } from "@/components/ui/number-field";
+import { NumberField } from "@/components/ui/number-field";
+import { TemperatureField } from "@/components/foodsafety/TemperatureField";
+import { TemperatureConfirmation } from "@/components/foodsafety/TemperatureConfirmation";
+import { defaultTemperatureSign, parseHaccpTemperature, type TemperatureSign } from "@/lib/haccpTemperature";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -92,6 +95,9 @@ export default function FoodSafety() {
   const seedTemps = useSeedLocationTemperaturePoints();
 
   const [values, setValues] = useState<Record<string, string>>({});
+  const [signs, setSigns] = useState<Record<string, TemperatureSign>>({});
+  const [valueErrors, setValueErrors] = useState<Record<string, string>>({});
+  const [pendingTemperature, setPendingTemperature] = useState<{ point: ControlPoint; value: number; limitMax: number } | null>(null);
   const [pointForm, setPointForm] = useState<Partial<ControlPoint> | null>(null);
   const [devForm, setDevForm] = useState<(Partial<Deviation> & { close?: boolean }) | null>(null);
   const [closeTried, setCloseTried] = useState(false);
@@ -115,25 +121,32 @@ export default function FoodSafety() {
     return s === "snart" || s === "forfallen";
   });
 
-  const saveMeasurement = async (p: ControlPoint, boolValue?: boolean) => {
+  const saveMeasurement = async (p: ControlPoint, boolValue?: boolean, confirmedValue?: number) => {
+    if (register.isPending) return;
     const raw = values[p.id];
     const isBool = p.unit === "ja/nej";
-    if (!isBool && (raw === undefined || raw.trim() === "")) {
-      toast.error("Fyll i ett värde först.");
-      return;
-    }
-    if (!isBool && parseNumber(raw) === null) {
-      toast.error("Värdet måste vara ett tal, t.ex. 4,5 eller -18.");
-      return;
+    let numericValue: number | null = null;
+    if (!isBool) {
+      const parsed = parseHaccpTemperature(raw ?? "", signs[p.id] ?? defaultTemperatureSign(p.limit_max), p.limit_max);
+      if (parsed.ok === false) {
+        setValueErrors(v => ({ ...v, [p.id]: parsed.error })); toast.error(parsed.error); return;
+      }
+      numericValue = parsed.value;
+      setValueErrors(v => ({ ...v, [p.id]: "" }));
+      if (parsed.requiresConfirmation && confirmedValue !== parsed.value && p.limit_max != null) {
+        setPendingTemperature({ point: p, value: parsed.value, limitMax: p.limit_max }); return;
+      }
     }
     try {
       const rec = await register.mutateAsync({
         controlPointId: p.id,
-        valueNumeric: isBool ? null : parseNumber(raw),
+        valueNumeric: numericValue,
         valueBool: isBool ? !!boolValue : null,
         instrumentId: p.instrument_id ?? null,
       });
       setValues((v) => ({ ...v, [p.id]: "" }));
+      setSigns(v => ({ ...v, [p.id]: defaultTemperatureSign(p.limit_max) }));
+      setPendingTemperature(null);
       if (rec.status === "avvikelse") {
         toast.warning("Värdet ligger utanför gränsen — en avvikelse har skapats.");
       } else {
@@ -169,6 +182,8 @@ export default function FoodSafety() {
 
   return (
     <div className="space-y-3 p-3 sm:p-4">
+      <TemperatureConfirmation pending={pendingTemperature} busy={register.isPending} onCorrect={() => setPendingTemperature(null)}
+        onConfirm={() => { if (pendingTemperature) void saveMeasurement(pendingTemperature.point, undefined, pendingTemperature.value); }} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-lg font-semibold text-foreground">Egenkontroll</h1>
@@ -298,18 +313,16 @@ export default function FoodSafety() {
                         </Button>
                       </div>
                     ) : (
-                      <div className="flex gap-1">
-                        <NumberField
-                          allowNegative
+                      <div className="flex w-full min-w-0 items-start gap-2 sm:w-80">
+                        <TemperatureField
                           value={values[p.id] ?? ""}
-                          onValueChange={(raw) => setValues((v) => ({ ...v, [p.id]: raw }))}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") saveMeasurement(p);
-                          }}
-                          placeholder={p.unit}
-                          className="h-11 sm:h-11 w-24 text-center font-mono text-base tabular-nums"
+                          sign={signs[p.id] ?? defaultTemperatureSign(p.limit_max)}
+                          onChange={raw => { setValues(v => ({ ...v, [p.id]: raw })); setValueErrors(v => ({ ...v, [p.id]: "" })); }}
+                          onSignChange={sign => setSigns(v => ({ ...v, [p.id]: sign }))}
+                          limitMax={p.limit_max} error={valueErrors[p.id]} unit={p.unit} label={`Mätvärde ${p.name}`}
+                          disabled={register.isPending} onEnter={() => saveMeasurement(p)}
                         />
-                        <Button size="sm" className="h-11 px-4 text-sm" onClick={() => saveMeasurement(p)}>
+                        <Button size="sm" className="h-11 shrink-0 px-4 text-sm" disabled={register.isPending} onClick={() => saveMeasurement(p)}>
                           Spara
                         </Button>
                       </div>
