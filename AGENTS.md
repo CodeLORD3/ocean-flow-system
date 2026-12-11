@@ -58,3 +58,4 @@
 - Butikspris: cost basis < 10 kr is a placeholder (`MIN_KOSTNADSBAS`), never priced.
 - SumUp POS assortment: `sumup_catalog_categories` (missing = off), read by export, hide-rows and butikspris; SumUp can't delete, so hide.
 - Kolli/parti från följesedel: mappas bara via `src/lib/purchaseLineKolli.ts`; kolli till `lots.colli_count` bara när raden blir ett parti, aldrig gissat.
+- Shelf-life caps: `HB_TAK` inside `hbAv` (etiketter-makrill.html), so label edits can't exceed them.

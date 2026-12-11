@@ -195,25 +195,25 @@ const SILL_ST = "1HG 2HG 5HG 4KG";
 /* anm: ["fel" | "saknas" | "kolla", text] */
 const FAMILJER = [
   /* ---------------- SÅSER ---------------- */
-  { id: "KK-006", grp: "sas", namn: "Aioli", bet: "Vitlöksmajonnäs", st: SAS_ST, hb: 30, sop: 21,
+  { id: "KK-006", grp: "sas", namn: "Aioli", bet: "Vitlöksmajonnäs", st: SAS_ST, hb: 21, sop: 21,
     erp: ["senap", "agg"], alg: ["agg", "senap"], kan: KAN, kalla: KALLA_DOK,
     ingr: I_MAJO + ", vitlök, cayennepeppar, salt, vitpeppar, " + I_SALLAD + ", gurkmeja, svartpeppar",
     anm: [["kolla", "Receptet heter ”Mammas Aioli” i dokumentet. Bekräfta att det är samma som artikeln Aioli."]] },
-  { id: "KK-010", grp: "sas", namn: "Bjarnesås", bet: "Kall majonnässås med chili", st: SAS_ST, hb: 30, sop: 21,
+  { id: "KK-010", grp: "sas", namn: "Bjarnesås", bet: "Kall majonnässås med chili", st: SAS_ST, hb: 21, sop: 21,
     erp: ["agg", "senap"], alg: ["agg", "senap", "fisk"], kan: KAN, kalla: KALLA_DOK,
     ingr: I_MAJO + ", chipotlepasta (chipotle chili, lök, tomatpuré, ättika, vitlök, salt, kryddor), sambal oelek (chilipeppar, salt, surhetsreglerande medel (ättiksyra), konserveringsmedel (E 202)), cayennepeppar, paprikapulver, vitlök, chilisås (röd cayennepeppar, socker, destillerad vinäger, vatten, salt, röd chili, stabiliseringsmedel (E 415), chilipeppar, färgämne (E 150c), konserveringsmedel (E 211), majsprotein, tamarindextrakt, naturlig ansjovisarom (*fisk*), oregano, spiskummin, vitlök), mango chutney (socker, mango, salt, surhetsreglerande medel (ättiksyra), chili, ingefära, vitlök), honung",
     anm: [["fel", "Makrill ERP saknar allergenet FISK. Tigersåsen i receptet innehåller ansjovisarom (fisk). I ERP står fisk bara som ”kan innehålla”."]] },
-  { id: "KK-007", grp: "sas", namn: "Hovmästarsås", bet: "Senapssås med dill", st: SAS_ST, hb: 30, sop: 21,
+  { id: "KK-007", grp: "sas", namn: "Hovmästarsås", bet: "Senapssås med dill", st: SAS_ST, hb: 21, sop: 21,
     erp: ["senap"], alg: ["senap"], kan: KAN, kalla: KALLA_DOK,
     ingr: "socker, rödvinsvinäger, grovkornig *senap*, sötstark *senap*, *senap*, solrosolja, rapsolja, dill, salt, vitpeppar",
     anm: [["saknas", "Underingredienser saknas för de tre senapssorterna (sammansatta ingredienser ska redovisas)."],
           ["kolla", "Rödvinsvinäger innehåller ofta sulfit. Kontrollera leverantörens specifikation; över 10 mg/kg ska sulfit anges."]] },
-  { id: "KK-037", grp: "sas", namn: "Örtsås", bet: "Kall sås med örter", st: SAS_ST, hb: 30, sop: 14,
+  { id: "KK-037", grp: "sas", namn: "Örtsås", bet: "Kall sås med örter", st: SAS_ST, hb: 21, sop: 14,
     erp: ["agg", "senap"], alg: ["agg", "senap", "mjolk"], kan: KAN, kalla: KALLA_DOK,
     ingr: I_MAJO + ", *gräddfil*, " + I_SALLAD + ", örtkryddor (rosmarin, persilja, mejram, basilika, oregano, timjan, kyndel, dragon), cayennepeppar, salt, vitpeppar",
     anm: [["fel", "Makrill ERP saknar allergenet MJÖLK. Receptet innehåller gräddfil."],
           ["kolla", "Gräddfil räcker som namn om den bara innehåller grädde och syrakultur. Har den stärkelse eller stabiliseringsmedel ska innehållet räknas upp."]] },
-  { id: "KK-008", grp: "sas", namn: "Remouladsås", bet: null, st: SAS_ST, hb: 30, sop: 21,
+  { id: "KK-008", grp: "sas", namn: "Remouladsås", bet: null, st: SAS_ST, hb: 21, sop: 21,
     erp: ["senap", "agg"], alg: ["agg", "senap", "mjolk"], kan: KAN, kalla: KALLA_DOK,
     ingr: I_MAJO + ", *gräddfil*, pickles (gurka, morötter, blomkål, lök, vatten, socker, ättika, salt, *senapsfrö*, kryddextrakt, konserveringsmedel (kaliumsorbat), arom), gul lök, svartpeppar, salt, curry, dragon",
     anm: [["fel", "Makrill ERP saknar allergenet MJÖLK. Receptet innehåller gräddfil."],
@@ -229,13 +229,13 @@ const FAMILJER = [
     ingr: I_MAJO + ", *gräddfil*, purjolök, stenbitsrom (saltad stenbitsrom (*fisk*), vatten, förtjockningsmedel (E 415), konserveringsmedel (E 211, E 202), syra (E 330), safflorextrakt, lökextrakt, färgämne (E 120)), " + I_SALLAD + ", salt, dill",
     anm: [["fel", "Makrill ERP saknar allergenerna FISK och MJÖLK. Receptet ”Smögensås / Romsås” innehåller stenbitsrom och gräddfil."],
           ["kolla", "Dokumentet har ett gemensamt recept för Smögensås och Romsås. Bekräfta att de verkligen är samma."]] },
-  { id: "KK-005", grp: "sas", namn: "Västerbottenaioli", bet: "Vitlöksmajonnäs med Västerbottensost", st: SAS_ST, hb: 30, sop: null,
+  { id: "KK-005", grp: "sas", namn: "Västerbottenaioli", bet: "Vitlöksmajonnäs med Västerbottensost", st: SAS_ST, hb: 21, sop: null,
     erp: ["senap", "agg"], alg: null, kan: KAN, kalla: null, ingr: null,
     anm: [["fel", "Makrill ERP saknar allergenet MJÖLK trots att namnet anger Västerbottensost."],
           ["saknas", "Recept och innehållsförteckning saknas."]] },
 
   /* ---------------- RÖROR ---------------- */
-  { id: "KK-003", grp: "rora", namn: "Skagenröra", bet: null, st: SAS_ST, hb: 10, sop: 14,
+  { id: "KK-003", grp: "rora", namn: "Skagenröra", bet: null, st: SAS_ST, hb: 4, sop: 14,
     erp: ["skaldjur", "senap", "agg"], alg: ["skaldjur", "agg", "senap"], kan: ["blotdjur", "fisk"],
     kalla: "Codex-anteckningen Skagen_recept_och_allergenkontroll.md (2026-11-23): mängderna bekräftade av ägaren. Sats 6 kg: räkor 4 500 g, majonnäs 1 400 g, dill 100 g. Majonnäsens innehåll ur Drive: Innehåll i livsmedel.docx. Räkornas innehåll enligt leverantören är inte kontrollerat.",
     ingr: "*räkor* (75 %), " + I_MAJO + ", dill",
@@ -243,38 +243,38 @@ const FAMILJER = [
           ["kolla", "Majonnäsens innehåll kommer ur Drive-dokumentet. Kontrollera mot den majonnäs som används i dag."],
           ["kolla", "Lyxvarianten har dessutom Kalix löjrom och rödlök. Den behöver egen etikett med fisk som allergen."],
           ["kolla", "Hållbarhet: ERP 10 dagar. Rutinen från 2024 anger 14 dagar för klassisk och 6 dagar för lyx."]] },
-  { id: "KK-002", grp: "rora", namn: "Räksallad", bet: null, st: SAS_ST, hb: 10, sop: null,
+  { id: "KK-002", grp: "rora", namn: "Räksallad", bet: null, st: SAS_ST, hb: 4, sop: null,
     erp: ["skaldjur", "senap", "agg"], alg: null, kan: ["blotdjur", "fisk"], kalla: null, ingr: null,
     anm: [["saknas", "Recept och innehållsförteckning saknas. Räkhalten i procent ska anges."]] },
-  { id: "KK-041", grp: "rora", namn: "Gubbröra", bet: null, st: SAS_ST, hb: 10, sop: null,
+  { id: "KK-041", grp: "rora", namn: "Gubbröra", bet: null, st: SAS_ST, hb: 4, sop: null,
     erp: ["fisk", "senap", "agg"], alg: null, kan: ["blotdjur", "skaldjur"], kalla: null, ingr: null,
     anm: [["saknas", "Recept och innehållsförteckning saknas."],
           ["kolla", "Innehåller röran gräddfil eller crème fraiche ska mjölk anges."]] },
-  { id: "KK-043", grp: "rora", namn: "Sillsallad", bet: null, st: SAS_ST, hb: 14, sop: null,
+  { id: "KK-043", grp: "rora", namn: "Sillsallad", bet: null, st: SAS_ST, hb: 4, sop: null,
     erp: ["fisk", "sulfit"], alg: null, kan: ["blotdjur", "skaldjur"], kalla: null, ingr: null,
     anm: [["saknas", "Recept och innehållsförteckning saknas. Sillhalten i procent ska anges."],
           ["kolla", "Innehåller salladen majonnäs eller gräddfil ska ägg, senap respektive mjölk anges."]] },
 
   /* ---------------- SILLAR ---------------- */
-  { id: "KK-016", grp: "sill", namn: "Branteviksill", st: SILL_ST, hb: 30, sop: 21, erp: ["fisk", "sulfit"] },
-  { id: "SI-011", grp: "sill", namn: "Kräftmarinerad sill", st: SILL_ST, hb: 30, sop: null, erp: ["fisk", "sulfit"],
+  { id: "KK-016", grp: "sill", namn: "Branteviksill", st: SILL_ST, hb: 21, sop: 21, erp: ["fisk", "sulfit"] },
+  { id: "SI-011", grp: "sill", namn: "Kräftmarinerad sill", st: SILL_ST, hb: 21, sop: null, erp: ["fisk", "sulfit"],
     anm: [["kolla", "Innehåller marinaden kräftor eller kräftfond ska KRÄFTDJUR anges som ingående allergen. I ERP står det bara som ”kan innehålla”."]] },
-  { id: "KK-012", grp: "sill", namn: "Löksill", st: SILL_ST, hb: 30, sop: 21, erp: ["fisk", "sulfit"] },
+  { id: "KK-012", grp: "sill", namn: "Löksill", st: SILL_ST, hb: 21, sop: 21, erp: ["fisk", "sulfit"] },
   { id: "KK-017", grp: "sill", namn: "Matjessillfilé", st: SILL_ST, hb: 30, sop: 21, erp: ["fisk", "senap", "sulfit"],
     anm: [["kolla", "Inköpt och ompackad. Leverantörens innehållsförteckning ska användas."]] },
-  { id: "KK-013", grp: "sill", namn: "Senapssill", st: SILL_ST, hb: 30, sop: 21, erp: ["fisk", "senap", "sulfit"],
+  { id: "KK-013", grp: "sill", namn: "Senapssill", st: SILL_ST, hb: 21, sop: 21, erp: ["fisk", "senap", "sulfit"],
     anm: [["kolla", "Innehåller såsen majonnäs eller gräddfil ska ägg respektive mjölk anges."]] },
-  { id: "KK-015", grp: "sill", namn: "Smögensill", st: SILL_ST, hb: 30, sop: 14, erp: ["fisk", "sulfit"],
+  { id: "KK-015", grp: "sill", namn: "Smögensill", st: SILL_ST, hb: 21, sop: 14, erp: ["fisk", "sulfit"],
     anm: [["kolla", "Fantasinamn: en beskrivande beteckning behövs, till exempel ”inlagd sill i …sås”."],
           ["kolla", "Innehåller såsen majonnäs, gräddfil eller rom ska ägg, senap, mjölk anges."]] },
-  { id: "SI-003", grp: "sill", namn: "Specialsill", st: SILL_ST, hb: 30, sop: null, erp: ["fisk", "sulfit"],
+  { id: "SI-003", grp: "sill", namn: "Specialsill", st: SILL_ST, hb: 21, sop: null, erp: ["fisk", "sulfit"],
     anm: [["kolla", "Fantasinamn: en beskrivande beteckning behövs."]] },
   { id: "KK-018", grp: "sill", namn: "Stekt inlagd strömming", st: SILL_ST, hb: 30, sop: 21, erp: ["fisk", "sulfit"],
     anm: [["kolla", "Webbutikens livsmedelsinformation (2026-09-18) anger GLUTEN från vete eller råg i paneringen. Makrill ERP saknar gluten. Ta med paneringens innehåll i receptet."]] },
-  { id: "SI-005", grp: "sill", namn: "Svartvinbärssill", st: SILL_ST, hb: 30, sop: null, erp: ["fisk", "sulfit"] },
-  { id: "KK-014", grp: "sill", namn: "Torslandasill", st: SILL_ST, hb: 30, sop: 21, erp: ["fisk", "sulfit"],
+  { id: "SI-005", grp: "sill", namn: "Svartvinbärssill", st: SILL_ST, hb: 21, sop: null, erp: ["fisk", "sulfit"] },
+  { id: "KK-014", grp: "sill", namn: "Torslandasill", st: SILL_ST, hb: 21, sop: 21, erp: ["fisk", "sulfit"],
     anm: [["kolla", "Fantasinamn: en beskrivande beteckning behövs."]] },
-  { id: "SI-004", grp: "sill", namn: "Västerbottensill", st: SILL_ST, hb: 30, sop: null, erp: ["fisk", "sulfit"],
+  { id: "SI-004", grp: "sill", namn: "Västerbottensill", st: SILL_ST, hb: 21, sop: null, erp: ["fisk", "sulfit"],
     anm: [["fel", "Makrill ERP saknar allergenet MJÖLK trots att namnet anger Västerbottensost."]] }
 ];
 
@@ -287,7 +287,7 @@ FAMILJER.forEach(f => {
            ["kolla", "ERP anger sulfit på alla sillar. Bekräfta mot råvarans specifikation."],
            ["kolla", "Fångstområdet (ERP: Norska havet) är frivilligt på inlagd sill och trycks bara om det fylls i för partiet."],
            ["kolla", "Innehåller sillen eller lagen sötningsmedel ska det stå under namnet. Välj det under Rätta uppgifter."],
-           ["kolla", "Hållbarhet: ERP 30 dagar" + (f.sop ? ", rutinen från 2024 anger " + f.sop + " dagar." : ".")]].concat(f.anm || []);
+           ["kolla", "Hållbarhet: ERP " + f.hb + " dagar" + (f.sop ? ", rutinen från 2024 anger " + f.sop + " dagar." : ".")]].concat(f.anm || []);
 });
 
 /* ---------------- ENSTAKA ARTIKLAR ---------------- */
@@ -397,9 +397,9 @@ ENKEL.push(
 
   /* ---------------- KOKTA SKALDJUR ---------------- */
   ...[["XL", "1–5 XL"], ["L", "6–10 L"], ["M", "11–15 M"], ["S", "16–20 S"]].map(([k, t]) => ({
-    id: "HAVS-001-K-" + k, fam: "HAVS-001-K", grp: "skaldjur", namn: "Kokta havskräftor", bet: "Storlek " + t, vikt: null, hb: 9, hbOppen: 3, sop: 6,
+    id: "HAVS-001-K-" + k, fam: "HAVS-001-K", grp: "skaldjur", namn: "Kokta havskräftor", bet: "Storlek " + t, vikt: null, hb: 4, hbOppen: 3, sop: 6,
     art: "Havskräfta", latin: "Nephrops norvegicus", urspr: "Fångad i Skagerrak",
-    /* Ägarbeslut 2026-11-30: kokas i öl, skaldjur och gluten; 9 dagars hållbarhet. */
+    /* Ägarbeslut 2026-11-30: kokas i öl, skaldjur och gluten. Hållbarhet tillfälligt 4 dagar (åtgärdsplan 2026-12-11, dnr 2026-27830). */
     erp: ["skaldjur", "gluten"], alg: ["skaldjur", "gluten"], kan: ["sulfit"], kalla: WEBBINFO,
     nvFor: { kj: 326, kcal: 78, fett: 0.9, matt: 0.2, kolh: 0, socker: 0, protein: 17.2, salt: 2.0 },
     ingr: "*havskräftor*, vatten, salt, socker, krondill, öl (*korn*), konserveringsmedel (natriumbensoat)",
@@ -421,7 +421,7 @@ ENKEL.push(
     ingr: "*krabbklor*, vatten, salt, socker, krondill, öl (*korn*), konserveringsmedel (natriumbensoat)",
     anm: [["kolla", "Näringsvärden saknas. Livsmedelsdatabasens Krabba kokt (nr 1397: 521 kJ, 125 kcal, fett 4,0 g, mättat fett 0,6 g, kolhydrat 2,2 g, sockerarter 0 g, protein 19,7 g, salt 0,8 g) är ett medelvärde av vitt och brunt kött och passar inte klor, som är vitt kött."], ["kolla", "Natriumbensoat: doseringen ska stå i receptet. Högsta tillåtna halt av bensoater (E 210–213) i kokta kräftdjur är 1 000 mg/kg enligt förordning (EG) nr 1333/2008."]] })),
   ...[["SK-002-K", ""], ["SK-002-K-JUM", "Jumbo"], ["SK-002-K-STD", "Standard"]].map(([id, t]) => ({
-    id, fam: "SK-002-K", grp: "skaldjur", namn: "Krondillskokta signalkräftor", bet: t || null, vikt: null, hb: 9, hbOppen: 3,
+    id, fam: "SK-002-K", grp: "skaldjur", namn: "Krondillskokta signalkräftor", bet: t || null, vikt: null, hb: 4, hbOppen: 3,
     art: "Signalkräfta", latin: "Pacifastacus leniusculus", urspr: "Fångad i sötvatten, Sverige (Vättern)",
     erp: ["skaldjur"], alg: ["skaldjur", "gluten"], kan: [], kalla: WEBBINFO,
     nvFor: { kj: 299, kcal: 71, fett: 0.8, matt: 0.1, kolh: 0.2, socker: 0.2, protein: 15.6, salt: 2.2 },
@@ -436,7 +436,7 @@ ENKEL.push(
       ["FS-010-KA", "Kokt amerikansk hummer", "Homarus americanus", "Fångad i Nordvästatlanten (FAO 21)",
         ["fel", "Makrill ERP anger Hummer (Homarus gammarus). Hummer från Nordvästatlanten är amerikansk hummer (Homarus americanus) enligt LIVSFS 2024:8. Etiketten använder det rätta namnet; rätta även i Makrill ERP."]]
      ].map(([id, namn, latin, urspr, extra]) => ({
-    id, fam: id, grp: "skaldjur", namn, bet: null, vikt: null, hb: 9, hbOppen: 3, sop: 6,
+    id, fam: id, grp: "skaldjur", namn, bet: null, vikt: null, hb: 4, hbOppen: 3, sop: 6,
     art: latin === "Homarus americanus" ? "Amerikansk hummer" : "Hummer", latin, urspr, erp: ["skaldjur", "gluten"], alg: ["skaldjur", "gluten"], kan: [], kalla: OLLAG,
     nvFor: { kj: 355, kcal: 85, fett: 0.9, matt: 0.2, kolh: 0, socker: 0, protein: 19.0, salt: 1.2 },
     ingr: "*hummer*, vatten, salt, socker, krondill, öl (*korn*), konserveringsmedel (natriumbensoat)",
@@ -821,7 +821,12 @@ function kopplaDeklarationer(rows) {
 }
 const deklarationSaknas = p => !!GRP[p.grp].ingr && !ingrAv(p).trim();
 const betAv = p => { const f = famAv(p); return (typeof f.bet === "string" ? f.bet : (p.bet || "")).trim(); };
-const hbAv = p => artAv(p).hb || p.hb || null;                 /* hållbarhet rättas per artikel, inte per familj */
+/* Tillfälliga hållbarhetstak, beslut Baldvin 2026-12-11, åtgärdsplan till miljöförvaltningen Göteborg (dnr 2026-27830).
+   Gäller tills provsvar från hållbarhetsstudier finns. Taket vinner även över sparade rättningar (label_article_edits).
+   Nyckel = familj (fam). Återställningslista: docs/tillfallig-hallbarhet-2026-12-11.md */
+const HB_TAK = {"HAVS-001-K":4,"HAVS-001-K-STJ":4,"FS-007-K":4,"FS-007-K-HEL":4,"SK-002-K":4,"FS-010-KS":4,"FS-010-KN":4,"FS-010-KD":4,"FS-010-KA":4,"KK-003":4,"KK-002":4,"KK-041":4,"KK-043":4,"KK-016":21,"SI-011":21,"KK-012":21,"KK-013":21,"KK-015":21,"SI-003":21,"SI-005":21,"KK-014":21,"SI-004":21,"KK-006":21,"KK-010":21,"KK-007":21,"KK-037":21,"KK-008":21,"KK-005":21,"KK-009":21,"KK-011":21};
+const hbTak = (h, p) => { const t = HB_TAK[p.fam || p.id]; return t && h ? Math.min(h, t) : h; };
+const hbAv = p => hbTak(artAv(p).hb || p.hb || null, p);       /* hållbarhet rättas per artikel, inte per familj */
 const oppenAv = p => famAv(p).oppen || p.hbOppen || null;
 /* Ovalen krävs på fisk, kokta skaldjur, sill och gravat. Bara sammansatta livsmedel kan skrivas ut utan. */
 const utanMarke = p => !!S.ejMarke && ["sas", "rora", "mat"].includes(p.grp);
