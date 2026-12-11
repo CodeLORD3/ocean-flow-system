@@ -199,22 +199,22 @@ Före ändringen gav dessa rättningar 9 dagar på etiketten trots att registret
 
 ## Inte ändrat, och varför
 
-### Frågor till Baldvin (osäkert om egen tillverkning eller om varan är kokt)
+### Stängda frågor (besked Baldvin 2026-12-11)
 
-| Artikel/SKU | Namn | Ställe | Tid i dag | Varför inte ändrad |
-|---|---|---|---|---|
-| FS-007 | Krabbklor (8kg) | products, label_article_edits (hb 9) | 9 | Moderartikel "Inköp/Produktion", inte märkt kokt. Råa krabbklor (FS-007-R-*) är egna artiklar med 3 d. Oklart om lådan säljs kokt. |
-| FS-010 | Hummer (10st) | products, label_article_edits (hb 9) | 9 | Samma som ovan, moderartikel utan "kokt" i namnet. |
-| KK-017 (6 st) | Matjessillfilé | register, products | 30 | "Inköp/Produktion", ingen leverantör. Oklart om sillen läggs in här eller köps färdig. |
-| KK-018 (7 st) | Stekt inlagd strömming | register, products | 30 | "Inköp/Produktion". KK-018-ST har leverantör Egen produktion men övriga saknar leverantör. Hela familjen lämnad lika. |
-| KK-004 (8 st) | Hetsås | products | 30 | Märkt "Inköp", ingen leverantör, finns inte i etikettregistret. Troligen inköpt. |
+| Artikel/SKU | Namn | Tid | Besked |
+|---|---|---|---|
+| FS-007 | Krabbklor (8kg) | 9 | Står kvar på 9 dagar, ägarbeslut. |
+| FS-010 | Hummer (10st) | 9 | Står kvar på 9 dagar, ägarbeslut. |
+| KK-017 | Matjessillfilé | 30 | Inköpt vara som packas om, följer tillverkarens datum. Ingår inte i C. |
+| KK-018 | Stekt inlagd strömming | 30 | Inköpt vara som packas om, följer tillverkarens datum. Ingår inte i C. |
+| KK-004 | Hetsås | 30 | Inköpt vara som packas om, följer tillverkarens datum. Ingår inte i D. |
 
 ### Leverantörsvara eller utanför regeln
 
 - Sill: SI-023, SI-024, SI-025, SI-028 Klädesholmen glasburk (240 d). SI-032 (4 st) Matjessillfiléer, leverantör Klädesholmen Seafood (30 d). SI-020 (6 st) och SI-021 (7 st) Havets Skafferi (30 d). SI-001 (4 st) Saltsillfiléer, Inköp (30 d).
 - Såser: KK-009 och KK-011 (14 st) har redan 21 d. Kategorin Såser, Röror & Sylt (SAS-*) är inköpta märkesvaror utan hållbarhet i ERP.
 - Röror: FAR-013 Skagenröra Rydbergs (inköpt, Färdigmat).
-- Skaldjur: råa skaldjur (3, 4, 5, 6 d), handskalade räkor FS-009 och ostron FS-013 (10 d), frysta och kokta frysta varor (365 d, bland annat FS-010-KOT Hummerkött kokt och SK-024-BEN-K), FS-008-NOR (saknar tid).
+- Skaldjur: råa skaldjur (3, 4, 5, 6 d), handskalade räkor FS-009, FS-009-45KG och FS-009-HINK (leverantörens datum) och ostron FS-013 (10 d), frysta och kokta frysta varor (365 d, bland annat FS-010-KOT Hummerkött kokt och SK-024-BEN-K), FS-008-NOR (saknar tid).
 - label_article_edits på fisk (FS-021-FIL-PRE, FS-027-KOT, FS-031-FIL-PRE, FS-045-FIL-BAS, FS-047-FIL-LYX, TOR-001-FIL-PRE, TOR-001-RYG) och VK-001.
 - Hållbarhet efter öppnande (`hbOppen`, `shelf_life_open_days`) är oförändrad överallt.
 - Inaktiva produkter är inte ändrade, utom Sillsallad KK-043 (8 st, inaktiva) som beställningen nämner.
@@ -231,3 +231,15 @@ where active and ((sku like 'FS-007-K-%' or sku ~ '^FS-010-K[ADNS]$' or sku like
 select article_id, data->>'hb' from label_article_edits
 where article_id in ('FS-007-K-HEL','FS-007-K-XL','FS-007-K-L','FS-007-K-M','FS-007-K-S','HAVS-001-K-STJ') and (data->>'hb')::int > 4;
 ```
+
+## Regel E (besked Baldvin 2026-12-11)
+
+Handskalade räkor som packas om på lösvikt: högst 4 dagar tills provsvar finns.
+
+| Ställe | SKU | Namn | Före | Efter |
+|---|---|---|---|---|
+| products (körning `b360c915-0297-430f-b0b2-b3a58d517d33`) | FS-009-LOS | Handskalade räkor lösvikt | 10 | 4 |
+| HB_TAK i etikettregistret | FS-009-LOS | | inget tak | 4 |
+
+Registret har ingen egen artikel FS-009-LOS, så inget hb-värde ändrades där. Inga label_article_edits finns för FS-009*. FS-009, FS-009-45KG och FS-009-HINK har leverantörens datum och är oförändrade (10 d).
+Antal regel E: products 1, tak 1, register 0, label_article_edits 0.

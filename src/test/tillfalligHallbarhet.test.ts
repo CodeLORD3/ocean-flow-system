@@ -14,12 +14,12 @@ function hbAvMed(edits: Record<string, { hb?: number }>) {
 const FORVANTAT: Record<string, number> = {
   "HAVS-001-K": 4, "HAVS-001-K-STJ": 4, "FS-007-K": 4, "FS-007-K-HEL": 4, "SK-002-K": 4,
   "FS-010-KS": 4, "FS-010-KN": 4, "FS-010-KD": 4, "FS-010-KA": 4,
-  "KK-003": 4, "KK-002": 4, "KK-041": 4, "KK-043": 4,
+  "KK-003": 4, "KK-002": 4, "KK-041": 4, "KK-043": 4, "FS-009-LOS": 4,
   "KK-016": 21, "SI-011": 21, "KK-012": 21, "KK-013": 21, "KK-015": 21, "SI-003": 21, "SI-005": 21, "KK-014": 21, "SI-004": 21,
   "KK-006": 21, "KK-010": 21, "KK-007": 21, "KK-037": 21, "KK-008": 21, "KK-005": 21, "KK-009": 21, "KK-011": 21,
 };
 
-describe("tillfällig hållbarhet A till D", () => {
+describe("tillfällig hållbarhet A till E", () => {
   it("har tak för varje beslutad familj", () => {
     expect(tak).toEqual(FORVANTAT);
   });
@@ -40,6 +40,9 @@ describe("tillfällig hållbarhet A till D", () => {
     expect(hbAv({ id: "KK-006-2HG", fam: "KK-006", hb: 21 })).toBe(21);
     expect(hbAv({ id: "KK-043-1HG", fam: "KK-043", hb: 4 })).toBe(4);
     expect(hbAv({ id: "KK-012-2HG", fam: "KK-012", hb: 21 })).toBe(21);
+    // Regel E: lösviktsräkor, rättning på 10 kapas till 4; leverantörsmärkta FS-009 rörs inte.
+    expect(hbAvMed({ "FS-009-LOS": { hb: 10 }, "FS-009": { hb: 10 } })({ id: "FS-009-LOS", hb: 10 })).toBe(4);
+    expect(hbAvMed({ "FS-009": { hb: 10 } })({ id: "FS-009", hb: 10 })).toBe(10);
   });
 
   it("sänker bara, höjer aldrig, och rör inte varor utanför regeln", () => {

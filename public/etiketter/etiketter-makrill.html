@@ -824,7 +824,7 @@ const betAv = p => { const f = famAv(p); return (typeof f.bet === "string" ? f.b
 /* Tillfälliga hållbarhetstak, beslut Baldvin 2026-12-11, åtgärdsplan till miljöförvaltningen Göteborg (dnr 2026-27830).
    Gäller tills provsvar från hållbarhetsstudier finns. Taket vinner även över sparade rättningar (label_article_edits).
    Nyckel = familj (fam). Återställningslista: docs/tillfallig-hallbarhet-2026-12-11.md */
-const HB_TAK = {"HAVS-001-K":4,"HAVS-001-K-STJ":4,"FS-007-K":4,"FS-007-K-HEL":4,"SK-002-K":4,"FS-010-KS":4,"FS-010-KN":4,"FS-010-KD":4,"FS-010-KA":4,"KK-003":4,"KK-002":4,"KK-041":4,"KK-043":4,"KK-016":21,"SI-011":21,"KK-012":21,"KK-013":21,"KK-015":21,"SI-003":21,"SI-005":21,"KK-014":21,"SI-004":21,"KK-006":21,"KK-010":21,"KK-007":21,"KK-037":21,"KK-008":21,"KK-005":21,"KK-009":21,"KK-011":21};
+const HB_TAK = {"HAVS-001-K":4,"HAVS-001-K-STJ":4,"FS-007-K":4,"FS-007-K-HEL":4,"SK-002-K":4,"FS-010-KS":4,"FS-010-KN":4,"FS-010-KD":4,"FS-010-KA":4,"KK-003":4,"KK-002":4,"KK-041":4,"KK-043":4,"FS-009-LOS":4,"KK-016":21,"SI-011":21,"KK-012":21,"KK-013":21,"KK-015":21,"SI-003":21,"SI-005":21,"KK-014":21,"SI-004":21,"KK-006":21,"KK-010":21,"KK-007":21,"KK-037":21,"KK-008":21,"KK-005":21,"KK-009":21,"KK-011":21};
 const hbTak = (h, p) => { const t = HB_TAK[p.fam || p.id]; return t && h ? Math.min(h, t) : h; };
 const hbAv = p => hbTak(artAv(p).hb || p.hb || null, p);       /* hållbarhet rättas per artikel, inte per familj */
 const oppenAv = p => famAv(p).oppen || p.hbOppen || null;
