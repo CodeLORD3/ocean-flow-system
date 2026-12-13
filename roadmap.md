@@ -1,11 +1,15 @@
 # Roadmap
 
+## Fast Inköpslager för morgonrutinen
+- [x] Morgonrutinen använder alltid beslutade Inköpslager. Delad INKOPSLAGER_ID, kontroll av existens, aktiv status och lagertyp för daily, run och preview. Klientens inkopslagerId kodläst och orörd enligt beställningen. Bokföringens interna funktion kodläst: använder mottaget p_location_id för stock_movements.
+- [x] 18 riktade tester och automatisk byggkontroll godkända, driftsatt. Verkligt lager finns, är aktivt och av typen inkopslager. Skrivskyddad preview HTTP 200: 1 dokument att attestera, 4 rapporter med befintliga bokföringshinder. Ingen skarp körning eller bokföring gjord.
+
 ## Morgonrutinens resursfel 13 december
 - [x] Loggen bekräftar CPU Time exceeded. Explicit produkturval, dokumentvis läsning, begränsad nyckelcache och avståndsberäkning. Samma 68 verkliga rader lokalt: 1108 ms före, 295 ms efter.
 - [x] Återstartbar attest med skydd för rapporter med rader. Tom UL178646 borttagen, 0 avvisade rader kvar. Körningen 15:23 markerad avbruten. Nya skrivkörningar stänger tidigare pågående rader äldre än 20 minuter.
 - [x] Hel/rensad likställs, filé/skalad/kokt skiljs. Unika förädlade Savolax-namn matchas före rå lax sortering. 27 tidigare okopplade rader uppdaterade. Slutantal: 8/21, 22/32, 5/10, 2/5. Tvetydiga eller saknade produktvarianter lämnas okopplade.
 - [x] 57 riktade tester och automatisk byggkontroll godkända, funktionen driftsatt. Inga provrader skapade, ingen bokföring körd.
-- [ ] Full skarp omkörning är inte verifierad: skrivskyddad preview svarar 400 eftersom Inköpslagret inte kan avgöras entydigt. Lagerinställningar ändras inte inom uppdraget.
+- [x] Det tidigare hindret för lagerval löst på separat beställning, skrivskyddad preview svarar 200. Full skarp omkörning har inte beställts eller utförts.
 
 ## HACCP temperaturregistrering, beställd 11 december
 - [x] Gemensam teckentolkning, fryspunktens formatkrav och kontrollfråga i dagsjournalen och Egenkontroll. Mottagning har plus som förval och valbart minus. Gränser hämtas från control_points utan schemaändring.

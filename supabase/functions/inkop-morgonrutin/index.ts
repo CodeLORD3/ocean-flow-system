@@ -10,7 +10,7 @@ import { canPublishButikspris } from '../_shared/pricing/butikspris.ts';
 import { approveDeliveryNote, type SupplierDocument } from '../_shared/purchasing/deliveryNote.ts';
 import { buildSupplierIndex, lookupSupplier } from '../_shared/purchasing/foljesedelMatch.ts';
 import { buildPostingPlan, postingPayload } from '../_shared/purchasing/postingPlan.ts';
-import { morningSkipReason, morningStatus, morningStaleCutoff, stockholmHour } from '../_shared/purchasing/morningRoutine.ts';
+import { INKOPSLAGER_ID, assertInkopslager, morningSkipReason, morningStatus, morningStaleCutoff, stockholmHour } from '../_shared/purchasing/morningRoutine.ts';
 
 const bodySchema = z.object({ action: z.enum(['daily', 'run', 'preview']) }).strict();
 const json = (body: unknown, status = 200) =>
@@ -76,6 +76,10 @@ Deno.serve(async (request) => {
   let butikspris: Record<string, unknown> | null = null;
 
   try {
+    const { data: location, error: locationError } = await client.from('storage_locations')
+      .select('id,active,location_type').eq('id', INKOPSLAGER_ID).maybeSingle();
+    if (locationError) throw new Error(`Kunde inte läsa morgonrutinens Inköpslager: ${locationError.message}`);
+    assertInkopslager(location);
     const [products, suppliers, sizeGrades] = await Promise.all([
       pages<any>((a, b) => client.from('products').select('id,name,sku,unit,fao_code,latin_name,species_group,shelf_life_days,weight_per_piece,nominal_weight_kg,purchasable,active,size_grade_id').eq('active', true).order('name').order('id').range(a, b)),
       pages<any>((a, b) => client.from('suppliers').select('id, name, currency').order('name').order('id').range(a, b)),
@@ -128,16 +132,6 @@ Deno.serve(async (request) => {
     const reports = await pages<any>((a, b) => client.from('purchase_reports')
       .select('id, file_name, supplier_id, supplier_name_raw, source_currency, document_number, document_date, report_date, legal_entity_id, posted_at')
       .eq('status', 'Klar').is('archived_at', null).order('created_at').order('id').range(a, b));
-    let inkopslager: string | null = null;
-    if (reports.length) {
-      const { data: locs, error } = await client.from('storage_locations').select('id')
-        .eq('location_type', 'inkopslager').eq('active', true).is('parent_location_id', null);
-      if (error) throw error;
-      if ((locs ?? []).length !== 1) throw new Error('Inköpslagret kunde inte avgöras entydigt.');
-      const location = locs?.[0];
-      if (!location) throw new Error('Inköpslagret saknas.');
-      inkopslager = location.id;
-    }
     const { data: entities } = await client.from('legal_entities').select('legal_entity_id, currency');
     const entityCurrency = new Map((entities ?? []).map((e: any) => [e.legal_entity_id, e.currency]));
     for (const r of reports) {
@@ -167,7 +161,7 @@ Deno.serve(async (request) => {
           continue;
         }
         const { data: lotIds, error: postErr } = await client.rpc('post_purchase_report', {
-          p_report_id: r.id, p_location_id: inkopslager, p_lots: postingPayload(plan),
+          p_report_id: r.id, p_location_id: INKOPSLAGER_ID, p_lots: postingPayload(plan),
         });
         if (postErr) throw postErr;
         bokforda++;

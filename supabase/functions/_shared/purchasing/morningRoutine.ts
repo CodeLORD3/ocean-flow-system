@@ -12,6 +12,14 @@ const SKIP_SUPPLIERS: { pattern: RegExp; label: string }[] = [
 ];
 const SKIP_FILE = /(stockholm|[åa]lsten|kungsholmen)/i;
 
+export const INKOPSLAGER_ID = "bc20731d-aacc-448f-a988-8a36bfac9735";
+
+export function assertInkopslager(location: { id: string; active: boolean | null; location_type: string | null } | null): void {
+  if (!location || location.id !== INKOPSLAGER_ID) throw new Error("Morgonrutinens Inköpslager saknas.");
+  if (location.active !== true) throw new Error("Morgonrutinens Inköpslager är inte aktivt.");
+  if (location.location_type !== "inkopslager") throw new Error("Morgonrutinens Inköpslager har fel lagertyp, inkopslager krävs.");
+}
+
 export interface MorningReport {
   file_name?: string | null;
   supplier_name?: string | null;

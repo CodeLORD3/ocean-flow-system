@@ -1,10 +1,30 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { morningSkipReason, morningStatus, morningStaleCutoff, stockholmHour } from "../../supabase/functions/_shared/purchasing/morningRoutine";
+import { INKOPSLAGER_ID, assertInkopslager, morningSkipReason, morningStatus, morningStaleCutoff, stockholmHour } from "../../supabase/functions/_shared/purchasing/morningRoutine";
 import { buildPostingPlan, postingPayload } from "@/lib/purchaseReportPosting";
 import { matchProduct } from "@/lib/foljesedelMatch";
 import * as sharedMatch from "../../supabase/functions/_shared/purchasing/foljesedelMatch";
 import * as sharedPlan from "../../supabase/functions/_shared/purchasing/postingPlan";
+
+describe("morgonrutinens fasta Inköpslager", () => {
+  const location = { id: INKOPSLAGER_ID, active: true, location_type: "inkopslager" };
+  it("använder Baldvins beslutade lager", () => {
+    expect(INKOPSLAGER_ID).toBe("bc20731d-aacc-448f-a988-8a36bfac9735");
+    expect(() => assertInkopslager(location)).not.toThrow();
+  });
+  it("stoppar när platsen saknas", () => {
+    expect(() => assertInkopslager(null)).toThrow("saknas");
+  });
+  it("stoppar ett inaktivt lager", () => {
+    expect(() => assertInkopslager({ ...location, active: false })).toThrow("inte aktivt");
+  });
+  it("stoppar fel lagertyp", () => {
+    expect(() => assertInkopslager({ ...location, location_type: "grossistlager" })).toThrow("fel lagertyp");
+  });
+  it("använder inte Fiskhamnen auktion", () => {
+    expect(() => assertInkopslager({ ...location, id: "040d6e82-eac6-4dd7-b07c-7dc857be3fc3" })).toThrow("saknas");
+  });
+});
 
 describe("schemaläggarens autentiserade anrop", () => {
   const source = readFileSync("supabase/functions/inkop-morgonrutin/index.ts", "utf8");
