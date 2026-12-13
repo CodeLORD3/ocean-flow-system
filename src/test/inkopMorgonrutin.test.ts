@@ -1,9 +1,43 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { morningSkipReason, morningStatus, stockholmHour } from "../../supabase/functions/_shared/purchasing/morningRoutine";
 import { buildPostingPlan, postingPayload } from "@/lib/purchaseReportPosting";
 import { matchProduct } from "@/lib/foljesedelMatch";
 import * as sharedMatch from "../../supabase/functions/_shared/purchasing/foljesedelMatch";
 import * as sharedPlan from "../../supabase/functions/_shared/purchasing/postingPlan";
+
+describe("schemaläggarens autentiserade anrop", () => {
+  const source = readFileSync("supabase/functions/inkop-morgonrutin/index.ts", "utf8");
+  const start = source.indexOf("  const action = parsed.data.action;");
+  const end = source.indexOf("  let runId:", start);
+  if (start < 0 || end < 0) throw new Error("Morgonrutinens anropsregler saknas");
+  const evaluate = new Function("parsed", "isCron", "stockholmHour", "json",
+    source.slice(start, end) + "return { preview };");
+  const check = (action: string, isCron: boolean, hour: number) =>
+    evaluate({ data: { action } }, isCron, () => hour, (body: unknown, status = 200) => ({ body, status }));
+
+  it("tillåter preview med schemaläggarens autentisering även utanför 08", () => {
+    expect(check("preview", true, 15)).toEqual({ preview: true });
+  });
+  it("tillåter run med schemaläggarens autentisering även utanför 08", () => {
+    expect(check("run", true, 15)).toEqual({ preview: false });
+  });
+  it("behåller timgränsen för daily", () => {
+    expect(check("daily", true, 7)).toHaveProperty("body.skipped");
+    expect(check("daily", true, 8)).toEqual({ preview: false });
+  });
+  it("behåller förbudet mot daily för adminanrop", () => {
+    expect(check("daily", false, 8)).toHaveProperty("status", 400);
+  });
+  it("loggar server för run och behåller schema respektive admin", () => {
+    const expression = source.match(/\.insert\(\{ trigger: (.+?), message: 'Körningen pågår'/)?.[1];
+    if (!expression) throw new Error("Körningens trigger saknas");
+    const trigger = new Function("isCron", "action", `return ${expression};`);
+    expect(trigger(true, "run")).toBe("server");
+    expect(trigger(true, "daily")).toBe("schema");
+    expect(trigger(false, "run")).toBe("admin");
+  });
+});
 
 describe("morgonrutinens hoppa-över-regel", () => {
   it("hoppar över Grönsakshallen och PACAGrönt", () => {

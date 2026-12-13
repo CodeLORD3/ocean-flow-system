@@ -50,7 +50,6 @@ Deno.serve(async (request) => {
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return json({ error: parsed.error.flatten() }, 400);
   const action = parsed.data.action;
-  if (isCron && action !== 'daily') return json({ error: 'Schemaläggaren får bara köra daily.' }, 403);
   if (!isCron && action === 'daily') return json({ error: 'Använd run eller preview.' }, 400);
   // Två UTC-tider i schemat; bara den som motsvarar 08 svensk tid kör.
   if (action === 'daily' && stockholmHour() !== 8) return json({ skipped: 'Inte 08:20 svensk tid' });
@@ -59,7 +58,7 @@ Deno.serve(async (request) => {
   let runId: string | null = null;
   if (!preview) {
     const { data, error } = await client.from('inkop_morgonrutin_runs')
-      .insert({ trigger: isCron ? 'schema' : 'admin', message: 'Körningen pågår' }).select('id').single();
+      .insert({ trigger: isCron ? (action === 'run' ? 'server' : 'schema') : 'admin', message: 'Körningen pågår' }).select('id').single();
     if (error) return json({ error: error.message }, 500);
     runId = data.id;
   }
