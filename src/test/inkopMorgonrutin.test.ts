@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { morningSkipReason, morningStatus, stockholmHour } from "../../supabase/functions/_shared/purchasing/morningRoutine";
+import { morningSkipReason, morningStatus, morningStaleCutoff, stockholmHour } from "../../supabase/functions/_shared/purchasing/morningRoutine";
 import { buildPostingPlan, postingPayload } from "@/lib/purchaseReportPosting";
 import { matchProduct } from "@/lib/foljesedelMatch";
 import * as sharedMatch from "../../supabase/functions/_shared/purchasing/foljesedelMatch";
@@ -40,6 +40,9 @@ describe("schemaläggarens autentiserade anrop", () => {
 });
 
 describe("morgonrutinens hoppa-över-regel", () => {
+  it("sätter gränsen för avbruten körning till 20 minuter", () => {
+    expect(morningStaleCutoff(new Date("2026-12-13T14:43:04Z"))).toBe("2026-12-13T14:23:04.000Z");
+  });
   it("hoppar över Grönsakshallen och PACAGrönt", () => {
     expect(morningSkipReason({ supplier_name: "Grönsakshallen", file_name: "x.pdf" })).toMatch(/Grönsakshallen/);
     expect(morningSkipReason({ supplier_name_raw: "PACA Grönt AB", file_name: "x.pdf" })).toMatch(/PACAGrönt/);

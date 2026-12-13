@@ -70,20 +70,46 @@ export async function approveDeliveryNote(
       ? lookupSupplier(buildSupplierIndex(ctx.suppliers as any), String(header.supplier_name))?.id ?? null
       : null);
 
-  // Dubblettspärr mot redan bokförda rapporter innan något skapas.
+  // En resursavbruten tom rapport får återställas, aldrig en rapport med rader.
+  const duplicates = new Map<string, { id: string; file_name: string | null; status: string; file_hash: string | null; document_number: string | null; supplier_id: string | null }>();
+  const findDuplicates = async (query: any) => {
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await query.range(offset, offset + 999);
+      if (error) throw error;
+      for (const report of data ?? []) duplicates.set(report.id, report);
+      if ((data?.length ?? 0) < 1000) break;
+    }
+  };
+  if (doc.file_hash) {
+    await findDuplicates(supabase.from("purchase_reports").select("id, file_name, status, file_hash, document_number, supplier_id")
+      .eq("file_hash", doc.file_hash).order("id"));
+  }
   if (supplierId && (doc.document_number || doc.document_date)) {
-    let q = supabase.from("purchase_reports").select("id, file_name").eq("supplier_id", supplierId);
-    q = doc.document_number
-      ? q.eq("document_number", doc.document_number)
-      : q.eq("document_date", doc.document_date!);
-    const { data: dup } = await q.limit(1).maybeSingle();
-    if (dup) {
+    let q = supabase.from("purchase_reports").select("id, file_name, status, file_hash, document_number, supplier_id").eq("supplier_id", supplierId);
+    if (doc.document_number) q = q.eq("document_number", doc.document_number);
+    else if (doc.document_date) q = q.eq("document_date", doc.document_date);
+    await findDuplicates(q.order("id"));
+  }
+  for (const dup of duplicates.values()) {
+    const sameDocument = (!!doc.file_hash && dup.file_hash === doc.file_hash) ||
+      (!!doc.document_number && dup.document_number === doc.document_number && dup.supplier_id === supplierId);
+    if (sameDocument && dup.status === "Bearbetar") {
+      const { count, error } = await supabase.from("purchase_report_lines")
+        .select("id", { count: "exact", head: true }).eq("report_id", dup.id);
+      if (error) throw error;
+      if (count === 0) {
+        const { error: rejectedError } = await supabase.from("purchase_report_rejected_lines").delete().eq("report_id", dup.id);
+        if (rejectedError) throw rejectedError;
+        const { error: deleteError } = await supabase.from("purchase_reports").delete().eq("id", dup.id).eq("status", "Bearbetar");
+        if (deleteError) throw deleteError;
+        continue;
+      }
+    }
       await supabase
         .from("supplier_documents")
         .update({ status: "dubblett", reject_reason: `Redan registrerad som ${(dup as any).file_name ?? "inköpsrapport"}` })
         .eq("id", doc.id);
       throw new Error("Redan registrerad — inköpsrapport med samma dokumentnummer finns.");
-    }
   }
 
   const docDate = safeDate(doc.document_date) || safeDate(doc.delivery_date) || today();
@@ -187,7 +213,10 @@ export async function approveDeliveryNote(
     });
   });
 
-  if (rejected.length) await supabase.from("purchase_report_rejected_lines").insert(rejected);
+  if (rejected.length) {
+    const { error } = await supabase.from("purchase_report_rejected_lines").insert(rejected);
+    if (error) throw error;
+  }
   if (accepted.length) {
     const { error } = await supabase.from("purchase_report_lines").insert(accepted);
     if (error) {
@@ -201,12 +230,13 @@ export async function approveDeliveryNote(
   }
 
   const total = accepted.reduce((s, p) => s + (p.line_total ?? 0), 0);
-  await supabase
+  const { error: finishError } = await supabase
     .from("purchase_reports")
     .update({ status: accepted.length ? "Klar" : "Inga produkter hittades", total_amount: total })
     .eq("id", report.id);
+  if (finishError) throw finishError;
 
-  await supabase
+  const { error: linkError } = await supabase
     .from("supplier_documents")
     .update({
       status: "attesterad",
@@ -215,6 +245,7 @@ export async function approveDeliveryNote(
       supplier_id: supplierId,
     })
     .eq("id", doc.id);
+  if (linkError) throw linkError;
 
   return report.id as string;
 }

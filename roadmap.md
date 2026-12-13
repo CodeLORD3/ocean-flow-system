@@ -1,5 +1,12 @@
 # Roadmap
 
+## Morgonrutinens resursfel 13 december
+- [x] Loggen bekräftar CPU Time exceeded. Explicit produkturval, dokumentvis läsning, begränsad nyckelcache och avståndsberäkning. Samma 68 verkliga rader lokalt: 1108 ms före, 295 ms efter.
+- [x] Återstartbar attest med skydd för rapporter med rader. Tom UL178646 borttagen, 0 avvisade rader kvar. Körningen 15:23 markerad avbruten. Nya skrivkörningar stänger tidigare pågående rader äldre än 20 minuter.
+- [x] Hel/rensad likställs, filé/skalad/kokt skiljs. Unika förädlade Savolax-namn matchas före rå lax sortering. 27 tidigare okopplade rader uppdaterade. Slutantal: 8/21, 22/32, 5/10, 2/5. Tvetydiga eller saknade produktvarianter lämnas okopplade.
+- [x] 57 riktade tester och automatisk byggkontroll godkända, funktionen driftsatt. Inga provrader skapade, ingen bokföring körd.
+- [ ] Full skarp omkörning är inte verifierad: skrivskyddad preview svarar 400 eftersom Inköpslagret inte kan avgöras entydigt. Lagerinställningar ändras inte inom uppdraget.
+
 ## HACCP temperaturregistrering, beställd 11 december
 - [x] Gemensam teckentolkning, fryspunktens formatkrav och kontrollfråga i dagsjournalen och Egenkontroll. Mottagning har plus som förval och valbart minus. Gränser hämtas från control_points utan schemaändring.
 - [x] Enhetstester för tecken, format, gränsvärden och båda kontrollpunktsvyerna, med helt simulerat sparande. Avskilt mobilprov i 390 × 844 av dagsjournal, Egenkontroll och mottagning: knapp, tolkad text, felmeddelande, Rätta och kontrollfråga. Inga slutliga sparaknappstryck i webbläsaren, 0 skrivförsök, 0 sidfel. Ingen riktig inloggad butiksjournal provad.

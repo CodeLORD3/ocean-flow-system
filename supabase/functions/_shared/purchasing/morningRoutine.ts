@@ -46,3 +46,8 @@ export function morningStatus(errors: number, done: number): "ok" | "fel" | "del
   if (errors === 0) return "ok";
   return done > 0 ? "delvis" : "fel";
 }
+
+/** Äldre än gränsen, inte exakt 20 minuter, räknas som avbruten. */
+export function morningStaleCutoff(now = new Date()): string {
+  return new Date(now.getTime() - 20 * 60 * 1000).toISOString();
+}

@@ -143,6 +143,23 @@ const torskProducts = [
 ] as any[];
 
 describe("storlekssortering", () => {
+  it("matchar rensad Torsk 3 mot hel storleksvariant", () => {
+    expect(matchProduct({ product_name: "Torsk 3", presentation: "Rensad", latin_name: "Gadus morhua" },
+      { products: torskProducts, grades: torskGrades })).toEqual({ productId: "t3", method: "size_grade", needsConfirmation: false });
+  });
+  it.each(["filé", "skalad", "kokt"])("skiljer %s från hel storleksvariant", (presentation) => {
+    expect(matchProduct({ product_name: "Torsk 3", presentation, latin_name: "Gadus morhua" },
+      { products: torskProducts, grades: torskGrades }).needsConfirmation).toBe(true);
+  });
+  it("matchar förädlat Savolax-namn före rå lax sorteringsregister", () => {
+    const ctx = { products: [...torskProducts.map(p => ({ ...p, latin_name: "Salmo salar", species_group: "lax" })),
+      { id: "smoked", name: "Kallrökt lax Savolax (helsida)", sku: "RO-016", latin_name: "Salmo salar" },
+      { id: "sliced", name: "Kallrökt lax, skivor 150g Savolax", sku: "RO-016-SKI", latin_name: "Salmo salar" }], grades: torskGrades };
+    expect(matchProduct({ product_name: "Kallrökt lax Savolax", latin_name: "Salmo salar" }, ctx))
+      .toEqual({ productId: "smoked", method: "name_key", needsConfirmation: false });
+    expect(matchProduct({ product_name: "Kallrökt lax skivad Savolax", latin_name: "Salmo salar" }, ctx).productId).toBe("sliced");
+    expect(matchProduct({ product_name: "Gravad lax Savolax", latin_name: "Salmo salar" }, ctx).needsConfirmation).toBe(true);
+  });
   it("läser sorteringssiffran ur handelsbeteckningen", () => {
     expect(parseSizeGradeNo("Torsk 3")).toBe(3);
     expect(parseSizeGradeNo("Sej stl 1 färsk")).toBe(1);

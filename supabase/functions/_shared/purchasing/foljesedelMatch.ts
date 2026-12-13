@@ -8,11 +8,28 @@
  * sorteringsregister) föreslås aldrig och matchas aldrig. Bara storleks-
  * varianterna är valbara.
  */
-import { compareKey, skuKey, speciesKey } from "./asciiFold.ts";
+import { compareKey as rawCompareKey, skuKey as rawSkuKey, speciesKey as rawSpeciesKey } from "./asciiFold.ts";
 import { buildSupplierIndex, lookupSupplier, supplierAliasKeys } from "./supplierIndex.ts";
 import { gradeFromCountRange, gradesForSpecies, parseSizeGradeNo, type SizeGrade } from "./sizeGrades.ts";
 
 export { buildSupplierIndex, lookupSupplier, supplierAliasKeys };
+
+// Begränsad cache för rena strängnycklar, inte dokument eller affärsrader.
+function cachedKey(normalize: (value: string) => string) {
+  const cache = new Map<string, string>();
+  return (value: unknown): string => {
+    const text = String(value ?? "");
+    const hit = cache.get(text);
+    if (hit !== undefined) return hit;
+    const key = normalize(text);
+    if (cache.size >= 4096) cache.clear();
+    cache.set(text, key);
+    return key;
+  };
+}
+const compareKey = cachedKey(rawCompareKey);
+const skuKey = cachedKey(rawSkuKey);
+const speciesKey = cachedKey(rawSpeciesKey);
 
 export type MatchMethod =
   | "supplier_article"
@@ -64,8 +81,9 @@ export const latinKey = (v: unknown): string =>
   speciesKey(String(v ?? "")).replace(/\s+/g, " ").trim();
 
 /** Redigeringsavstånd (Levenshtein) med tak — används för stavfelstolerans. */
-export function editDistance(a: string, b: string): number {
+export function editDistance(a: string, b: string, max = Infinity): number {
   if (a === b) return 0;
+  if (Math.abs(a.length - b.length) > max) return max + 1;
   if (!a.length) return b.length;
   if (!b.length) return a.length;
   let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
@@ -78,6 +96,7 @@ export function editDistance(a: string, b: string): number {
         prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
       );
     }
+    if (Math.min(...row) > max) return max + 1;
     prev = row;
   }
   return prev[b.length];
@@ -141,7 +160,7 @@ export function nameSimilarity(a: unknown, b: unknown): number {
       if (u === t) return true;
       if (u.startsWith(t) || t.startsWith(u)) return true;
       const limit = Math.max(1, Math.floor(Math.max(t.length, u.length) / 4));
-      return editDistance(t, u) <= limit;
+      return editDistance(t, u, limit) <= limit;
     });
     if (best) hits++;
   }
@@ -159,6 +178,10 @@ export function detectPresentation(v: unknown): string | null {
   if (/skalad|peeled|tjart|stjart/.test(s)) return "skalad";
   if (/kokt/.test(s)) return "kokt";
   return null;
+}
+
+function samePresentation(a: string, b: string): boolean {
+  return (a === "rensad" ? "hel" : a) === (b === "rensad" ? "hel" : b);
 }
 
 /* ------------------------------------------------------------------ */
@@ -199,7 +222,7 @@ function speciesMatch(line: MatchInput, p: MatchProduct, aliases: LatinAlias[]):
     if (pl && pl === latin) return 1;
     const corrected = latinKey(resolveLatinAlias(line.latin_name, aliases));
     if (corrected && pl === corrected) return 0.95;
-    if (pl && editDistance(latin, pl) <= 2) return 0.8;
+    if (pl && editDistance(latin, pl, 2) <= 2) return 0.8;
   }
 
   const grp = speciesKey(p.species_group);
@@ -282,10 +305,10 @@ export function suggestProducts(line: MatchInput, ctx: MatchContext, limit = 5):
 
     if (linePresentation) {
       const pp = detectPresentation(p.name);
-      if (pp && pp === linePresentation) {
+      if (pp && samePresentation(pp, linePresentation)) {
         score += 10;
         reasons.push(`Form: ${linePresentation}`);
-      } else if (pp && pp !== linePresentation) {
+      } else if (pp && !samePresentation(pp, linePresentation)) {
         score -= 12;
       }
     }
@@ -298,6 +321,16 @@ export function suggestProducts(line: MatchInput, ctx: MatchContext, limit = 5):
 
 /** Hög säkerhet = förslaget förifylls (men ska bekräftas). */
 export const HIGH_CONFIDENCE = 80;
+
+/** Savolax handelsnamn: samma beredning och skivning, utan förpackningssuffix. */
+function savolaxKey(name: string): string {
+  return speciesKey(name)
+    .replace(/\(helsida\)|\(dubbelfile\)/g, " ")
+    .replace(/\bskivad\b/g, "skivor")
+    .replace(/\bdubbel\b/g, " ")
+    .replace(/\b\d+(?:[.,]\d+)?\s*(?:kg|g)\b/g, " ")
+    .replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
+}
 
 /**
  * Matchar en rad mot en produkt i ordningen:
@@ -325,6 +358,14 @@ export function matchProduct(line: MatchInput, ctx: MatchContext): MatchResult {
     }
   }
 
+  // Förädlade Savolax-varor ska inte hamna i rå lax storlekssortering.
+  const tradeName = String(line.product_name ?? "");
+  if (/\bsavolax\b/i.test(tradeName)) {
+    const key = savolaxKey(tradeName);
+    const hits = products.filter((p) => /\bsavolax\b/i.test(p.name) && savolaxKey(p.name) === key);
+    if (hits.length === 1) return { productId: hits[0].id, method: "name_key", needsConfirmation: false };
+  }
+
   // 2. Storleksvariant: art + sorteringssiffra
   // Presentationsformen (hel/filé/rensad ...) måste stämma innan sortering får
   // avgöra träffen — en filérad får aldrig bli en hel fisk.
@@ -333,7 +374,7 @@ export function matchProduct(line: MatchInput, ctx: MatchContext): MatchResult {
   const presentationOk = (p: MatchProduct): boolean => {
     if (!linePresentation) return true;
     const pp = detectPresentation(p.name);
-    return !pp || pp === linePresentation;
+    return !pp || samePresentation(pp, linePresentation);
   };
   const graded = products.filter((p) => p.size_grade_id && presentationOk(p));
   if (graded.length) {
@@ -386,7 +427,7 @@ export function matchProduct(line: MatchInput, ctx: MatchContext): MatchResult {
     }
 
     const near = products
-      .map((p) => ({ p, d: editDistance(latin, latinKey(p.latin_name)) }))
+      .map((p) => ({ p, d: editDistance(latin, latinKey(p.latin_name), 2) }))
       .filter((x) => latinKey(x.p.latin_name) && x.d <= 2)
       .sort((a, b) => a.d - b.d);
     if (near.length && (near.length === 1 || near[0].d < near[1].d)) {

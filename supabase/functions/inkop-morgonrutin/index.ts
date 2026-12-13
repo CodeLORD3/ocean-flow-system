@@ -10,7 +10,7 @@ import { canPublishButikspris } from '../_shared/pricing/butikspris.ts';
 import { approveDeliveryNote, type SupplierDocument } from '../_shared/purchasing/deliveryNote.ts';
 import { buildSupplierIndex, lookupSupplier } from '../_shared/purchasing/foljesedelMatch.ts';
 import { buildPostingPlan, postingPayload } from '../_shared/purchasing/postingPlan.ts';
-import { morningSkipReason, morningStatus, stockholmHour } from '../_shared/purchasing/morningRoutine.ts';
+import { morningSkipReason, morningStatus, morningStaleCutoff, stockholmHour } from '../_shared/purchasing/morningRoutine.ts';
 
 const bodySchema = z.object({ action: z.enum(['daily', 'run', 'preview']) }).strict();
 const json = (body: unknown, status = 200) =>
@@ -57,6 +57,10 @@ Deno.serve(async (request) => {
 
   let runId: string | null = null;
   if (!preview) {
+    const { error: staleError } = await client.from('inkop_morgonrutin_runs')
+      .update({ status: 'fel', error: 'Avbruten (resursgräns eller timeout)', message: 'Körningen avbröts', finished_at: new Date().toISOString() })
+      .eq('message', 'Körningen pågår').lt('started_at', morningStaleCutoff());
+    if (staleError) return json({ error: staleError.message }, 500);
     const { data, error } = await client.from('inkop_morgonrutin_runs')
       .insert({ trigger: isCron ? (action === 'run' ? 'server' : 'schema') : 'admin', message: 'Körningen pågår' }).select('id').single();
     if (error) return json({ error: error.message }, 500);
@@ -73,19 +77,25 @@ Deno.serve(async (request) => {
 
   try {
     const [products, suppliers, sizeGrades] = await Promise.all([
-      pages<any>((a, b) => client.from('products').select('*, suppliers(name)').eq('active', true).order('name').order('id').range(a, b)),
+      pages<any>((a, b) => client.from('products').select('id,name,sku,unit,fao_code,latin_name,species_group,shelf_life_days,weight_per_piece,nominal_weight_kg,purchasable,active,size_grade_id').eq('active', true).order('name').order('id').range(a, b)),
       pages<any>((a, b) => client.from('suppliers').select('id, name, currency').order('name').order('id').range(a, b)),
-      pages<any>((a, b) => client.from('size_grades').select('*').order('species_group').order('grade_no').order('id').range(a, b)),
+      pages<any>((a, b) => client.from('size_grades').select('id,species_group,grade_no,min_count_per_kg,max_count_per_kg,active').order('species_group').order('grade_no').order('id').range(a, b)),
     ]);
     const supplierById = new Map(suppliers.map((s) => [s.id, s]));
     const supplierIndex = buildSupplierIndex(suppliers);
 
     // Steg 1: attest av tolkade följesedlar (fakturor och påminnelser rörs inte).
-    const docs = await pages<SupplierDocument>((a, b) => client.from('supplier_documents').select('*')
+    const docs = await pages<{ id: string }>((a, b) => client.from('supplier_documents').select('id')
       .eq('status', 'utkast').eq('parse_status', 'tolkad').eq('doc_type', 'foljesedel')
       .order('created_at').order('id').range(a, b));
     const fileUrl = (path: string) => client.storage.from('leverantorsdokument').getPublicUrl(path).data.publicUrl;
-    for (const doc of docs) {
+    for (const entry of docs) {
+      const { data: docData, error: docError } = await client.from('supplier_documents')
+        .select('id,storage_path,file_name,file_hash,doc_type,supplier_id,legal_entity_id,document_number,document_date,delivery_date,total_ex_vat,parsed,parse_status,status,purchase_report_id')
+        .eq('id', entry.id).eq('status', 'utkast').maybeSingle();
+      if (docError) throw docError;
+      if (!docData) continue;
+      const doc = docData as SupplierDocument;
       const header = (doc.parsed?.document ?? {}) as Record<string, unknown>;
       const supplierId = doc.supplier_id ??
         (header.supplier_name ? lookupSupplier(supplierIndex, String(header.supplier_name))?.id ?? null : null);
@@ -124,7 +134,9 @@ Deno.serve(async (request) => {
         .eq('location_type', 'inkopslager').eq('active', true).is('parent_location_id', null);
       if (error) throw error;
       if ((locs ?? []).length !== 1) throw new Error('Inköpslagret kunde inte avgöras entydigt.');
-      inkopslager = locs![0].id;
+      const location = locs?.[0];
+      if (!location) throw new Error('Inköpslagret saknas.');
+      inkopslager = location.id;
     }
     const { data: entities } = await client.from('legal_entities').select('legal_entity_id, currency');
     const entityCurrency = new Map((entities ?? []).map((e: any) => [e.legal_entity_id, e.currency]));
@@ -137,7 +149,7 @@ Deno.serve(async (request) => {
       });
       if (skip) { hoppade.push({ file_name: r.file_name, orsak: skip }); continue; }
       try {
-        const lines = await pages<any>((a, b) => client.from('purchase_report_lines').select('*').eq('report_id', r.id).order('id').range(a, b));
+        const lines = await pages<any>((a, b) => client.from('purchase_report_lines').select('id,product_id,product_name,quantity,unit,unit_price,line_total,ordered_quantity,lot_numbers,batch_quantities,kolli,best_before,catch_area,catch_date_from,fishing_gear,vessel_name,presentation,species_fao_code,latin_name,zero_price_confirmed').eq('report_id', r.id).order('id').range(a, b));
         const total = lines.reduce((s, l) => s + (Number(l.line_total) || 0), 0);
         const plan = buildPostingPlan(lines, {
           products, documentNumber: r.document_number, documentDate: r.document_date, reportDate: r.report_date,
