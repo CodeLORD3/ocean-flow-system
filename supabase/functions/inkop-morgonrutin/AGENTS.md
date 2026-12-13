@@ -1,0 +1,2 @@
+- Körs av pg_cron 06:20 och 07:20 UTC och arbetar bara när Stockholm är 08, så tiden blir 08:20 sommar och vinter.
+- Butikspris publiceras bara via service-only `butikspris_publish_morgonrutin` (dagsprisregler, oberoende av inställningen); varje körning loggas i `inkop_morgonrutin_runs`.
