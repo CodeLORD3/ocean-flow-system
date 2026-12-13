@@ -67,6 +67,12 @@ export interface MatchInput {
   latin_name?: string | null;
   presentation?: string | null;
   size_grade?: number | string | null;
+  unit?: string | null;
+}
+
+/** Emballage är ingen inköpsvara och ska bevaras som avvisad dokumentrad. */
+export function isPackagingLine(name: unknown): boolean {
+  return /\b(returback|emballage|pant|srs\s+back)\b/.test(speciesKey(name));
 }
 
 export interface MatchResult {
@@ -126,6 +132,7 @@ export interface MatchContext {
   aliases?: LatinAlias[];
   articleMap?: ArticleMapEntry[];
   supplierId?: string | null;
+  supplierName?: string | null;
   /** Sorteringsregistret — styr storleksmatchning och spärren. */
   grades?: SizeGrade[];
 }
@@ -172,6 +179,7 @@ export function nameSimilarity(a: unknown, b: unknown): number {
 /** Presentationsform ur fritext: hel, rensad, filé, skalad. */
 export function detectPresentation(v: unknown): string | null {
   const s = speciesKey(v);
+  if (/fiskagg|\brom\b/.test(s)) return "rom";
   if (/\bhel\b|helfisk/.test(s)) return "hel";
   if (/rensad|urtagen|gutted/.test(s)) return "rensad";
   if (/file|filé|fillet/.test(s)) return "file";
@@ -356,6 +364,24 @@ export function matchProduct(line: MatchInput, ctx: MatchContext): MatchResult {
     if (hit && products.some((p) => p.id === hit.product_id)) {
       return { productId: hit.product_id, method: "supplier_article", needsConfirmation: false };
     }
+  }
+
+  // Dokumentnamnalias får bara välja en entydig kg-vara med rätt form.
+  const namedLatin = resolveLatinAlias(line.product_name, aliases);
+  if (namedLatin) {
+    const form = detectPresentation(line.product_name) ?? detectPresentation(line.presentation);
+    let hits = products.filter(p => latinKey(p.latin_name) === latinKey(namedLatin) &&
+      (!line.unit || p.unit === line.unit) &&
+      (!form || !detectPresentation(p.name) || samePresentation(form, detectPresentation(p.name) ?? "")));
+    const exactName = hits.filter(p => compareKey(p.name.replace(/\s+kg$/i, "")) === compareKey(line.product_name));
+    if (exactName.length === 1) hits = exactName;
+    // Beslutad GFA-koppling för hel svensk havskatt och vitling, inte filé.
+    if (/\bgfa\b|goteborgs fiskauktion/.test(speciesKey(ctx.supplierName)) &&
+      /^(havskatt|vitling)(\s+[1-9])?$/.test(speciesKey(line.product_name)) &&
+      (!form || samePresentation(form, "hel"))) {
+      hits = hits.filter(p => /\bhel\b.*\bsvensk\b/.test(speciesKey(p.name)));
+    }
+    if (hits.length === 1) return { productId: hits[0].id, method: "latin_alias", needsConfirmation: false };
   }
 
   // Förädlade Savolax-varor ska inte hamna i rå lax storlekssortering.

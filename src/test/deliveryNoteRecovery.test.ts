@@ -40,6 +40,16 @@ function client(status: string, count: number, hash = "hash", number = "UL178646
 const ctx = { products: [{ id: "fish", name: "Torsk", sku: "TORSK" }], suppliers: [], sizeGrades: [] };
 
 describe("återstart efter avbruten följesedelsattest", () => {
+  it("bevarar returbacken som avvisad och attesterar bara varan", async () => {
+    const c = client("Bearbetar", 0);
+    await approveDeliveryNote(c, { ...doc, parsed: { lines: [
+      { product_name: "Torsk", quantity: 2, unit_price: 10 },
+      { product_name: "Returback SRS back", supplier_article_no: "191004", quantity: 9, unit: "st", unit_price: 40 },
+    ] } }, ctx, () => "file");
+    const rejected = c.calls.find(x => x.table === "purchase_report_rejected_lines" && x.op === "insert")?.value;
+    expect(rejected).toEqual([expect.objectContaining({ reason: "Emballage, ingen vara", raw_data: expect.objectContaining({ supplier_article_no: "191004", quantity: 9, unit: "st" }) })]);
+    expect(c.calls.find(x => x.table === "purchase_report_lines" && x.op === "insert")?.value).toHaveLength(1);
+  });
   it("tar bort tom Bearbetar och avvisade rader, attesterar på nytt", async () => {
     const c = client("Bearbetar", 0);
     expect(await approveDeliveryNote(c, doc, ctx, () => "file")).toBe("new");

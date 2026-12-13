@@ -1,5 +1,10 @@
 # Roadmap
 
+## Produktkoppling för fem bekräftade inköp
+- [x] Åtta nödvändiga produktvarianter skapade enligt befintliga mallar. 34 nya kopplingar, två förpackningsrättningar, 11 Savolax-artiklar och sex artalias. Befintlig laxfilé med skinn och torskrom återanvända. 21/21, 32/32, 9/9, 5/5 och 8/8 varurader kopplade. Dokumenterat i docs/inkop-produktkoppling-2026-12-13.md.
+- [x] Returbackens hela originalrad (9 st) bevarad bland avvisade rader med orsak Emballage, ingen vara. 0 returbacksrader kvar bland varor. Delad attest avvisar emballage automatiskt vid framtida attest.
+- [x] 76 riktade tester godkända, automatisk byggkontroll OK och morgonrutinen driftsatt. Slutlig skrivskyddad preview med schemaläggarens autentisering HTTP 200: alla fem under bokfor, 0 hinder, 0 hoppade. Alla fem fortfarande Godkänd och posted_at null efter kontrollen. Ingen bokföring, provdata eller publicering. Separat manuell typkontroll/build inte tillåten i miljön.
+
 ## Självgående inköp: arkivering och återförsök
 - [x] Arkiveraren behåller obokförda inköp, utom Fel, Avvisad och Inga produkter hittades. Datumvillkor och redan arkiverade rader bevarade. Aktivt schema 00:01 UTC verifierat via schemalistan, oförändrat.
 - [x] Morgonrutinens gemensamma steg för daily/run/preview läser Klar och Godkänd, endast obokförda och oarkiverade. Godkänd uppdaterar inte status eller total_amount; samma hoppa-över-regel och befintliga hinderloggning. Bokföringsfunktionen kodläst: sätter posted_at men inte status eller summa. Manuellt bekräftande, återupptagande och arkivvisning i Inköpsrapportering kodlästa och lämnade orörda.

@@ -3,7 +3,7 @@
  * Delas av Mejlinloppet (webbläsaren) och edge-funktionen inkop-morgonrutin;
  * Supabase-klienten skickas in så att koden inte beror på webbläsarklienten.
  */
-import { buildSupplierIndex, lookupSupplier, matchProduct } from "./foljesedelMatch.ts";
+import { buildSupplierIndex, lookupSupplier, matchProduct, isPackagingLine } from "./foljesedelMatch.ts";
 import type { MatchProduct } from "./foljesedelMatch.ts";
 import type { SizeGrade } from "./sizeGrades.ts";
 import { safeDate } from "./parsedDates.ts";
@@ -144,6 +144,10 @@ export async function approveDeliveryNote(
   const rejected: any[] = [];
 
   lines.forEach((p: any, index: number) => {
+    if (isPackagingLine(p.product_name)) {
+      rejected.push({ report_id: report.id, row_index: index + 1, reason: "Emballage, ingen vara", raw_data: p });
+      return;
+    }
     if (!p.product_name || !(Number(p.quantity) > 0)) {
       rejected.push({
         report_id: report.id,
@@ -159,6 +163,7 @@ export async function approveDeliveryNote(
       aliases: (aliases ?? []) as any,
       articleMap: (articleMap ?? []) as any,
       supplierId,
+      supplierName: ctx.suppliers.find(s => s.id === supplierId)?.name ?? null,
       grades: ctx.sizeGrades as any,
     });
 
