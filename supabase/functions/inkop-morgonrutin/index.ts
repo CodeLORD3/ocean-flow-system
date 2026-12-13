@@ -130,8 +130,8 @@ Deno.serve(async (request) => {
 
     // Steg 2: bekräfta och bokför till Inköpslagret, allt eller inget per rapport.
     const reports = await pages<any>((a, b) => client.from('purchase_reports')
-      .select('id, file_name, supplier_id, supplier_name_raw, source_currency, document_number, document_date, report_date, legal_entity_id, posted_at')
-      .eq('status', 'Klar').is('archived_at', null).order('created_at').order('id').range(a, b));
+      .select('id, status, file_name, supplier_id, supplier_name_raw, source_currency, document_number, document_date, report_date, legal_entity_id, posted_at')
+      .in('status', ['Klar', 'Godkänd']).is('posted_at', null).is('archived_at', null).order('created_at').order('id').range(a, b));
     const { data: entities } = await client.from('legal_entities').select('legal_entity_id, currency');
     const entityCurrency = new Map((entities ?? []).map((e: any) => [e.legal_entity_id, e.currency]));
     for (const r of reports) {
@@ -144,7 +144,6 @@ Deno.serve(async (request) => {
       if (skip) { hoppade.push({ file_name: r.file_name, orsak: skip }); continue; }
       try {
         const lines = await pages<any>((a, b) => client.from('purchase_report_lines').select('id,product_id,product_name,quantity,unit,unit_price,line_total,ordered_quantity,lot_numbers,batch_quantities,kolli,best_before,catch_area,catch_date_from,fishing_gear,vessel_name,presentation,species_fao_code,latin_name,zero_price_confirmed').eq('report_id', r.id).order('id').range(a, b));
-        const total = lines.reduce((s, l) => s + (Number(l.line_total) || 0), 0);
         const plan = buildPostingPlan(lines, {
           products, documentNumber: r.document_number, documentDate: r.document_date, reportDate: r.report_date,
         });
@@ -153,9 +152,12 @@ Deno.serve(async (request) => {
           else bokforPlan.push({ file_name: r.file_name, partier: plan.lots.length });
           continue;
         }
-        // Samma uppdatering som Bekräfta inköp i Inköpsrapportering (SEK, ingen växelkurs).
-        const { error: upErr } = await client.from('purchase_reports').update({ status: 'Godkänd', total_amount: total }).eq('id', r.id);
-        if (upErr) throw upErr;
+        // Bekräfta bara nya rapporter; återförsök bevarar redan godkänd status och summa.
+        if (r.status === 'Klar') {
+          const total = lines.reduce((s, l) => s + (Number(l.line_total) || 0), 0);
+          const { error: upErr } = await client.from('purchase_reports').update({ status: 'Godkänd', total_amount: total }).eq('id', r.id);
+          if (upErr) throw upErr;
+        }
         if (plan.blockers.length || !plan.lots.length) {
           ejBokforda.push({ file_name: r.file_name, orsak: plan.blockers.join('; ') || 'Inga rader att bokföra' });
           continue;

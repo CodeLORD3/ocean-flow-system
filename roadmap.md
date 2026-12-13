@@ -1,5 +1,10 @@
 # Roadmap
 
+## Självgående inköp: arkivering och återförsök
+- [x] Arkiveraren behåller obokförda inköp, utom Fel, Avvisad och Inga produkter hittades. Datumvillkor och redan arkiverade rader bevarade. Aktivt schema 00:01 UTC verifierat via schemalistan, oförändrat.
+- [x] Morgonrutinens gemensamma steg för daily/run/preview läser Klar och Godkänd, endast obokförda och oarkiverade. Godkänd uppdaterar inte status eller total_amount; samma hoppa-över-regel och befintliga hinderloggning. Bokföringsfunktionen kodläst: sätter posted_at men inte status eller summa. Manuellt bekräftande, återupptagande och arkivvisning i Inköpsrapportering kodlästa och lämnade orörda.
+- [x] 31 tester godkända, inklusive faktisk kod för arkiveringsfilter och bokföringssteg, automatisk byggkontroll OK. Båda funktionerna driftsatta. Arkiveringsfilter accepterat vid skrivskyddad databasläsning (0 kandidater), preview HTTP 200 (5 rapporter med hinder). Inga rapporter arkiverade eller bokförda under kontrollen.
+
 ## Fast Inköpslager för morgonrutinen
 - [x] Morgonrutinen använder alltid beslutade Inköpslager. Delad INKOPSLAGER_ID, kontroll av existens, aktiv status och lagertyp för daily, run och preview. Klientens inkopslagerId kodläst och orörd enligt beställningen. Bokföringens interna funktion kodläst: använder mottaget p_location_id för stock_movements.
 - [x] 18 riktade tester och automatisk byggkontroll godkända, driftsatt. Verkligt lager finns, är aktivt och av typen inkopslager. Skrivskyddad preview HTTP 200: 1 dokument att attestera, 4 rapporter med befintliga bokföringshinder. Ingen skarp körning eller bokföring gjord.
