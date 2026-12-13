@@ -9331,6 +9331,55 @@ export type Database = {
           },
         ]
       }
+      inkop_morgonrutin_runs: {
+        Row: {
+          attesterade: number
+          behover_atgard: NonNullable<Json>
+          bokforda: number
+          butikspris: Json | null
+          error: string | null
+          finished_at: string | null
+          hoppade: NonNullable<Json>
+          id: string
+          message: string | null
+          partier: number
+          started_at: string
+          status: string
+          trigger: string
+        }
+        ComputedFields: never
+        Insert: {
+          attesterade?: number
+          behover_atgard?: NonNullable<Json>
+          bokforda?: number
+          butikspris?: Json | null
+          error?: string | null
+          finished_at?: string | null
+          hoppade?: NonNullable<Json>
+          id?: string
+          message?: string | null
+          partier?: number
+          started_at?: string
+          status?: string
+          trigger?: string
+        }
+        Update: {
+          attesterade?: number
+          behover_atgard?: NonNullable<Json>
+          bokforda?: number
+          butikspris?: Json | null
+          error?: string | null
+          finished_at?: string | null
+          hoppade?: NonNullable<Json>
+          id?: string
+          message?: string | null
+          partier?: number
+          started_at?: string
+          status?: string
+          trigger?: string
+        }
+        Relationships: []
+      }
       inspector_sessions: {
         Row: {
           created_at: string
@@ -28023,6 +28072,10 @@ export type Database = {
           p_price_list_id: string
           p_rows: Json
         }
+        Returns: Json
+      }
+      butikspris_publish_morgonrutin: {
+        Args: { p_price_list_id: string; p_rows: Json }
         Returns: Json
       }
       butikspris_set_active: { Args: { p_active: boolean }; Returns: boolean }

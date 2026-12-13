@@ -15,6 +15,11 @@ export function SumupCatalogImportCard() {
     const { data, error } = await supabase.from("sumup_catalog_runs").select("merchant_code,kind,status,rows,actor,started_at,finished_at,message,details,excluded").order("started_at", { ascending: false }).limit(200);
     if (error) throw error; return (data ?? []) as CatalogRun[];
   }});
+  const morning = useQuery({ queryKey: ["inkop-morgonrutin-senaste"], refetchInterval: 60_000, queryFn: async () => {
+    const { data, error } = await supabase.from("inkop_morgonrutin_runs").select("started_at,finished_at,status,message,error").order("started_at", { ascending: false }).limit(1).maybeSingle();
+    if (error) throw error; return data;
+  }});
+  const mr = morning.data;
   return <Card className="min-w-0">
     <CardHeader className="pb-2"><CardTitle className="text-sm">Katalogimport SumUp</CardTitle></CardHeader>
     <CardContent className="space-y-3 text-xs">
@@ -36,6 +41,7 @@ export function SumupCatalogImportCard() {
           <p className="break-words">Senaste import: {imp ? <>{when(imp.started_at, m.timezone)} · {imp.status === "ok" ? "ok" : "fel"} · skapade <span className="font-mono tabular-nums">{d.created ?? 0}</span>, uppdaterade <span className="font-mono tabular-nums">{d.updated ?? 0}</span>, fel <span className="font-mono tabular-nums">{d.failed ?? 0}</span>{imp.message ? ` · ${imp.message}` : ""}</> : "—"}</p>
         </div>;
       })}
+      <p className="break-words">Morgonrutin inköp: {mr ? <>{when(mr.started_at, "Europe/Stockholm")} · {!mr.finished_at ? "pågår" : mr.status === "ok" ? "ok" : mr.status === "delvis" ? "delvis" : "fel"}{mr.message ? ` · ${mr.message}` : ""}{mr.error ? ` · ${mr.error}` : ""}</> : "ingen körning ännu"}</p>
       {merchants.length === 0 && <p className="text-muted-foreground">Ingen SumUp-profil.</p>}
     </CardContent>
   </Card>;

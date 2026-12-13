@@ -1009,6 +1009,13 @@
       "when": 1797000721167,
       "tag": "0143_haccp_chill_8_and_measurers",
       "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1797169547444,
+      "tag": "0144_inkop_morgonrutin",
+      "breakpoints": true
     }
   ]
 }

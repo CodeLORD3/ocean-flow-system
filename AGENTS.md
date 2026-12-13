@@ -59,3 +59,4 @@
 - SumUp POS assortment: `sumup_catalog_categories` (missing = off), read by export, hide-rows and butikspris; SumUp can't delete, so hide.
 - Kolli/parti från följesedel: mappas bara via `src/lib/purchaseLineKolli.ts`; kolli till `lots.colli_count` bara när raden blir ett parti, aldrig gissat.
 - Shelf-life caps: `HB_TAK` inside `hbAv` (etiketter-makrill.html), so label edits can't exceed them.
+- Inköpens morgonrutin: `inkop-morgonrutin` (pg_cron 06:20 och 07:20 UTC, kör bara när Stockholm är 08) attesterar, bokför till Inköpslagret och kör Butikspris med samma kod som webbläsaren, i `supabase/functions/_shared/purchasing/` (src/lib re-exporterar), loggar i `inkop_morgonrutin_runs`; publicering utan inställning går bara via service-only `butikspris_publish_morgonrutin` — så webbläsarens utloggning 04:30 aldrig stoppar katalogroboten.
