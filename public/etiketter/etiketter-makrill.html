@@ -1187,10 +1187,13 @@ function orderVikt(rad) {
   return null;
 }
 const antalText = a => String(Math.round(Number(a) * 1000) / 1000).replace(".", ",");
+/* Skydd mot fel etikett: utan avslutande viktled ska orderradens och etikettens artikelnummer vara samma. */
+const VIKTLED = /-(?:LOS|KG|ST|\d+(?:[.,]\d+)?(?:HG|KG|G))$/i;
+const orderAnnanArtikel = (radSku, etikettId) => String(radSku || "").replace(VIKTLED, "").toUpperCase() !== String(etikettId || "").replace(VIKTLED, "").toUpperCase();
 /* De två raderna som bara finns på orderns etiketter. */
 function klumpAv(rad, etikettNamn, order) {
   const e = enhetAv(rad), namn = String(rad.namn || "");
-  return { rad: e === "st" ? namn + ", " + antalText(orderAntal(rad).antal) + " st" : (e === "kg" && namn === etikettNamn ? "" : namn),
+  return { rad: e === "st" ? namn + ", " + antalText(orderAntal(rad).antal) + " st" : (e === "kg" && (namn === etikettNamn || etikettNamn === namn + " lösvikt") ? "" : namn),
     till: "Till " + order.butik + ", order " + order.vecka };
 }
 /* Vad som hindrar en orderrad, utan kontrollen att texten ryms. Tom sträng betyder att inget hindrar. */
@@ -1233,10 +1236,16 @@ function orderInit(order) {
   ORDER = order; ORDERDATUM = isoIdag();
   ORAD = (order.rader || []).map((rad, i) => {
     const p = hittaEtikett(rad.sku) || null, a = orderAntal(rad), g = orderVikt(rad);
-    return { i, rad, p, antal: a.antal, kalla: a.kalla, ta: !!p && rad.status !== "Ej tillgänglig", vikt: g === null ? "" : String(g), ord: p && p.kokdatum ? "Kokt" : "Förpackad",
+    const annan = !!p && orderAnnanArtikel(rad.sku, p.id);
+    return { i, rad, p, annan, antal: a.antal, kalla: a.kalla, ta: !!p && !annan && rad.status !== "Ej tillgänglig", vikt: g === null ? "" : String(g), ord: p && p.kokdatum ? "Kokt" : "Förpackad",
       antalEt: "1", partier: null, partifel: "", partiVal: "", L: null, bekr: false, utskriven: "" };
   });
   ritaOrder(); hamtaOrderPartier();
+}
+/* Datumet som trycks, räknat som i etikett(): panelens datum plus hållbarheten, ordet enligt artikeln eller gruppen. */
+function orderDatumText(p) {
+  const hb = hbAv(p); if (!hb) return "Hållbarhet saknas";
+  return ((p.datum || GRP[p.grp].datum) === "sfd" ? "Sista förbrukningsdag " : "Bäst före ") + datumText(plusDagar(franIso(ORDERDATUM || isoIdag()), hb)) + " (" + hb + " dagar)";
 }
 function ritaOrder() {
   const el = $("#orderpanel"); el.hidden = false;
@@ -1251,7 +1260,10 @@ function ritaOrder() {
       return '<div class="orad" data-i="' + r.i + '">' +
         '<input type="checkbox" data-f="ta" aria-label="Ta med ' + esc(r.rad.namn || "") + '"' + (r.ta ? " checked" : "") + (p ? "" : " disabled") + ">" +
         '<div class="o-namn"><b>' + esc(r.rad.namn || "") + "</b> <small>" + esc(r.rad.sku || "") + "</small><br>" + esc(antalText(r.antal) + " " + enhetAv(r.rad) + ", " + r.kalla) + "</div>" +
-        '<div class="o-eti">' + (p ? "Etikett: " + esc(p.namn) + " <small>" + esc(p.id) + '</small> <button type="button" class="lank" data-visa>Visa</button>' : '<span class="partisaknas">Ingen etikett i registret</span>') + "</div>" +
+        '<div class="o-eti">' + (p ? "Etikett: " + esc(p.namn) + " <small>" + esc(p.id) + '</small> <button type="button" class="lank" data-visa>Visa</button>' +
+          (r.annan ? '<br><span class="partivarn">Annan artikel än orderraden. Kontrollera innan du kryssar i.</span>' : "") +
+          '<br><span class="prick ' + farg(p) + '"></span> <span class="o-hb">' + esc(orderDatumText(p)) + "</span>" +
+          brister(p).map(b => "<br><small>" + esc(b) + "</small>").join("") : '<span class="partisaknas">Ingen etikett i registret</span>') + "</div>" +
         (p ? '<div class="o-falt"><label>Nettovikt (gram)<input type="number" data-f="vikt" min="1" max="2000000" step="1" value="' + esc(r.vikt) + '" placeholder="väg och fyll i"></label>' +
           '<label>Ord på etiketten<select data-f="ord">' + alt(["Förpackad", "Tillverkad", "Kokt"], r.ord) + "</select></label>" +
           '<label>Antal etiketter<input type="number" data-f="antalEt" min="1" max="200" step="1" value="' + esc(r.antalEt) + '"></label></div>' : "") +
@@ -1325,7 +1337,7 @@ function skrivOrder() {
   window.print();
 }
 $("#orderpanel").addEventListener("input", e => {
-  if (e.target.id === "o-datum") { ORDERDATUM = e.target.value || isoIdag(); ORAD.forEach(r => { r.utskriven = ""; uppdOrderRad(r); }); return; }
+  if (e.target.id === "o-datum") { ORDERDATUM = e.target.value || isoIdag(); ORAD.forEach(r => { r.utskriven = ""; uppdOrderRad(r); const hb = r.p && oradEl(r).querySelector(".o-hb"); if (hb) hb.textContent = orderDatumText(r.p); }); return; }
   const el = e.target.closest(".orad"), f = e.target.dataset.f; if (!el || !f || f === "parti") return;
   const r = ORAD[+el.dataset.i];
   if (f === "ta") r.ta = e.target.checked;
@@ -1338,7 +1350,7 @@ $("#orderpanel").addEventListener("change", e => {
 $("#orderpanel").addEventListener("click", e => {
   if (e.target.id === "o-skriv") { skrivOrder(); return; }
   if (e.target.id === "o-alla" || e.target.id === "o-inga") {
-    ORAD.forEach(r => { r.ta = e.target.id === "o-alla" && !!r.p; const c = oradEl(r).querySelector('[data-f="ta"]'); if (c) c.checked = r.ta; });
+    ORAD.forEach(r => { r.ta = e.target.id === "o-alla" && !!r.p && !r.annan; const c = oradEl(r).querySelector('[data-f="ta"]'); if (c) c.checked = r.ta; });
     uppdOrderKnapp(); return;
   }
   const el = e.target.closest(".orad"); if (!el) return;

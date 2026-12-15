@@ -14,6 +14,7 @@ type Api = {
   orderAntal: (rad: Record<string, unknown>) => { antal: number; kalla: string };
   klumpAv: (rad: Record<string, unknown>, namn: string, order: Record<string, unknown>) => { rad: string; till: string };
   orderRadHinder: (p: Record<string, unknown> | null, r: Record<string, unknown>) => string;
+  orderAnnanArtikel: (radSku: string | null, etikettId: string) => boolean;
 };
 function api(): Api {
   const context: Record<string, unknown> = {};
@@ -23,7 +24,7 @@ function api(): Api {
     const sotvattenOk = omrade => /[,(]/.test(String(omrade));
     const ursprDel = p => p.d || { metod: "Fångad", omrade: "" };
     ${rules}
-    Object.assign(this, { orderVikt, orderAntal, klumpAv, orderRadHinder });`, context);
+    Object.assign(this, { orderVikt, orderAntal, klumpAv, orderRadHinder, orderAnnanArtikel });`, context);
   return context as unknown as Api;
 }
 const rad = (over: Record<string, unknown>) => ({ rad_id: "r", sku: "SI-001-3HG", namn: "Senapssill 3hg burk", enhet: "st", bestallt: 93, packat: 0, vikt_per_st_kg: 0.3, status: "Ny", ...over });
@@ -77,7 +78,7 @@ describe("Hela ordern till etikettverktyget", () => {
 });
 
 describe("Hela ordern: förifylld vikt, klumprader och hinder", () => {
-  const { orderVikt, orderAntal, klumpAv, orderRadHinder } = api();
+  const { orderVikt, orderAntal, klumpAv, orderRadHinder, orderAnnanArtikel } = api();
   it("förifyller vikten enligt beställningens regler och inget annat", () => {
     expect(orderVikt(rad({}))).toBe(27900);
     expect(orderVikt(rad({ sku: "SI-001-2HG", bestallt: 110, vikt_per_st_kg: 0.2 }))).toBe(22000);
@@ -99,6 +100,23 @@ describe("Hela ordern: förifylld vikt, klumprader och hinder", () => {
     expect(klumpAv(rad({}), "Senapssill", o)).toEqual({ rad: "Senapssill 3hg burk, 93 st", till: "Till Fiskskaldjur Zollikon, order V51" });
     expect(klumpAv(rad({ enhet: "kg", namn: "Skagenröra" }), "Skagenröra", o).rad).toBe("");
     expect(klumpAv(rad({ enhet: "kg", namn: "Skagenröra lösvikt" }), "Skagenröra", o).rad).toBe("Skagenröra lösvikt");
+  });
+  it("utelämnar namnet även när etiketten heter orderradens namn följt av lösvikt", () => {
+    const o = { butik: "Fiskskaldjur Zollikon", vecka: "V51" };
+    expect(klumpAv(rad({ enhet: "kg", namn: "Skagenröra" }), "Skagenröra lösvikt", o).rad).toBe("");
+    expect(klumpAv(rad({ enhet: "kg", namn: "Skagenröra" }), "Lyxskagenröra lösvikt", o).rad).toBe("Skagenröra");
+    expect(klumpAv(rad({ enhet: "st", namn: "Aioli 4kg hink", bestallt: 2 }), "Aioli 4kg hink lösvikt", o).rad).toBe("Aioli 4kg hink, 2 st");
+  });
+  it("känner igen en etikett för en annan artikel än orderraden", () => {
+    for (const [radSku, etikett] of [["KK-013-3HG", "KK-013"], ["KK-006-4KG", "KK-006-LOS"], ["FS-012-10KG", "FS-012-KG"], ["KK-029", "KK-029-KG"]]) expect(orderAnnanArtikel(radSku, etikett)).toBe(false);
+    for (const [radSku, etikett] of [["KK-019-SKA-250G", "KK-019-LYX-LOS"], ["FS-001-ROK-1KG", "FS-001"], ["FS-027-HEL-12-ST", "FS-027"]]) expect(orderAnnanArtikel(radSku, etikett)).toBe(true);
+    // Viktledet tas bara bort en gång.
+    expect(orderAnnanArtikel("KK-013-3HG-LOS", "KK-013")).toBe(true);
+  });
+  it("förkryssar aldrig en annan artikel och låter Markera alla hoppa över den", () => {
+    expect(html).toContain('ta: !!p && !annan && rad.status !== "Ej tillgänglig"');
+    expect(html).toContain('r.ta = e.target.id === "o-alla" && !!r.p && !r.annan;');
+    expect(html).toContain('<span class="partivarn">Annan artikel än orderraden. Kontrollera innan du kryssar i.</span>');
   });
   it("hindrar rader utan etikett, vikt, parti eller bekräftelse", () => {
     const sas = { id: "KK-010", grp: "sas" }, fisk = { id: "FS-001-RYG", grp: "fisk", art: "Torsk" };
