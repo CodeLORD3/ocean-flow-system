@@ -22,6 +22,23 @@ export function missingDeclarations(rows: Declaration[]) {
   return rows.filter(p => p.active && !p.declaration_not_required && !p.ingredients_text?.trim());
 }
 
+const WEIGHT_PART = /-(?:LOS|KG|ST|\d+(?:[.,]\d+)?(?:HG|KG|G))$/i;
+const isLoose = (p: Declaration) => /-LOS$/i.test(p.sku || "") || /\blösvikt\b/i.test(p.name || "");
+/** Artikelnumret utan avslutande viktled: KK-019-SKA-250G blir KK-019-SKA. */
+export const labelStem = (sku: string) => sku.replace(WEIGHT_PART, "");
+
+/** Lösvikt först, annars huvudprodukten. En lösvikt utan egen förteckning ärver huvudproduktens. */
+function familyLabel(root: Declaration, members: Declaration[], familySku: string | null, rootSku: string | null, aliases: (string | null)[]) {
+  const loose = members.find(isLoose);
+  const selected = loose && !loose.ingredients_text?.trim() && root.ingredients_text?.trim()
+    ? { ...loose, ingredients_text: root.ingredients_text, allergens: root.allergens, may_contain: root.may_contain,
+        sub_ingredients_missing: root.sub_ingredients_missing, effective_source: root.effective_source, ingredients_checked_at: root.ingredients_checked_at }
+    : loose || root;
+  // label_root_sku: familjen som etiketten kom ifrån, så att dess hållbarhetstak följer med en utbruten sort.
+  return { ...selected, label_family_sku: familySku || selected.sku, label_root_sku: rootSku || familySku || selected.sku,
+    label_alias_skus: [...new Set(aliases)].filter(Boolean) };
+}
+
 /** Presentation only: select loose weight, otherwise the parent, without changing product data. */
 export function labelDeclarations(rows: Declaration[]) {
   const byId = new Map(rows.map(p => [p.id, p]));
@@ -31,7 +48,7 @@ export function labelDeclarations(rows: Declaration[]) {
     let root = p;
     const seen = new Set([p.id]);
     // Cooking, filleting and other product forms are not packaging-weight variants.
-    const weightVariant = /-(?:LOS|KG|ST|\d+(?:[.,]\d+)?(?:HG|KG|G))$/i.test(p.sku) || /\blösvikt\b/i.test(p.name || "");
+    const weightVariant = WEIGHT_PART.test(p.sku) || /\blösvikt\b/i.test(p.name || "");
     while (weightVariant && root.parent_product_id && !seen.has(root.parent_product_id)) {
       const parent = byId.get(root.parent_product_id);
       if (!parent?.id) break;
@@ -43,15 +60,30 @@ export function labelDeclarations(rows: Declaration[]) {
     family.members.push(p);
     families.set(key, family);
   }
-  return [...families.values()].map(({ root, members }) => {
-    const loose = members.find(p => /-LOS$/i.test(p.sku || "") || /\blösvikt\b/i.test(p.name || ""));
-    // A loose-weight label without its own list inherits the family's declaration.
-    const selected = loose && !loose.ingredients_text?.trim() && root.ingredients_text?.trim()
-      ? { ...loose, ingredients_text: root.ingredients_text, allergens: root.allergens, may_contain: root.may_contain,
-          sub_ingredients_missing: root.sub_ingredients_missing, effective_source: root.effective_source, ingredients_checked_at: root.ingredients_checked_at }
-      : loose || root;
-    return { ...selected, label_family_sku: root.sku || selected.sku,
-      label_alias_skus: [...new Set([root.sku, ...members.map(p => p.sku)])].filter(Boolean) };
+  return [...families.values()].flatMap(({ root, members }) => {
+    // Sorter under samma rot (Lyx-paté, Skaldjurspaté) är olika varor. En sort bryts ut till en egen etikett när den har
+    // en egen lösvikt och familjens valda lösvikt hör till en annan sort, eller när kategorin skiljer sig från rotens.
+    const stemOf = (p: Declaration) => labelStem(p.sku || "").toUpperCase();
+    const rootSku = (root.sku || "").toUpperCase();
+    const chosen = members.find(isLoose);
+    const stems = new Map<string, Declaration[]>();
+    for (const member of members) {
+      if (member.id === root.id || stemOf(member) === rootSku) continue;
+      stems.set(stemOf(member), [...(stems.get(stemOf(member)) || []), member]);
+    }
+    const out = new Set<Declaration>();
+    const labels = [];
+    for (const [stem, group] of stems) {
+      const ownLoose = group.some(isLoose) && !!chosen && stemOf(chosen) !== stem;
+      if (!ownLoose && !group.some(p => (p.category || "") !== (root.category || ""))) continue;
+      const sorted = [...group].sort((a, b) => (a.sku || "").localeCompare(b.sku || ""));
+      sorted.forEach(p => out.add(p));
+      labels.push(familyLabel(sorted[0], sorted, labelStem(sorted[0].sku || ""), root.sku, sorted.map(p => p.sku)));
+    }
+    // Members keep their original order so the root family picks the same label as before.
+    const rest = members.filter(p => !out.has(p));
+    if (rest.length) labels.unshift(familyLabel(root, rest, root.sku, root.sku, [root.sku, ...rest.map(p => p.sku)]));
+    return labels;
   });
 }
 export function declarationCounts(rows: Declaration[]) {
