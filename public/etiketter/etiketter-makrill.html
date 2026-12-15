@@ -120,6 +120,25 @@ body.inbyggd #exp,body.inbyggd #imp{display:none}
 .partiruta{border:1px solid #c9c4b8;background:#f6f4ee;border-radius:6px;padding:8px 10px;margin:0 0 10px;font-size:13px}
 .partivarn{color:#8a4b00;font-weight:700}
 .partisaknas{color:#b00020;font-weight:700}
+/* ---------- HELA ORDERN (panel i .app, skrivs aldrig ut) ---------- */
+#orderpanel{max-width:1184px}
+.overkt{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:0 0 6px}
+.overkt input[type=date]{padding:6px 8px;border:1px solid #c9c4b8;border-radius:6px;background:#fff}
+.orad{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:flex-start;padding:9px 0;border-top:1px solid #e6e2d9;font-size:13px}
+.orad>input[type=checkbox]{flex:none;margin-top:3px}
+.orad small{color:#6b767b;font-size:11px}
+.o-namn{flex:1 1 190px;min-width:0}
+.o-eti{flex:1 1 190px;min-width:0}
+.o-falt{flex:2 1 300px;min-width:0;display:flex;flex-wrap:wrap;gap:6px 10px}
+.o-falt label{display:flex;flex-direction:column;font-size:11px;color:#49565c;min-width:0}
+.o-falt input,.o-falt select,.o-parti select{padding:5px 7px;border:1px solid #c9c4b8;border-radius:6px;background:#fff}
+.o-falt input[data-f=vikt]{width:110px}
+.o-falt input[data-f=antalEt]{width:70px}
+.o-parti{flex:1 1 100%;min-width:0;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.o-parti select{flex:1 1 260px;min-width:0;max-width:100%}
+.o-status{flex:1 1 100%;min-width:0;font-weight:700}
+.o-status.klar{color:#1f6e43}.o-status.hinder{color:#b00020}
+.lank{border:0;background:none;padding:0;color:#1f4d6b;text-decoration:underline;cursor:pointer}
 @media print{
   body{background:#fff}
   body:not(.korr) .app{display:none}
@@ -606,7 +625,7 @@ const UTAN_REDSKAP = ["FS-010-KOT"];
 <div class="app">
   <aside class="sid">
     <header>
-      <h1>Etiketter · Zebra ZD421</h1>
+      <h1 id="skrivarrubrik">Etiketter · Zebra ZD421</h1>
       <p class="bro" id="brostatus" hidden></p>
       <input type="search" id="sok" placeholder="Sök namn eller artikelnummer">
       <div class="flikar" id="flikar"></div>
@@ -618,6 +637,7 @@ const UTAN_REDSKAP = ["FS-010-KOT"];
     </footer>
   </aside>
   <main>
+    <div class="ruta" id="orderpanel" hidden></div>
     <div class="rad">
       <div class="kol">
         <div class="ruta">
@@ -640,6 +660,7 @@ const UTAN_REDSKAP = ["FS-010-KOT"];
             <label>Livsmedelsföretag</label><div id="ftg"></div>
             <label for="nr">Godkännandenummer</label><input type="text" id="nr" inputmode="numeric">
             <label for="format">Etikett i skrivaren</label><select id="format"><option value="dymo-104x159">DYMO S0904980, 104 × 159 mm</option><option value="brother-102x105">Brother 102 × 105 mm (Tingstad)</option></select>
+            <label for="enhetformat">Skrivare på den här datorn</label><select id="enhetformat"><option value="">Samma som ovan (Zebra ZD421)</option><option value="brother-ql800-62x100">Brother QL-800, 62 mm rulle (DK-22205)</option></select>
             <label for="fork">Förkortning i ovalen</label><select id="fork"><option value="EU">EU (gäller sedan 2024)</option><option value="EG">EG (får användas till och med 2028-12-31)</option></select>
             <label for="ejm">Märke på sammansatt</label><label style="color:inherit"><input type="checkbox" id="ejm"> Skriv ut såser, röror och färdigmat utan identifieringsmärke</label>
             <label for="unv">Näringsdeklaration</label><label style="color:inherit"><input type="checkbox" id="unv"> Undantaget för små mängder gäller oss (bilaga V punkt 19)</label>
@@ -730,7 +751,7 @@ const BRO = (() => {
       (d.article_edits || []).forEach(r => { if (r.data) S.art[r.article_id] = r.data; });
       sparat = bild(rader());
       const reg = (d.settings || []).find(r => r.key === "register_version");
-      return { anvandare: d.user || null, registerversion: reg ? reg.value : null, parti: d.parti || null };
+      return { anvandare: d.user || null, registerversion: reg ? reg.value : null, parti: d.parti || null, order: d.order || null, enhet: d.enhet || null };
     },
     /* Lägger hela etikettregistret i databasen när produktdata.js har ändrats sedan sist. */
     async synkaRegister(lista, version) {
@@ -739,6 +760,8 @@ const BRO = (() => {
     },
     logga(rad) { anropa("logga", { rad }).catch(e => status("Utskriften loggades inte: " + e.message, true)); },
     oppnaProdukt(id) { anropa("oppna_produkt", { product_id: id || null }).catch(e => status(e.message, true)); },
+    /* Skrivaren på den här datorn sparas av värdsidan i webbläsaren, aldrig i label_settings. */
+    enhetSpara(format) { anropa("enhet_spara", { format }).catch(e => status("Skrivarvalet sparades inte: " + e.message, true)); },
     partier(o) { return anropa("partier", o); },
     parti(id) { return anropa("parti", { lot_id: id }); },
     oppnaParti(id) { anropa("oppna_parti", { lot_id: id }).catch(e => status(e.message, true)); }
@@ -819,6 +842,8 @@ function kopplaDeklarationer(rows) {
   });
   ETIKETTPRODUKTER = kvar.concat(kopplade).sort((a,b) => ORDNING.indexOf(a.grp)-ORDNING.indexOf(b.grp) || a.namn.localeCompare(b.namn,"sv") || a.id.localeCompare(b.id));
 }
+/* Etiketten för ett artikelnummer: artikelns egen etikett eller en etikett som har numret som alias. */
+const hittaEtikett = sku => synligaProdukter().find(p => p.id === sku || (p.alias || []).includes(sku));
 const deklarationSaknas = p => !!GRP[p.grp].ingr && !ingrAv(p).trim();
 const betAv = p => { const f = famAv(p); return (typeof f.bet === "string" ? f.bet : (p.bet || "")).trim(); };
 /* Tillfälliga hållbarhetstak, beslut Baldvin 2026-12-11, åtgärdsplan till miljöförvaltningen Göteborg (dnr 2026-27830).
@@ -937,6 +962,8 @@ function etikett(p, o) {
   if (vikt) h += '<div class="vikt"><span>Nettovikt</span><b style="font-size:' + (sifferhojd(vikt) * 1.1 / 0.716).toFixed(2) + 'mm">' + viktText(vikt) + "</b>" +
     (avr ? "<span>Avrunnen vikt <b>" + viktText(Math.round(vikt * avr / 100)) + "</b></span>" : "") + "</div>";
   else h += '<div class="vikt"><span>Nettovikt</span><i class="linje"></i></div>';
+  /* Hela ordern: vad klumpen innehåller och vart den ska. Utan o.klump är etiketten oförändrad. */
+  if (o.klump) { if (o.klump.rad) h += "<p><b>" + esc(o.klump.rad) + "</b></p>"; if (o.klump.till) h += "<p>" + esc(o.klump.till) + "</p>"; }
   const har = p.alg || p.erp || [];
   const kan = (p.kan || []).filter(k => !har.includes(k) && !(p.saknarAlg || []).includes(k));
   if (!g.ingr || ingr) {
@@ -960,19 +987,31 @@ function etikett(p, o) {
   el.innerHTML = h;
   return el;
 }
-/* Valbart format (S.format, sparas i inställningen "foretag"). Etiketten ritas i bredden ETI_B/k mm och skalas med k, så att text, logotyp, oval, QR, linjer och marginaler växer lika mycket. */
-const FORMAT = { "dymo-104x159": { b: 104, h: 159, namn: "DYMO S0904980, 104 × 159 mm" }, "brother-102x105": { b: 102, h: 105, namn: "Brother 102 × 105 mm (Tingstad)" } };
+/* Valbart format. S.format är den gemensamma inställningen ("foretag") och är alltid ett Zebra-format. Datorns eget val (ENHET) gäller före och sparas aldrig i label_settings.
+   Etiketten ritas i bredden ETI_B/k mm och skalas med k, så att text, logotyp, oval, QR, linjer och marginaler växer lika mycket. */
+const FORMAT = { "dymo-104x159": { b: 104, h: 159, namn: "DYMO S0904980, 104 × 159 mm", skrivare: "Zebra ZD421" }, "brother-102x105": { b: 102, h: 105, namn: "Brother 102 × 105 mm (Tingstad)", skrivare: "Zebra ZD421" },
+  "brother-ql800-62x100": { b: 62, h: 100, namn: "Brother QL-800, 62 mm löpande rulle (DK-22205), 62 × 100 mm", skrivare: "Brother QL-800" } };
+const GLOBALA_FORMAT = ["dymo-104x159", "brother-102x105"], ENHETSFORMAT = ["brother-ql800-62x100"];
+let ENHET = "";
+const enhetFormat = () => { const v = INBYGGD ? ENHET : S.enhetFormat; return ENHETSFORMAT.includes(v) ? v : ""; };
+const gallandeFormat = () => enhetFormat() || S.format;
 let ETI_B = 104, ETI_H = 159, NOFIT = "";
 const mattText = () => ETI_B + " × " + ETI_H + " mm";
+const skrivare = () => FORMAT[gallandeFormat()].skrivare;
 function satFormat() {
-  if (!FORMAT[S.format]) S.format = "dymo-104x159";
-  const f = FORMAT[S.format]; ETI_B = f.b; ETI_H = f.h;
+  if (!GLOBALA_FORMAT.includes(S.format)) S.format = "dymo-104x159";
+  const id = gallandeFormat(), f = FORMAT[id]; ETI_B = f.b; ETI_H = f.h;
   NOFIT = "Texten får inte plats på en etikett på " + mattText() + ". Korta texten innan utskrift.";
   document.documentElement.style.setProperty("--eti-b", ETI_B + "mm");
   document.documentElement.style.setProperty("--eti-h", ETI_H + "mm");
   const sid = document.querySelector("#sidstorlek"); if (sid && !document.body.classList.contains("korr")) sid.textContent = "@page{size:" + ETI_B + "mm " + ETI_H + "mm;margin:0}";
-  const hj = document.querySelector("#skrivhj"); if (hj) hj.textContent = "Skrivare: Zebra ZD421. Etikett: " + f.namn + ". Välj samma etikettstorlek i skrivarens inställningar. Skala 100 %, inga marginaler.";
+  const hj = document.querySelector("#skrivhj"); if (hj) hj.textContent = id === "brother-ql800-62x100"
+    ? "Skrivare: Brother QL-800. Rulle: 62 mm löpande (DK-22205). Välj pappersstorlek 62 mm med längd 100 mm i utskriftsdialogen. Skala 100 %, inga marginaler."
+    : "Skrivare: " + f.skrivare + ". Etikett: " + f.namn + ". Välj samma etikettstorlek i skrivarens inställningar. Skala 100 %, inga marginaler.";
+  const ru = document.querySelector("#skrivarrubrik"); if (ru) ru.textContent = "Etiketter · " + f.skrivare;
+  document.title = "Etiketter · " + f.skrivare;
   const v = document.querySelector("#format"); if (v) v.value = S.format;
+  const e = document.querySelector("#enhetformat"); if (e) e.value = enhetFormat();
 }
 satFormat();
 const FAKTORER = [1.6, 1.55, 1.5, 1.45, 1.4, 1.35, 1.3, 1.25, 1.2, 1.15, 1.1, 1.05, 1, 0.95, 0.9];
@@ -1047,6 +1086,11 @@ function harInlevereradProdukt(p, rader) {
   const skus = [p.id, ...(p.alias || [])];
   return (rader || []).some(r => skus.includes(r.sku) || r.sammaArt);
 }
+/* Texten för ett parti i en väljare (redan escapad). Delas av vanliga sidan och hela ordern. */
+const partiText = r => esc(r.nr) + " · " + esc(r.produkt || "") +
+  (r.leverantor ? " · " + esc(r.leverantor) : "") + " · saldo " + esc(r.saldo == null ? "0" : String(r.saldo).replace(".", ",")) + " kg" + (r.bastFore ? " · bäst före " + esc(r.bastFore) : "") +
+  (r.lager?.length ? " · " + r.lager.map(esc).join(", ") : "") +
+  (r.sammaArt ? " · samma art" : "") + (r.test ? ' · Testregistrering' : "");
 function ritaPartilista() {
   const el = $("#f-partilista"); if (!el) return;
   if (PARTILISTA.fel) { el.innerHTML = '<p class="partisaknas" style="margin:0">' + esc(PARTILISTA.fel) + "</p>"; return; }
@@ -1054,10 +1098,7 @@ function ritaPartilista() {
   const sokning = String(F.partisok || "").trim();
   if (!PARTILISTA.rader.length) { el.innerHTML = '<p class="partisaknas" style="margin:0">' + (sokning ? "Inga inlevererade partier matchar sökningen." : "Produkten är inte inlevererad i något tillgängligt lager.") + '</p>'; return; }
   const saknas = !sokning && !harInlevereradProdukt(valtP(), PARTILISTA.rader);
-  el.innerHTML = (saknas ? '<p class="partisaknas" style="margin:0 0 6px">Produkten är inte inlevererad i något tillgängligt lager.</p>' : '') + '<select id="f-partival" aria-label="Välj registrerat parti" style="width:100%;min-width:0"><option value="">Välj parti (' + PARTILISTA.rader.length + ')</option>' + PARTILISTA.rader.map(r => '<option value="' + esc(r.id) + '"' + (lotAv()?.id === r.id ? ' selected' : '') + '>' + esc(r.nr) + " · " + esc(r.produkt || "") +
-    (r.leverantor ? " · " + esc(r.leverantor) : "") + " · saldo " + esc(r.saldo == null ? "0" : String(r.saldo).replace(".", ",")) + " kg" + (r.bastFore ? " · bäst före " + esc(r.bastFore) : "") +
-    (r.lager?.length ? " · " + r.lager.map(esc).join(", ") : "") +
-    (r.sammaArt ? " · samma art" : "") + (r.test ? ' · Testregistrering' : "") + "</option>").join("") + '</select>';
+  el.innerHTML = (saknas ? '<p class="partisaknas" style="margin:0 0 6px">Produkten är inte inlevererad i något tillgängligt lager.</p>' : '') + '<select id="f-partival" aria-label="Välj registrerat parti" style="width:100%;min-width:0"><option value="">Välj parti (' + PARTILISTA.rader.length + ')</option>' + PARTILISTA.rader.map(r => '<option value="' + esc(r.id) + '"' + (lotAv()?.id === r.id ? ' selected' : '') + '>' + partiText(r) + "</option>").join("") + '</select>';
 }
 function valjParti(id) {
   const p = valtP(); if (!p || !id) return Promise.resolve();
@@ -1106,23 +1147,206 @@ function hinder(p) {
     if (!v.ut.length) return "Fyll i vikten i gram för varje förpackning, en per rad.";
     if (v.ut.length > 200) return "Högst 200 förpackningar per utskrift.";
   } else if (!o.vikt) return "Fyll i vägd nettovikt i gram.";
+  const h = ursprHinder(p, { L: lotAv(), bekr: !!F.omrok, metod: o.metod, omrade: o.omrade, redskap: o.redskap });
+  return h ? h[1] : "";
+}
+/* ---------- Ursprungsregler, gemensamma för vanliga sidan och hela ordern ----------
+   u = { L: valt parti eller null, bekr: bekräftat mot följesedeln, metod, omrade, redskap }. Svar: null eller [kod, text]. */
+function ursprHinder(p, u) {
   if (kraverParti(p)) {
-    const L = lotAv();
-    if (!L) return "Välj parti före utskrift.";
-    const stopp = vild(p, L.metod || F.metod) ? L.stopp : L.stoppUtanRedskap;
-    if (stopp) return stopp;
-    if (!F.omrok) return "Bekräfta att art, område och redskap stämmer med följesedeln för partiet.";
-    return "";
+    const L = u.L;
+    if (!L) return ["parti", "Välj parti före utskrift."];
+    const stopp = vild(p, L.metod || u.metod) ? L.stopp : L.stoppUtanRedskap;
+    if (stopp) return ["stopp", stopp];
+    if (!u.bekr) return ["bekrafta", "Bekräfta att art, område och redskap stämmer med följesedeln för partiet."];
+    return null;
   }
   if (p.art && (p.grp === "fisk" || p.grp === "skaldjur" || p.grp === "gravat")) {
-    if (!o.omrade.trim()) return "Fyll i fångst- eller odlingsområde för partiet.";
-    if (o.metod === "Fångad i sötvatten" && !sotvattenOk(o.omrade)) return "Sötvattensfisk ska märkas med vattnets namn och land, till exempel ”Vänern, Sverige”.";
-    if (vild(p, o.metod) && !o.redskap) return "Välj redskap för partiet.";
+    if (!String(u.omrade || "").trim()) return ["manuell", "Fyll i fångst- eller odlingsområde för partiet."];
+    if (u.metod === "Fångad i sötvatten" && !sotvattenOk(u.omrade)) return ["manuell", "Sötvattensfisk ska märkas med vattnets namn och land, till exempel ”Vänern, Sverige”."];
+    if (vild(p, u.metod) && !u.redskap) return ["manuell", "Välj redskap för partiet."];
     /* Området är förifyllt ur Makrill ERP. Det ska stämmas av mot partiets följesedel, inte tryckas på rutin. */
-    if (vild(p, o.metod) && !F.omrok) return "Bekräfta att art, fångstområde och redskap stämmer med följesedeln för partiet.";
+    if (vild(p, u.metod) && !u.bekr) return ["manuell", "Bekräfta att art, fångstområde och redskap stämmer med följesedeln för partiet."];
   }
-  return "";
+  return null;
 }
+/* ---------- Hela ordern: rena regler ---------- */
+const VIKTSTORLEK = /-\d+(?:[.,]\d+)?(?:HG|KG|G)$/i;
+const enhetAv = rad => String(rad.enhet || "kg").trim().toLowerCase();
+/* Antal = packat om något är packat, annars beställt. */
+function orderAntal(rad) {
+  const packat = Number(rad.packat) || 0;
+  return packat > 0 ? { antal: packat, kalla: "packat" } : { antal: Number(rad.bestallt) || 0, kalla: "beställt" };
+}
+/* Förifylld nettovikt i gram, eller null när vikten ska vägas. Inget annat förifylls. */
+function orderVikt(rad) {
+  const a = orderAntal(rad).antal, e = enhetAv(rad), st = Number(rad.vikt_per_st_kg);
+  if (!(a > 0)) return null;
+  if (e === "kg") return Math.round(a * 1000);
+  if (e === "st" && st > 0 && VIKTSTORLEK.test(String(rad.sku || ""))) return Math.round(a * st * 1000);
+  return null;
+}
+const antalText = a => String(Math.round(Number(a) * 1000) / 1000).replace(".", ",");
+/* De två raderna som bara finns på orderns etiketter. */
+function klumpAv(rad, etikettNamn, order) {
+  const e = enhetAv(rad), namn = String(rad.namn || "");
+  return { rad: e === "st" ? namn + ", " + antalText(orderAntal(rad).antal) + " st" : (e === "kg" && namn === etikettNamn ? "" : namn),
+    till: "Till " + order.butik + ", order " + order.vecka };
+}
+/* Vad som hindrar en orderrad, utan kontrollen att texten ryms. Tom sträng betyder att inget hindrar. */
+function orderRadHinder(p, r) {
+  if (!p) return "Ingen etikett i registret.";
+  if (heltal(r.vikt, 1, 2000000) === null) return "Fyll i vikt i gram.";
+  if (heltal(r.antalEt, 1, 200) === null) return "Antal etiketter ska vara 1 till 200.";
+  const d = ursprDel(p);
+  const h = ursprHinder(p, { L: r.L, bekr: !!r.bekr, metod: d.metod, omrade: p.grp === "sill" ? "" : d.omrade, redskap: "" });
+  if (!h) return "";
+  return h[0] === "parti" ? "Välj parti." : h[0] === "stopp" ? h[1] : h[0] === "bekrafta" ? "Bekräfta partiet." : "Skriv ut raden från vanliga etikettsidan.";
+}
+/* ---------- Hela ordern: panelen ---------- */
+let ORDER = null, ORAD = [], ORDERDATUM = "", ORDERUTSKRIFT = null;
+/* Etikettens uppgifter för en orderrad, byggda som val(). niva 0 = båda klumpraderna, 1 = bara innehållet, 2 = ingen. */
+function orderO(r, niva) {
+  const p = r.p, d = ursprDel(p), L = kraverParti(p) ? r.L : null, metod = L ? (L.metod || d.metod) : d.metod;
+  const o = { pack: franIso(ORDERDATUM || isoIdag()), ord: r.ord, vikt: heltal(r.vikt, 1, 2000000), qr: L ? L.qr : null, lot: L ? L.nr : "",
+    redskap: L && vild(p, metod) ? (L.redskap || "") : "", redskap2: "", upptinad: "", metod, omrade: L ? (L.omrade || "") : (p.grp === "sill" ? "" : d.omrade) };
+  const k = klumpAv(r.rad, p.namn, ORDER);
+  if (niva === 0) o.klump = k; else if (niva === 1 && k.rad) o.klump = { rad: k.rad, till: "" };
+  return o;
+}
+/* Skalning per etikett. Ryms den inte prövas den utan mottagarraden och sedan helt utan klumprader. */
+function orderPass(r) {
+  const nyckel = [gallandeFormat(), r.p.id, heltal(r.vikt, 1, 2000000), r.ord, r.L ? r.L.id : ""].join("|");
+  if (r.passNyckel !== nyckel) {
+    r.passNyckel = nyckel; r.pass = null;
+    for (let n = 0; n < 3 && !r.pass; n++) { const f = faktor([() => etikett(r.p, orderO(r, n))]); if (f) r.pass = { f, niva: n }; }
+  }
+  return r.pass;
+}
+function orderHinder(r) {
+  const h = orderRadHinder(r.p, r);
+  if (h) return h;
+  return orderPass(r) ? "" : "Texten får inte plats på " + mattText() + ".";
+}
+const oradEl = r => document.querySelector('#orderpanel .orad[data-i="' + r.i + '"]');
+function orderInit(order) {
+  ORDER = order; ORDERDATUM = isoIdag();
+  ORAD = (order.rader || []).map((rad, i) => {
+    const p = hittaEtikett(rad.sku) || null, a = orderAntal(rad), g = orderVikt(rad);
+    return { i, rad, p, antal: a.antal, kalla: a.kalla, ta: !!p && rad.status !== "Ej tillgänglig", vikt: g === null ? "" : String(g), ord: p && p.kokdatum ? "Kokt" : "Förpackad",
+      antalEt: "1", partier: null, partifel: "", partiVal: "", L: null, bekr: false, utskriven: "" };
+  });
+  ritaOrder(); hamtaOrderPartier();
+}
+function ritaOrder() {
+  const el = $("#orderpanel"); el.hidden = false;
+  el.innerHTML = "<h2>Hela ordern</h2>" +
+    '<p style="margin:0 0 10px"><b>' + esc(ORDER.butik + " · order " + ORDER.vecka + " · leverans " + (ORDER.leveransdatum || "saknas") + " · " + ORAD.length + " rader") + "</b></p>" +
+    '<div class="overkt"><label for="o-datum">Datum på etiketterna</label><input type="date" id="o-datum" value="' + esc(ORDERDATUM) + '">' +
+    '<button type="button" class="knapp lj" id="o-alla">Markera alla</button><button type="button" class="knapp lj" id="o-inga">Avmarkera alla</button>' +
+    '<button type="button" class="knapp" id="o-skriv"></button></div>' +
+    '<p class="hj" style="margin:0 0 6px">Vikten är klumpens hela nettovikt i gram. Tomt fält betyder att raden ska vägas. Rader med hinder hoppas över och står kvar.</p>' +
+    '<div id="o-rader">' + ORAD.map(r => {
+      const p = r.p;
+      return '<div class="orad" data-i="' + r.i + '">' +
+        '<input type="checkbox" data-f="ta" aria-label="Ta med ' + esc(r.rad.namn || "") + '"' + (r.ta ? " checked" : "") + (p ? "" : " disabled") + ">" +
+        '<div class="o-namn"><b>' + esc(r.rad.namn || "") + "</b> <small>" + esc(r.rad.sku || "") + "</small><br>" + esc(antalText(r.antal) + " " + enhetAv(r.rad) + ", " + r.kalla) + "</div>" +
+        '<div class="o-eti">' + (p ? "Etikett: " + esc(p.namn) + " <small>" + esc(p.id) + '</small> <button type="button" class="lank" data-visa>Visa</button>' : '<span class="partisaknas">Ingen etikett i registret</span>') + "</div>" +
+        (p ? '<div class="o-falt"><label>Nettovikt (gram)<input type="number" data-f="vikt" min="1" max="2000000" step="1" value="' + esc(r.vikt) + '" placeholder="väg och fyll i"></label>' +
+          '<label>Ord på etiketten<select data-f="ord">' + alt(["Förpackad", "Tillverkad", "Kokt"], r.ord) + "</select></label>" +
+          '<label>Antal etiketter<input type="number" data-f="antalEt" min="1" max="200" step="1" value="' + esc(r.antalEt) + '"></label></div>' : "") +
+        (p && kraverParti(p) ? '<div class="o-parti"></div>' : "") +
+        '<div class="o-status"></div></div>';
+    }).join("") + "</div>";
+  ORAD.forEach(r => { ritaOrderParti(r); uppdOrderRad(r); });
+  uppdOrderKnapp();
+}
+function ritaOrderParti(r) {
+  const rad = oradEl(r), el = rad && rad.querySelector(".o-parti"); if (!el) return;
+  if (r.partifel) { el.innerHTML = '<span class="partisaknas">' + esc(r.partifel) + "</span>"; return; }
+  if (!r.partier) { el.innerHTML = '<span class="hj" style="margin:0">Hämtar partier …</span>'; return; }
+  if (!r.partier.length) { el.innerHTML = '<span class="partisaknas">Produkten är inte inlevererad i något tillgängligt lager.</span>'; return; }
+  const stopp = r.L ? (vild(r.p, r.L.metod || ursprDel(r.p).metod) ? r.L.stopp : r.L.stoppUtanRedskap) : null;
+  el.innerHTML = '<select data-f="parti" aria-label="Välj registrerat parti för ' + esc(r.rad.namn || "") + '"><option value="">Välj parti (' + r.partier.length + ")</option>" +
+    r.partier.map(x => '<option value="' + esc(x.id) + '"' + (r.partiVal === x.id ? " selected" : "") + ">" + partiText(x) + "</option>").join("") + "</select>" +
+    '<label><input type="checkbox" data-f="bekr"' + (r.bekr ? " checked" : "") + (r.L && !stopp ? "" : " disabled") + "> Stämmer med följesedeln</label>" +
+    (stopp ? '<button type="button" class="knapp lj" data-oppna-parti="' + esc(r.L.id) + '">Öppna partiet</button>' : "");
+}
+function uppdOrderRad(r) {
+  const rad = oradEl(r), el = rad && rad.querySelector(".o-status"); if (!el) return;
+  const h = orderHinder(r);
+  el.textContent = h || (r.utskriven ? "Utskriven " + r.utskriven : "Klar");
+  el.className = "o-status " + (h ? "hinder" : "klar");
+}
+const orderKlara = () => ORAD.filter(r => r.ta && !orderHinder(r));
+function uppdOrderKnapp() {
+  const b = $("#o-skriv"); if (!b) return;
+  b.textContent = "Skriv ut alla klara (" + orderKlara().reduce((n, r) => n + heltal(r.antalEt, 1, 200), 0) + " etiketter)";
+}
+/* Partiet hämtas som på vanliga sidan. Bekräftelsen släpps alltid när partiet byts. */
+function valjOrderParti(r, id) {
+  r.partiVal = id || ""; r.L = null; r.bekr = false; r.utskriven = "";
+  const klar = () => { ritaOrderParti(r); uppdOrderRad(r); uppdOrderKnapp(); };
+  if (!id) { klar(); return Promise.resolve(); }
+  return BRO.parti(id).then(L => { if (r.partiVal === id) r.L = L; }).catch(e => { if (r.partiVal === id) { r.partiVal = ""; alert("Partiet kunde inte hämtas: " + e.message); } }).then(klar);
+}
+/* Partierna hämtas en rad i taget när panelen öppnas. Ett parti väljs bara när exakt ett har radens egna artikelnummer. */
+async function hamtaOrderPartier() {
+  const order = ORDER;
+  for (const r of ORAD) {
+    if (ORDER !== order) return;
+    const p = r.p; if (!p || !kraverParti(p)) continue;
+    const skus = [p.id, ...(p.alias || [])];
+    try {
+      r.partier = (await BRO.partier({ q: "", latin: p.latin || "", art: p.art || "", skus })) || [];
+      const egna = r.partier.filter(x => skus.includes(x.sku));
+      if (!r.partiVal && egna.length === 1) { await valjOrderParti(r, egna[0].id); continue; }
+    } catch (e) { r.partifel = e.message; }
+    ritaOrderParti(r); uppdOrderRad(r); uppdOrderKnapp();
+  }
+}
+/* Alla klara rader i en utskrift: en sida per etikett, alla i det gällande formatet. */
+function skrivOrder() {
+  ORAD.forEach(r => { r.passNyckel = null; });
+  const klara = orderKlara();
+  ORAD.forEach(uppdOrderRad); uppdOrderKnapp();
+  if (!klara.length) { alert("Ingen ikryssad orderrad är klar för utskrift."); return; }
+  const n = klara.reduce((a, r) => a + heltal(r.antalEt, 1, 200), 0);
+  if (!confirm("Skriva ut " + n + " etiketter för " + klara.length + " orderrader?")) return;
+  const u = $("#utskrift"); u.innerHTML = "";
+  klara.forEach(r => {
+    const o = orderO(r, r.pass.niva), kopior = heltal(r.antalEt, 1, 200);
+    for (let i = 0; i < kopior; i++) u.appendChild(arkAv(etikett(r.p, o), r.pass.f));
+    if (INBYGGD) BRO.logga({ article_id: r.p.id, copies: kopior, weight_g: o.vikt, details: JSON.parse(JSON.stringify(Object.assign({}, o, { qr: null, klump: true, order_id: ORDER.id, order_rad_id: r.rad.rad_id }, o.lot && r.L ? { parti_id: r.L.id, parti: r.L.nr } : {}))) });
+  });
+  $("#sidstorlek").textContent = "@page{size:" + ETI_B + "mm " + ETI_H + "mm;margin:0}";
+  /* Flaggan låter beforeprint lämna utskriftsytan orörd och afterprint märka raderna i stället för att tömma formuläret. */
+  ORDERUTSKRIFT = klara;
+  window.print();
+}
+$("#orderpanel").addEventListener("input", e => {
+  if (e.target.id === "o-datum") { ORDERDATUM = e.target.value || isoIdag(); ORAD.forEach(r => { r.utskriven = ""; uppdOrderRad(r); }); return; }
+  const el = e.target.closest(".orad"), f = e.target.dataset.f; if (!el || !f || f === "parti") return;
+  const r = ORAD[+el.dataset.i];
+  if (f === "ta") r.ta = e.target.checked;
+  else { r[f] = e.target.type === "checkbox" ? e.target.checked : e.target.value; r.utskriven = ""; }
+  uppdOrderRad(r); uppdOrderKnapp();
+});
+$("#orderpanel").addEventListener("change", e => {
+  const el = e.target.closest(".orad"); if (el && e.target.dataset.f === "parti") valjOrderParti(ORAD[+el.dataset.i], e.target.value);
+});
+$("#orderpanel").addEventListener("click", e => {
+  if (e.target.id === "o-skriv") { skrivOrder(); return; }
+  if (e.target.id === "o-alla" || e.target.id === "o-inga") {
+    ORAD.forEach(r => { r.ta = e.target.id === "o-alla" && !!r.p; const c = oradEl(r).querySelector('[data-f="ta"]'); if (c) c.checked = r.ta; });
+    uppdOrderKnapp(); return;
+  }
+  const el = e.target.closest(".orad"); if (!el) return;
+  const r = ORAD[+el.dataset.i];
+  if (e.target.dataset.oppnaParti) { BRO.oppnaParti(e.target.dataset.oppnaParti); return; }
+  /* Visa: samma produkt i vanliga sidan under, med radens vikt förifylld. */
+  if (e.target.hasAttribute("data-visa") && r.p) { valj(r.p.id); F.vikt = r.vikt; ritaForm(); ritaForhand(); ritaAnm(); $("#rubrik").scrollIntoView(); }
+});
 
 function ritaFlikar() {
   $("#flikar").innerHTML = [["alla", "Alla"]].concat(ORDNING.map(k => [k, GRP[k].namn])).map(([k, t]) =>
@@ -1288,7 +1512,13 @@ satFormat();
 $("#ftg").textContent = KONFIG.foretag + ", " + KONFIG.adress;
 const omStat = () => { spara(); ritaLista(); ritaAnm(); ritaForhand(); };
 $("#nr").addEventListener("input", e => { S.nr = e.target.value; omStat(); });
-$("#format").addEventListener("change", e => { S.format = e.target.value; satFormat(); $("#utskrift").innerHTML = ""; omStat(); });
+$("#format").addEventListener("change", e => { S.format = e.target.value; satFormat(); $("#utskrift").innerHTML = ""; omStat(); ORAD.forEach(uppdOrderRad); uppdOrderKnapp(); });
+/* Skrivaren på den här datorn. Inbyggt sparar värdsidan valet i webbläsaren; fristående ligger det i den lokala posten. Aldrig i label_settings. */
+$("#enhetformat").addEventListener("change", e => {
+  const v = ENHETSFORMAT.includes(e.target.value) ? e.target.value : "";
+  if (INBYGGD) { ENHET = v; BRO.enhetSpara(v); } else { S.enhetFormat = v; spara(); }
+  satFormat(); $("#utskrift").innerHTML = ""; ritaForhand(); ORAD.forEach(uppdOrderRad); uppdOrderKnapp();
+});
 $("#fork").addEventListener("change", e => { S.fork = e.target.value; omStat(); });
 $("#ejm").addEventListener("change", e => { S.ejMarke = e.target.checked; omStat(); });
 $("#unv").addEventListener("change", e => { S.undantagNV = e.target.checked; omStat(); });
@@ -1324,6 +1554,7 @@ function forbered() {
   return k;
 }
 $("#skriv").addEventListener("click", () => {
+  ORDERUTSKRIFT = null;
   const p = valtP(); if (!p) return;
   const fel = hinder(p);
   if (fel) { alert(fel); return; }
@@ -1347,10 +1578,20 @@ $("#skriv").addEventListener("click", () => {
 /* Utskrift via webbläsarens meny eller Cmd+P ska ge den valda produkten, aldrig en gammal etikett. */
 window.addEventListener("beforeprint", () => {
   if (document.body.classList.contains("korr")) return;
+  /* Orderutskrift: utskriftsytan är redan fylld med orderns etiketter. */
+  if (ORDERUTSKRIFT) return;
   const p = valtP();
   if (p && !hinder(p)) forbered(); else $("#utskrift").innerHTML = "";
 });
-window.addEventListener("afterprint", () => { if (!document.body.classList.contains("korr")) { $("#utskrift").innerHTML = ""; F.vikt = ""; F.vikter = ""; ritaForm(); ritaForhand(); ritaAnm(); } });
+window.addEventListener("afterprint", () => {
+  /* Efter en orderutskrift töms bara utskriftsytan och raderna märks. Formuläret under lämnas som det var. */
+  if (ORDERUTSKRIFT) {
+    const rader = ORDERUTSKRIFT, t = new Date().toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
+    ORDERUTSKRIFT = null; $("#utskrift").innerHTML = "";
+    rader.forEach(r => { r.utskriven = t; uppdOrderRad(r); });
+    return;
+  }
+  if (!document.body.classList.contains("korr")) { $("#utskrift").innerHTML = ""; F.vikt = ""; F.vikter = ""; ritaForm(); ritaForhand(); ritaAnm(); } });
 
 /* ---------- Förhandsgranskning: alla etiketter på A4 ---------- */
 function korrektur(bara) {
@@ -1359,7 +1600,7 @@ function korrektur(bara) {
   $("#sidstorlek").textContent = "@page{size:A4;margin:8mm}";
   const k = $("#korr"), ant = { gron: 0, gul: 0, rod: 0 };
   P.forEach(p => ant[farg(p)]++);
-  let h = "<h1>Förhandsgranskning: etiketter för Zebra ZD421, " + mattText() + "</h1><p style=\"margin:0;font-size:12px\">" + P.length + " etiketter i verklig storlek, datum räknat från " + datumText(new Date()) +
+  let h = "<h1>Förhandsgranskning: etiketter för " + esc(skrivare()) + ", " + mattText() + "</h1><p style=\"margin:0;font-size:12px\">" + P.length + " etiketter i verklig storlek, datum räknat från " + datumText(new Date()) +
     ". Klara: " + ant.gron + ". Ska bekräftas: " + ant.gul + ". Uppgift saknas: " + ant.rod + ". Vikt, fångstområde och redskap fylls i per parti vid utskrift.</p>";
   h += '<p class="nav"><a href="etikettverktyg.html">← Tillbaka till verktyget</a> · ' +
     ORDNING.filter(g => !bara || g === bara).map(g => '<a href="#g-' + g + '">' + GRP[g].namn + " (" + P.filter(p => p.grp === g).length + ")</a>").join(" · ") + "</p>";
@@ -1425,7 +1666,7 @@ function start() {
   else if (fraga.has("korrektur")) korrektur(fraga.get("korrektur") || null);
   else {
     ritaFlikar();
-    const hitta = sku => P.find(p => p.id === sku || (p.alias || []).includes(sku));
+    const hitta = hittaEtikett;
     if (PARTI && !hitta(PARTI.sku)) { partiSaknas(); return; }
     const vald = (PARTI ? hitta(PARTI.sku) : hitta(fraga.get("visa"))) || P[0];
     if (!vald) { ritaLista(); return; }
@@ -1440,7 +1681,10 @@ else {
   document.body.classList.add("inbyggd");
   BRO.hamta().then(info => {
     if (info.parti && typeof info.parti === "object") PARTI = info.parti;
+    ENHET = info.enhet && ENHETSFORMAT.includes(info.enhet.format) ? info.enhet.format : "";
+    satFormat();
     start();
+    if (info.order && typeof info.order === "object" && Array.isArray(info.order.rader) && !document.body.classList.contains("korr")) orderInit(info.order);
     BRO.status("Inbyggd i Makrill ERP. Rättningar sparas i databasen.");
     const lista = P.map(p => ({ id: p.id, family_id: p.fam || p.id, product_group: p.grp, name: p.namn, data: p }));
     const text = JSON.stringify(lista);

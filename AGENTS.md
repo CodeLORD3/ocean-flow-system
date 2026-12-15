@@ -24,6 +24,7 @@
 - Order document downloads use `src/lib/orderDocumentPdf.ts` to generate paginated PDFs from data without popups; printing preserves the existing preview.
 <!-- LOVABLE:END -->
 - Label PDFs and food labels: Zebra ZD421, format chosen in label settings (DYMO S0904980 104 × 159 mm default, Brother 102 × 105 mm), read only via src/lib/labelFormat.ts, to prevent clipping.
+- Label tool: per-computer printer (QL-800 62 × 100) lives only in localStorage (`labelDeviceFormat`), never in `label_settings`/`LABEL_FORMATS`; `/etiketter?order=<id>` reuses `etikett()`/`ursprHinder()` — order labels differ only by the `klump` lines.
 - Order access rules (shop_orders/shop_order_lines) check company access once per request via my_company_access_all()/my_company_ids(), never per row — per-row checks timed out for company-scoped staff and emptied the list.
 - Mail intake: PostalMime MIME-only decoding + bounded IMAP framing so large attachments fit edge CPU; newest-first; recovery needs service creds or server-verified admin.
 - Mail intake logs every unfinished known-sender message in `mail_intake_failures` (counted before heavy work, 3 retries, then `mail-intake-manual`); `mail_intake_watch` warns the office daily — no email disappears silently.

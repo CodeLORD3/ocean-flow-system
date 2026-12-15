@@ -13,7 +13,7 @@ import { isInfiniteStock } from "@/lib/infiniteStock";
 import { motion } from "framer-motion";
 import {
   ShoppingCart, Search, Clock, CheckCircle2, Truck, XCircle, Package,
-  Eye, ListChecks, ChefHat, AlertTriangle, Archive, Bell, Check, X, Ban, Printer, ArrowRight, ArrowLeftRight, Plus, CalendarIcon, ChevronDown, ChevronRight, CheckSquare, Camera,
+  Eye, ListChecks, ChefHat, AlertTriangle, Archive, Bell, Check, X, Ban, Printer, Tag, ArrowRight, ArrowLeftRight, Plus, CalendarIcon, ChevronDown, ChevronRight, CheckSquare, Camera,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -184,6 +184,7 @@ type WholesaleOrderAccordionRowProps = {
   onSelect: (id: string) => void;
   onStatusChange: (id: string, status: string) => void;
   onPrint: (order: any) => void;
+  onLabels: (order: any) => void;
   onArchive: (order: any) => void;
   onClose: (id: string) => void;
 };
@@ -200,6 +201,7 @@ function WholesaleOrderAccordionRow({
   onSelect,
   onStatusChange,
   onPrint,
+  onLabels,
   onArchive,
   onClose,
 }: WholesaleOrderAccordionRowProps) {
@@ -268,12 +270,13 @@ function WholesaleOrderAccordionRow({
           </div>
         </button>
 
-        <div className="flex shrink-0 items-center justify-end gap-1 px-2 sm:w-[196px] sm:border-l sm:border-grid-line/70">
+        <div className="flex shrink-0 items-center justify-end gap-1 px-2 sm:w-[232px] sm:border-l sm:border-grid-line/70">
           <Select value={order.status} onValueChange={(value) => onStatusChange(order.id, value)}>
             <SelectTrigger className="hidden h-8 w-[108px] text-xs sm:flex"><SelectValue /></SelectTrigger>
             <SelectContent>{["Ny", "Pågående", "Packad", "Skickad", "Levererad", "Avbruten"].map((status) => <SelectItem key={status} value={status}>{status}</SelectItem>)}</SelectContent>
           </Select>
           <Button variant="ghost" size="icon" className="h-8 w-8" title="Skriv ut packlista" onClick={() => onPrint(order)}><Printer className="h-4 w-4" /></Button>
+          <Button variant="ghost" size="icon" className="h-8 w-8" title="Skriv ut etiketter för hela ordern" aria-label="Skriv ut etiketter för hela ordern" onClick={() => onLabels(order)}><Tag className="h-4 w-4" /></Button>
           <Button variant="ghost" size="icon" className="hidden h-8 w-8 sm:flex" title="Arkivera order" onClick={() => onArchive(order)}><Archive className="h-4 w-4" /></Button>
         </div>
       </div>
@@ -413,6 +416,7 @@ export default function WholesaleOrders() {
   const [reportViewOrder, setReportViewOrder] = useState<any>(null);
   const [archiveConfirmOrder, setArchiveConfirmOrder] = useState<any>(null);
   const [packingSlipOrder, setPackingSlipOrder] = useState<any>(null);
+  const openOrderLabels = (order: any) => navigate(`/etiketter?order=${order.id}`);
   const [deliveryNoteOrder, setDeliveryNoteOrder] = useState<any>(null);
   // Packer name dialog state
   const [packerDialogOpen, setPackerDialogOpen] = useState(false);
@@ -999,7 +1003,7 @@ export default function WholesaleOrders() {
                 <div className="flex items-center gap-3 border-b-2 border-primary bg-primary/10 px-3 py-2"><span className="text-[12px] font-bold uppercase tracking-wide text-foreground">Vecka {week.week}</span><span className="truncate text-[11px] text-muted-foreground">{rangeLabel([...week.days.keys()])}</span><span className="ml-auto font-mono text-[11px] tabular-nums text-muted-foreground">{week.count} order</span></div>
                 {[...week.days.entries()].map(([day, dayOrders]) => <div key={day} className={day === todayIso ? "bg-primary/[0.04]" : undefined}>
                   <div className={`flex items-center gap-2 border-b px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide ${day === todayIso ? "border-primary/40 bg-primary/15 text-foreground" : "border-grid-line bg-muted text-muted-foreground"}`}><span className="truncate">{dayLabel(day)}</span>{day === todayIso && <Badge className="rounded-sm px-1.5 py-0 text-[10px]">Idag</Badge>}<span className="font-mono normal-case tabular-nums">{dayOrders.length} order</span></div>
-                  {dayOrders.map((order: any) => <WholesaleOrderAccordionRow key={order.id} order={order} day={day} open={expandedOrderIds.has(order.id)} selected={marked.includes(order.id)} stores={stores} photoCount={photoCounts?.[order.id] ?? 0} highlight={deepLinkOrderId === order.id} onToggle={toggleExpandOrder} onSelect={toggleMarked} onStatusChange={handleOrderStatusChange} onPrint={setPackingSlipOrder} onArchive={setArchiveConfirmOrder} onClose={collapseOrder} />)}
+                  {dayOrders.map((order: any) => <WholesaleOrderAccordionRow key={order.id} order={order} day={day} open={expandedOrderIds.has(order.id)} selected={marked.includes(order.id)} stores={stores} photoCount={photoCounts?.[order.id] ?? 0} highlight={deepLinkOrderId === order.id} onToggle={toggleExpandOrder} onSelect={toggleMarked} onStatusChange={handleOrderStatusChange} onPrint={setPackingSlipOrder} onLabels={openOrderLabels} onArchive={setArchiveConfirmOrder} onClose={collapseOrder} />)}
                 </div>)}
               </div>)}
               {historicOrders.length > 0 && <div className="border-t border-grid-line">
@@ -1012,7 +1016,7 @@ export default function WholesaleOrders() {
                   <div className="flex items-center gap-3 border-b border-grid-line bg-muted/40 px-3 py-2"><span className="text-[12px] font-bold uppercase tracking-wide text-muted-foreground">Vecka {week.week}</span><span className="truncate text-[11px] text-muted-foreground">{rangeLabel([...week.days.keys()])}</span><span className="ml-auto font-mono text-[11px] tabular-nums text-muted-foreground">{week.count} order</span></div>
                   {[...week.days.entries()].map(([day, dayOrders]) => <div key={day}>
                     <div className="flex items-center gap-2 border-b border-grid-line bg-muted px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground"><span className="truncate">{dayLabel(day)}</span><span className="font-mono normal-case tabular-nums">{dayOrders.length} order</span></div>
-                    {dayOrders.map((order: any) => <WholesaleOrderAccordionRow key={order.id} order={order} day={day} open={expandedOrderIds.has(order.id)} selected={marked.includes(order.id)} stores={stores} photoCount={photoCounts?.[order.id] ?? 0} highlight={deepLinkOrderId === order.id} onToggle={toggleExpandOrder} onSelect={toggleMarked} onStatusChange={handleOrderStatusChange} onPrint={setPackingSlipOrder} onArchive={setArchiveConfirmOrder} onClose={collapseOrder} />)}
+                    {dayOrders.map((order: any) => <WholesaleOrderAccordionRow key={order.id} order={order} day={day} open={expandedOrderIds.has(order.id)} selected={marked.includes(order.id)} stores={stores} photoCount={photoCounts?.[order.id] ?? 0} highlight={deepLinkOrderId === order.id} onToggle={toggleExpandOrder} onSelect={toggleMarked} onStatusChange={handleOrderStatusChange} onPrint={setPackingSlipOrder} onLabels={openOrderLabels} onArchive={setArchiveConfirmOrder} onClose={collapseOrder} />)}
                   </div>)}
                 </div>)}
               </div>}
@@ -1331,7 +1335,7 @@ export default function WholesaleOrders() {
       </Dialog>
 
       {/* Packing slip dialog */}
-      <PackingSlip order={packingSlipOrder} open={!!packingSlipOrder} onOpenChange={(open) => { if (!open) setPackingSlipOrder(null); }} />
+      <PackingSlip order={packingSlipOrder} open={!!packingSlipOrder} onOpenChange={(open) => { if (!open) setPackingSlipOrder(null); }} onLabels={(order) => { setPackingSlipOrder(null); openOrderLabels(order); }} />
       <DeliveryNote order={deliveryNoteOrder} open={!!deliveryNoteOrder} onOpenChange={(open) => { if (!open) setDeliveryNoteOrder(null); }} />
 
       {/* Confirmation dialog for creating order */}

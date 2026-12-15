@@ -196,3 +196,8 @@
 - [x] Tjänsten driftsatt. GFA-original hämtat via testkonto: HTTP 200, 380786 byte, PDF-header och tre sidor. Konto utan rapportåtkomst fick 403. Testbehörighet borttagen. Utskriftens dokumentram öppnades i webbläsaren, men full inköpsrapportvy och Caisas inloggning kunde inte verifieras. Automatisk byggstatus OK.
 
 - [ ] HACCP efterregistrering (2026-12-11): byggt, väntar på Baldvins granskning och publicering. Kontroll i 390x844 inloggad återstår.
+
+## Etiketter: QL-800 62 mm och hela ordern
+- [x] Skrivare per dator (Brother QL-800, 62 × 100 mm) som bara sparas i webbläsaren.
+- [x] Hela ordern i en körning från grossistens orderkort och packsedel (`/etiketter?order=<id>`).
+- [ ] Baldvin provar utskriften på QL-800 med DK-22205 innan publicering.

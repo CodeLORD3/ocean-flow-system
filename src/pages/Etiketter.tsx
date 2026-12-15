@@ -9,6 +9,7 @@ import { useSite } from "@/contexts/SiteContext";
 import type { Json, TablesInsert } from "@/integrations/supabase/types";
 import { labelDeclarations, markIngredientAllergens, readDeclarations } from "@/lib/productDeclarations";
 import { labelLotScope, readWholesaleLabelLots } from "@/lib/labelWholesaleLots";
+import { displayOrderWeek } from "@/lib/orderWeek";
 
 const targets = {
   settings: { table: "label_settings", key: "key", fields: ["key", "value"] },
@@ -65,6 +66,71 @@ export function labelPrintRow(value: unknown) {
 export function isLabelMessage(event: Pick<MessageEvent, "source" | "data">, frame: Window | null | undefined) {
   return Boolean(frame && event.source === frame && object(event.data) &&
     event.data.kanal === "etiketter" && typeof event.data.id === "number");
+}
+
+/** Skrivaren på den här datorn. Sparas bara i webbläsaren, aldrig i label_settings. */
+export const LABEL_DEVICE_KEY = "etiketter-enhet-format";
+export type LabelDeviceFormat = "" | "brother-ql800-62x100";
+
+export function labelDeviceFormat(value: unknown): LabelDeviceFormat {
+  if (value === "" || value === "brother-ql800-62x100") return value;
+  throw new Error("Otillåtet format");
+}
+
+function readDeviceFormat(): LabelDeviceFormat {
+  try { return labelDeviceFormat(window.localStorage.getItem(LABEL_DEVICE_KEY) ?? ""); } catch { return ""; }
+}
+
+function saveDeviceFormat(value: unknown) {
+  const format = labelDeviceFormat(value);
+  try {
+    if (format) window.localStorage.setItem(LABEL_DEVICE_KEY, format);
+    else window.localStorage.removeItem(LABEL_DEVICE_KEY);
+  } catch { /* Lagringen kan vara avstängd. Valet gäller då tills sidan laddas om. */ }
+}
+
+/** Hela ordern som skickas till verktyget i svaret på "hamta". Inga priser. */
+export interface LabelOrder {
+  id: string; butik: string; vecka: string; leveransdatum: string | null;
+  rader: { rad_id: string; sku: string | null; namn: string; enhet: string; bestallt: number; packat: number;
+    vikt_per_st_kg: number | null; status: string | null }[];
+}
+
+const amount = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+
+/** Orderns rader i packsedelns ordning: kategori, sedan namn. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function labelOrder(order: any): LabelOrder {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const lines: any[] = Array.isArray(order?.shop_order_lines) ? order.shop_order_lines : [];
+  const sorted = [...lines].sort((a, b) =>
+    String(a.products?.category || "").localeCompare(String(b.products?.category || ""), "sv") ||
+    String(a.products?.name || "").localeCompare(String(b.products?.name || ""), "sv"));
+  return {
+    id: order.id, butik: order.stores?.name || "", vecka: displayOrderWeek(order), leveransdatum: order.desired_delivery_date || null,
+    rader: sorted.map(line => {
+      const weight = Number(line.products?.weight_per_piece);
+      return {
+        rad_id: line.id, sku: line.products?.sku ?? null, namn: line.products?.name || "",
+        enhet: line.unit || line.products?.unit || "kg",
+        bestallt: amount(line.quantity_ordered), packat: amount(line.quantity_delivered),
+        vikt_per_st_kg: line.products?.weight_per_piece != null && Number.isFinite(weight) ? weight : null,
+        status: line.status ?? null,
+      };
+    }),
+  };
+}
+
+export const labelOrderId = (value: string | null) => (value && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? value.toLowerCase() : null);
+
+/** Läser ordern med användarens vanliga behörighet. */
+async function loadLabelOrder(orderId: string): Promise<LabelOrder> {
+  const { data, error } = await supabase.from("shop_orders")
+    .select("id, order_week, desired_delivery_date, stores(name), shop_order_lines(id, unit, quantity_ordered, quantity_delivered, status, delivery_date, products(sku, name, unit, category, weight_per_piece))")
+    .eq("id", orderId).maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("Ordern finns inte eller så saknar du behörighet till den.");
+  return labelOrder(data);
 }
 
 async function readAll(target: "settings" | "family_edits" | "article_edits") {
@@ -159,7 +225,7 @@ async function pickLabelLot(storeId: string | null, id: unknown): Promise<LabelL
   return toLabelLot({ ...row, quantity_kg: Number(row.quantity_kg) }, { sku: row.sku, name: row.product_name });
 }
 
-async function handleRequest(request: Record<string, unknown>, parti: LabelLot | null, storeId: string | null) {
+async function handleRequest(request: Record<string, unknown>, parti: LabelLot | null, storeId: string | null, order: LabelOrder | null) {
   switch (request.typ) {
     case "hamta": {
       const [settings, family_edits, article_edits, auth, declarations] = await Promise.all([
@@ -167,7 +233,7 @@ async function handleRequest(request: Record<string, unknown>, parti: LabelLot |
       ]);
       if (auth.error) throw auth.error;
       if (!auth.data.user) throw new Error("Du behöver vara inloggad");
-      return { settings, family_edits, article_edits, user: { id: auth.data.user.id }, parti,
+      return { settings, family_edits, article_edits, user: { id: auth.data.user.id }, parti, order, enhet: { format: readDeviceFormat() },
         declarations: labelDeclarations(declarations).map(p => ({ id: p.id, sku: p.sku, name: p.name, category: p.category,
           label_family_sku: p.label_family_sku, label_alias_skus: p.label_alias_skus,
           ingredients_text: p.ingredients_text, marked_ingredients: markIngredientAllergens(p.ingredients_text || "", p.allergens || []),
@@ -203,6 +269,7 @@ async function handleRequest(request: Record<string, unknown>, parti: LabelLot |
       if (result.error) throw result.error;
       return null;
     }
+    case "enhet_spara": saveDeviceFormat(request.format); return null;
     case "partier": return searchLabelLots(storeId, request);
     case "parti": return pickLabelLot(storeId, request.lot_id);
     case "logga": {
@@ -235,12 +302,23 @@ export default function Etiketter() {
   const lotQuery = useQuery({ queryKey: ["etikett-parti", lotId], queryFn: () => { if (!lotId) throw new Error("Inget parti valt"); return loadLabelLot(lotId); }, enabled: !!lotId, staleTime: Infinity });
   const partiRef = useRef<LabelLot | null>(null);
   partiRef.current = lotId ? lotQuery.data ?? null : null;
+  // Hela ordern: ?order=<id> från grossistens orderkort.
+  const [orderId, setOrderId] = useState<string | null>(null);
+  useEffect(() => {
+    if (location.pathname !== "/etiketter") return;
+    setOrderId(labelOrderId(new URLSearchParams(location.search).get("order")));
+  }, [location.pathname, location.search]);
   const finish = () => { setQueue([]); setPosition(0); navigate("/etiketter", { replace: true }); };
   const [html, setHtml] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [frameVersion, setFrameVersion] = useState(0);
   useEffect(() => { if (location.pathname === "/etiketter") setFrameVersion(v => v + 1); }, [location.pathname, location.key]);
   useEffect(() => { setFrameVersion(v => v + 1); }, [site, activeStoreId]);
+  // Ordern läses om varje gång ramen laddas om, så att packade antal är aktuella.
+  const orderQuery = useQuery({ queryKey: ["etikett-order", orderId, frameVersion], queryFn: () => { if (!orderId) throw new Error("Ingen order vald"); return loadLabelOrder(orderId); },
+    enabled: !!orderId, staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false });
+  const orderRef = useRef<LabelOrder | null>(null);
+  orderRef.current = orderId ? orderQuery.data ?? null : null;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -283,7 +361,7 @@ export default function Etiketter() {
           frame.postMessage({ kanal: "etiketter", svarPa: request.id, ok: true, data: null }, "*");
           return;
         }
-        const data = await handleRequest(request, partiRef.current, storeRef.current);
+        const data = await handleRequest(request, partiRef.current, storeRef.current, orderRef.current);
         if (iframeRef.current?.contentWindow === frame) {
           frame.postMessage({ kanal: "etiketter", svarPa: request.id, ok: true, data }, "*");
         }
@@ -316,6 +394,14 @@ export default function Etiketter() {
   );
   if (lotId && lotQuery.isError) return <>{queueBar}<p role="alert" className="text-destructive">Partiet kunde inte hämtas: {(lotQuery.error as Error).message}</p></>;
   if (lotId && !lotQuery.data) return <>{queueBar}<p role="status" className="text-muted-foreground">Hämtar partiet …</p></>;
-  return <>{queueBar}<iframe key={`${lotId ?? "manuell"}-${frameVersion}`} ref={iframeRef} name="etiketter-inbyggd" sandbox="allow-scripts allow-modals"
+  const orderBar = orderId && (
+    <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+      <span>{orderQuery.data ? `Etiketter för order ${orderQuery.data.vecka} · ${orderQuery.data.butik}` : "Etiketter för hela ordern"}</span>
+      <Button size="sm" variant="outline" onClick={() => navigate("/etiketter", { replace: true })}>Stäng ordern</Button>
+    </div>
+  );
+  if (orderId && orderQuery.isError) return <>{queueBar}{orderBar}<p role="alert" className="text-destructive">Ordern kunde inte hämtas: {(orderQuery.error as Error).message}</p></>;
+  if (orderId && !orderQuery.data) return <>{queueBar}{orderBar}<p role="status" className="text-muted-foreground">Hämtar ordern …</p></>;
+  return <>{queueBar}{orderBar}<iframe key={`${lotId ?? "manuell"}-${orderId ?? "ingen-order"}-${frameVersion}`} ref={iframeRef} name="etiketter-inbyggd" sandbox="allow-scripts allow-modals"
     title="Etiketter" srcDoc={html} className={LABEL_FRAME_CLASS} /></>;
 }

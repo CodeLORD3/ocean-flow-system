@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
-import { Download, Printer } from "lucide-react";
+import { Download, Printer, Tag } from "lucide-react";
 import { downloadOrderDocument } from "@/lib/orderDocumentPdf";
 import { toast } from "sonner";
 import { displayOrderWeek } from "@/lib/orderWeek";
@@ -12,9 +12,11 @@ interface PackingSlipProps {
   order: any;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Bara grossisten skickar in den: öppnar etiketter för hela ordern. */
+  onLabels?: (order: any) => void;
 }
 
-export default function PackingSlip({ order, open, onOpenChange }: PackingSlipProps) {
+export default function PackingSlip({ order, open, onOpenChange, onLabels }: PackingSlipProps) {
   const printRef = useRef<HTMLDivElement>(null);
 
   if (!order) return null;
@@ -242,10 +244,15 @@ export default function PackingSlip({ order, open, onOpenChange }: PackingSlipPr
           </div>
         </div>
 
-        <DialogFooter className="px-6 pb-5">
+        <DialogFooter className="flex-wrap gap-2 px-6 pb-5">
           <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} className="text-xs">
             Stäng
           </Button>
+          {onLabels && (
+            <Button variant="outline" size="sm" onClick={() => onLabels(order)} className="text-xs gap-1.5">
+              <Tag className="h-3.5 w-3.5" /> Etiketter för hela ordern
+            </Button>
+          )}
           <Button size="sm" onClick={handlePrint} className="text-xs gap-1.5">
             <Printer className="h-3.5 w-3.5" /> Skriv ut
           </Button>
