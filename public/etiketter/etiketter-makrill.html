@@ -693,6 +693,8 @@ let S = { nr: KONFIG.godkannandenr || "", format: "dymo-104x159", fork: KONFIG.e
 if (!INBYGGD) { try { Object.assign(S, JSON.parse(localStorage.getItem(NYCKEL) || "{}")); } catch (e) {} }
 if (!S.fam || typeof S.fam !== "object") S.fam = {};
 if (!S.art || typeof S.art !== "object") S.art = {};
+/* Inbyggt läge: ingenting får sparas förrän de sparade uppgifterna har hämtats ur databasen. Annars skrivs förvalen över det sparade. */
+let LADDAT = !INBYGGD;
 /* Bron till värdsidan. Varje anrop får ett nummer och besvaras med samma nummer. */
 const BRO = (() => {
   let nr = 0, timer = null, sparat = {}, ko = Promise.resolve();
@@ -730,6 +732,7 @@ const BRO = (() => {
   const bild = r => { const b = {}; Object.keys(r).forEach(k => { b[k] = JSON.stringify(r[k].rad); }); return b; };
   /* Skickar bara de rader som har ändrats sedan förra sparningen. */
   async function sparaNu() {
+    if (!LADDAT) return;
     const nu = rader(), b = bild(nu), andrat = {}, bort = {};
     Object.keys(b).forEach(k => { if (sparat[k] !== b[k]) (andrat[nu[k].tabell] = andrat[nu[k].tabell] || []).push(nu[k].rad); });
     Object.keys(sparat).forEach(k => { if (!(k in b)) { const i = k.indexOf("|"); (bort[k.slice(0, i)] = bort[k.slice(0, i)] || []).push(k.slice(i + 1)); } });
@@ -742,7 +745,7 @@ const BRO = (() => {
   }
   return {
     status,
-    sparaSnart() { status("Sparar …"); clearTimeout(timer); timer = setTimeout(() => { ko = ko.then(sparaNu); }, 500); },
+    sparaSnart() { if (!LADDAT) return; status("Sparar …"); clearTimeout(timer); timer = setTimeout(() => { ko = ko.then(sparaNu); }, 500); },
     async hamta() {
       const d = await anropa("hamta");
       kopplaDeklarationer(d.declarations || []);
@@ -750,6 +753,7 @@ const BRO = (() => {
       (d.family_edits || []).forEach(r => { if (r.data) S.fam[r.family_id] = r.data; });
       (d.article_edits || []).forEach(r => { if (r.data) S.art[r.article_id] = r.data; });
       sparat = bild(rader());
+      LADDAT = true;
       const reg = (d.settings || []).find(r => r.key === "register_version");
       return { anvandare: d.user || null, registerversion: reg ? reg.value : null, parti: d.parti || null, order: d.order || null, enhet: d.enhet || null };
     },
@@ -1519,8 +1523,17 @@ $("#ratta").addEventListener("input", e => {
   spara(); ritaLista(); ritaForhand(); ritaAnm();
 });
 $("#ratta").addEventListener("click", e => { if (e.target.id === "r-produkt") BRO.oppnaProdukt(valtP()?.deklaration?.id); if (e.target.id === "r-noll") { const p = valtP(); delete S.fam[p.fam]; delete S.art[p.id]; spara(); ritaLista(); ritaKontroll(); ritaForhand(); } });
-$("#nr").value = S.nr; $("#ejm").checked = !!S.ejMarke; $("#unv").checked = !!S.undantagNV; $("#fork").value = S.fork || KONFIG.egForkortning;
-satFormat();
+/* Enda stället som fyller rutan ur S och datorns val. Körs vid start fristående, och när hämtningen har svarat inbyggt. */
+const REGLAGE = ["#nr", "#format", "#enhetformat", "#fork", "#ejm", "#unv"];
+function satReglage(pa) {
+  REGLAGE.forEach(q => { const el = $(q); if (el) el.disabled = !pa; });
+  $("#ratta").querySelectorAll("input,select,textarea,button").forEach(el => { el.disabled = !pa; });
+}
+function fyllReglage() {
+  $("#nr").value = S.nr; $("#ejm").checked = !!S.ejMarke; $("#unv").checked = !!S.undantagNV; $("#fork").value = S.fork || KONFIG.egForkortning;
+  satFormat();
+}
+if (INBYGGD) satReglage(false); else fyllReglage();
 $("#ftg").textContent = KONFIG.foretag + ", " + KONFIG.adress;
 const omStat = () => { spara(); ritaLista(); ritaAnm(); ritaForhand(); };
 $("#nr").addEventListener("input", e => { S.nr = e.target.value; omStat(); });
@@ -1694,8 +1707,9 @@ else {
   BRO.hamta().then(info => {
     if (info.parti && typeof info.parti === "object") PARTI = info.parti;
     ENHET = info.enhet && ENHETSFORMAT.includes(info.enhet.format) ? info.enhet.format : "";
-    satFormat();
+    fyllReglage();
     start();
+    satReglage(true);
     if (info.order && typeof info.order === "object" && Array.isArray(info.order.rader) && !document.body.classList.contains("korr")) orderInit(info.order);
     BRO.status("Inbyggd i Makrill ERP. Rättningar sparas i databasen.");
     const lista = P.map(p => ({ id: p.id, family_id: p.fam || p.id, product_group: p.grp, name: p.namn, data: p }));
