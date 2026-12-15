@@ -29,6 +29,7 @@ import {
   SlidersHorizontal,
   CalendarRange,
   Tag,
+  Gift,
 } from "lucide-react";
 import { PortalLogo } from "@/components/PortalLogo";
 import { NavLink } from "@/components/NavLink";
@@ -97,6 +98,7 @@ type NavSection = { label: string; items: typeof overviewNav };
 
 const sections: NavSection[] = [
   { label: "Översikt", items: overviewNav },
+  { label: "Jul", items: [{ title: "Etiketter hela ordern", url: "/jul", icon: Gift }] },
   { label: "Inköp & Produktion", items: purchaseNav },
   { label: "Försäljning", items: salesNav },
   { label: "Organisation", items: orgNav },

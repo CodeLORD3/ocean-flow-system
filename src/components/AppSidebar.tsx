@@ -49,6 +49,7 @@ import {
   Activity,
   CookingPot,
   Tag,
+  Gift,
   Globe,
   CalendarCheck,
   ShieldOff,
@@ -196,6 +197,7 @@ type NavSection = { label: string; items: NavItem[]; collapsible?: boolean };
 
 const sections: NavSection[] = [
   { label: "Översikt", items: overviewNav },
+  { label: "Jul", items: [{ title: "Etiketter hela ordern", url: "/jul", icon: Gift }] },
   { label: "Kalender", items: calendarNav, collapsible: true },
   { label: "Försäljning", items: salesNav, collapsible: true },
   { label: "Inköp & Produktion", items: purchaseNav, collapsible: true },

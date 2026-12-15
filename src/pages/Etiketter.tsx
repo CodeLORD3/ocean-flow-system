@@ -77,7 +77,7 @@ export function labelDeviceFormat(value: unknown): LabelDeviceFormat {
   throw new Error("Otillåtet format");
 }
 
-function readDeviceFormat(): LabelDeviceFormat {
+export function readDeviceFormat(): LabelDeviceFormat {
   try { return labelDeviceFormat(window.localStorage.getItem(LABEL_DEVICE_KEY) ?? ""); } catch { return ""; }
 }
 

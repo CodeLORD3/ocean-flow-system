@@ -33,6 +33,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/produktion-recept": "Produktion",
   "/transformation-recipes": "Omvandlingsrecept",
   "/etiketter": "Etiketter",
+  "/jul": "Jul",
   "/receiving": "Inleveranser",
   "/products": "Produkter",
   "/barcodes": "Streckkoder",

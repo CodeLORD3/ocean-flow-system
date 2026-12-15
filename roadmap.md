@@ -201,3 +201,7 @@
 - [x] Skrivare per dator (Brother QL-800, 62 × 100 mm) som bara sparas i webbläsaren.
 - [x] Hela ordern i en körning från grossistens orderkort och packsedel (`/etiketter?order=<id>`).
 - [ ] Baldvin provar utskriften på QL-800 med DK-22205 innan publicering.
+
+## Jul: etiketter hela ordern
+- [x] Jul direkt under Översikt i båda menyerna. Sidåtkomst och flikregistrering som Etiketter, orderläsning med befintlig företagsavgränsad RLS, datorns befintliga skrivarval. Inga dataändringar.
+- [x] 35 riktade tester godkända och automatiskt bygge OK. Avskilt prov av riktiga sidan med simulerade svar i 390 × 844 och 1280 × 900: sortering, båda skrivarna, etikettlänk, tomt och fel, ingen sidscroll. Inloggad orderläsning ej verifierad eftersom utkastet saknar konton och inga dataändringar beställts. Ingen publicering.

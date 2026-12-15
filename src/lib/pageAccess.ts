@@ -100,6 +100,7 @@ export const ROUTE_ACCESS: Record<string, SiteMode[]> = {
   "/size-grades": all(GROSSIST, ADMIN),
   "/transformation-recipes": all(GROSSIST, ADMIN),
   "/etiketter": all(GROSSIST, ADMIN),
+  "/jul": all(GROSSIST, ADMIN),
   "/produktion-recept": all(BUTIK, GROSSIST, ADMIN),
   "/purchase-schedule": all(GROSSIST, ADMIN),
   "/suppliers": all(GROSSIST, ADMIN),

@@ -33,6 +33,7 @@ const Invoices = lazy(() => import("@/pages/Invoices"));
 const SizeGrades = lazy(() => import("@/pages/SizeGrades"));
 const TransformationRecipes = lazy(() => import("@/pages/TransformationRecipes"));
 const Etiketter = lazy(() => import("@/pages/Etiketter"));
+const Jul = lazy(() => import("@/pages/Jul"));
 const ProductionRecipes = lazy(() => import("@/pages/ProductionRecipes"));
 const PurchaseReporting = lazy(() => import("@/pages/PurchaseReporting"));
 const PurchaseReconciliation = lazy(() => import("@/pages/PurchaseReconciliation"));
@@ -176,6 +177,7 @@ const ROUTE_MAP: Record<string, RouteEntry> = {
   "/size-grades": { component: <SizeGrades /> },
   "/transformation-recipes": { component: <TransformationRecipes /> },
   "/etiketter": { component: <Etiketter /> },
+  "/jul": { component: <Jul /> },
   "/produktion-recept": { component: <ProductionRecipes /> },
   "/receiving": { component: <Receiving /> },
   "/products": { component: <Products /> },
