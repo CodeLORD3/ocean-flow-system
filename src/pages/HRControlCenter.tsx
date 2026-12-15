@@ -13,6 +13,8 @@ import { useStores } from "@/hooks/useStores";
 import { useEmployees, useAllEmployments } from "@/hooks/useEmployees";
 import { useAbsenceRequests, useAbsenceTypes, useAbsenceConflicts, useDecideAbsenceRequest } from "@/hooks/useAbsence";
 import { VacationYearView } from "@/components/hr/VacationYearView";
+import { AbsenceAdminOverview } from "@/components/hr/AbsenceAdminOverview";
+import { useIsHrAdmin } from "@/hooks/useProductionDone";
 import { dateKey, DAY_NAMES, weekDates } from "@/lib/schedule";
 import { useStaffAuth } from "@/contexts/StaffAuthContext";
 import { staffLevelOf } from "@/lib/staffModuleAccess";
@@ -40,6 +42,9 @@ export default function HRControlCenter() {
   const [conflictAction, setConflictAction] = useState<"open_shift" | "cancel_shift">("open_shift");
   const { staff: me } = useStaffAuth();
   const isHrAdmin = staffLevelOf(me) === "admin";
+  // Översikten per person visas bara när servern också bekräftar adminbehörigheten.
+  const { data: serverHrAdmin } = useIsHrAdmin();
+  const canSeeAllAbsence = isHrAdmin && serverHrAdmin === true;
   const [registerOpen, setRegisterOpen] = useState(false);
 
   const absenceRequests = useAbsenceRequests(undefined, activeStoreId || null);
@@ -195,6 +200,7 @@ export default function HRControlCenter() {
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="flex h-auto flex-wrap justify-start gap-1">
           <TabsTrigger value="absence">Frånvarokö {pending.length > 0 && `(${pending.length})`}</TabsTrigger>
+          {canSeeAllAbsence && <TabsTrigger value="persons">Översikt per person</TabsTrigger>}
           <TabsTrigger value="vacation">Semesterår</TabsTrigger>
           <TabsTrigger value="coverage">Täckningskarta</TabsTrigger>
           <TabsTrigger value="shared">Delad personal</TabsTrigger>
@@ -213,6 +219,7 @@ export default function HRControlCenter() {
             </SideQueue>
           </div>
         </TabsContent>
+        {canSeeAllAbsence && <TabsContent value="persons" className="mt-5"><AbsenceAdminOverview /></TabsContent>}
         <TabsContent value="vacation" className="mt-5">
           <VacationYearView />
         </TabsContent>

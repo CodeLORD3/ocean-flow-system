@@ -2,18 +2,11 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useStaffAuth } from "@/contexts/StaffAuthContext";
-import { useMyEmployeeIds } from "@/hooks/useOwnPublishedShifts";
+import { useMyEmployeeIds, type OwnPublishedShift } from "@/hooks/useOwnPublishedShifts";
+import { readAbsenceRows, readCompBalances } from "@/hooks/absenceRead";
 import { workplaceToday } from "@/lib/shiftColleagues";
-import {
-  ownAbsenceByDate,
-  type OwnAbsenceData,
-  type OwnAbsenceDayRow,
-  type OwnAbsenceMark,
-  type OwnAbsenceRequestRow,
-  type OwnAbsenceTypeRow,
-} from "@/lib/ownAbsence";
-
-const PAGE = 500;
+import type { Shift } from "@/lib/schedule";
+import { absenceSummary, cancelledShiftsOnAbsenceDays, ownAbsenceByDate, type OwnAbsenceData, type OwnAbsenceMark } from "@/lib/ownAbsence";
 
 /**
  * Läser bara den inloggades egna frånvaro. Filtret på egna anställnings-id
@@ -22,34 +15,21 @@ const PAGE = 500;
  */
 export async function readOwnAbsence(employeeIds: string[], from: string, to: string): Promise<OwnAbsenceData> {
   if (!employeeIds.length) return { requests: [], days: [], types: [] };
-  const requests: OwnAbsenceRequestRow[] = [];
-  for (let offset = 0; ; offset += PAGE) {
-    const { data, error } = await supabase.from("absence_requests")
-      .select("id, employee_id, absence_type_id, start_date, end_date, date_from, date_to, extent_pct, basis, status")
-      .in("employee_id", employeeIds).neq("status", "cancelled")
-      .lte("start_date", to).or(`end_date.gte.${from},end_date.is.null`)
-      .order("start_date").order("id")
-      .range(offset, offset + PAGE - 1);
-    if (error) throw error;
-    requests.push(...((data ?? []) as unknown as OwnAbsenceRequestRow[]));
-    if ((data ?? []).length < PAGE) break;
-  }
-  if (!requests.length) return { requests, days: [], types: [] };
-  const days: OwnAbsenceDayRow[] = [];
-  for (let offset = 0; ; offset += PAGE) {
-    const { data, error } = await supabase.from("absence_days")
-      .select("request_id, employee_id, date, extent_pct, hours, shift_id")
-      .in("employee_id", employeeIds).in("request_id", requests.map((request) => request.id))
-      .order("date").order("id")
-      .range(offset, offset + PAGE - 1);
-    if (error) throw error;
-    days.push(...((data ?? []) as unknown as OwnAbsenceDayRow[]));
-    if ((data ?? []).length < PAGE) break;
-  }
-  const { data: types, error: typeError } = await supabase.from("absence_types")
-    .select("id, code, name, is_sick").order("sort_order").range(0, 199);
-  if (typeError) throw typeError;
-  return { requests, days, types: (types ?? []) as OwnAbsenceTypeRow[] };
+  return readAbsenceRows(employeeIds, from, to);
+}
+
+/** Egna avbokade pass, endast läsning. Visas överstrukna på den egna frånvarodagen. */
+export async function readOwnCancelledShifts(employeeIds: string[], from: string, to: string): Promise<OwnPublishedShift[]> {
+  if (!employeeIds.length) return [];
+  const { data, error } = await supabase.from("shifts")
+    .select("*, stores(name)")
+    .in("employee_id", employeeIds).eq("status", "cancelled")
+    .gte("date", from).lte("date", to)
+    .order("date").order("start_time").order("id")
+    .range(0, 499);
+  if (error) throw error;
+  return ((data ?? []) as unknown as (Shift & { stores: { name: string } | null })[])
+    .map(({ stores, ...shift }) => ({ ...shift, store_name: stores?.name ?? "Butik saknar namn" }));
 }
 
 const NONE = new Map<string, OwnAbsenceMark[]>();
@@ -59,14 +39,45 @@ export function useOwnAbsenceMarks(from: string, to: string, enabled = true) {
   const { user } = useStaffAuth();
   const ids = useMyEmployeeIds(enabled);
   const idKey = [...(ids.data ?? [])].sort().join(",");
+  const active = enabled && Boolean(ids.data?.length);
   const query = useQuery({
     queryKey: ["absence", "own-marks", user?.id, idKey, from, to],
-    enabled: enabled && Boolean(ids.data?.length),
+    enabled: active,
     queryFn: () => readOwnAbsence(ids.data ?? [], from, to),
+  });
+  const cancelled = useQuery({
+    queryKey: ["shifts", "own-cancelled", user?.id, idKey, from, to],
+    enabled: active,
+    queryFn: () => readOwnCancelledShifts(ids.data ?? [], from, to),
   });
   const marks = useMemo(
     () => (query.data ? ownAbsenceByDate({ ...query.data, employeeIds: idKey ? idKey.split(",") : [], from, to, today: workplaceToday() }) : NONE),
     [query.data, idKey, from, to],
   );
-  return { marks, isLoading: query.isLoading, error: query.error };
+  const cancelledByDate = useMemo(() => cancelledShiftsOnAbsenceDays(cancelled.data ?? [], marks), [cancelled.data, marks]);
+  return { marks, cancelledByDate, isLoading: query.isLoading, error: query.error };
+}
+
+/** Den inloggades egen sammanställning för året och vald månad, plus kompsaldo. */
+export function useOwnAbsenceSummary(year: number, month: number) {
+  const { user } = useStaffAuth();
+  const ids = useMyEmployeeIds();
+  const idKey = [...(ids.data ?? [])].sort().join(",");
+  const query = useQuery({
+    queryKey: ["absence", "own-summary", user?.id, idKey, year],
+    enabled: Boolean(ids.data?.length),
+    queryFn: async () => {
+      const [absence, comp] = await Promise.all([
+        readOwnAbsence(ids.data ?? [], `${year}-01-01`, `${year}-12-31`),
+        readCompBalances(ids.data ?? []),
+      ]);
+      return { absence, comp };
+    },
+  });
+  const summary = useMemo(
+    () => (query.data ? absenceSummary({ ...query.data.absence, employeeIds: idKey ? idKey.split(",") : [], year, month, today: workplaceToday() }) : null),
+    [query.data, idKey, year, month],
+  );
+  const compBalanceMinutes = query.data?.comp.length ? query.data.comp.reduce((total, row) => total + Number(row.balance_minutes ?? 0), 0) : null;
+  return { summary, compBalanceMinutes, isLoading: query.isLoading, error: query.error };
 }

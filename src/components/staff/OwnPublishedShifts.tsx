@@ -12,7 +12,7 @@ export function OwnPublishedShifts({ from, to, title = "Dina publicerade pass", 
   showAbsence?: boolean;
 }) {
   const query = useOwnPublishedShifts(from, to);
-  const { marks } = useOwnAbsenceMarks(from, to, showAbsence);
+  const { marks, cancelledByDate } = useOwnAbsenceMarks(from, to, showAbsence);
   const rows = ownShiftsOutsideStore(query.data ?? [], outsideStoreId);
   const absenceOnly = showAbsence ? [...marks.keys()].filter((date) => !rows.some((shift) => shift.date === date)).sort() : [];
   if (outsideStoreId && !rows.length && !query.isLoading && !query.error) return null;
@@ -36,6 +36,10 @@ export function OwnPublishedShifts({ from, to, title = "Dina publicerade pass", 
         })}
         {absenceOnly.map(date => <li key={`absence:${date}`} className="min-w-0 space-y-1 py-3">
           <p className="text-sm text-muted-foreground">{longDate(date)}</p>
+          {(cancelledByDate.get(date) ?? []).map(shift => <p key={shift.id} className="break-words font-mono text-sm tabular-nums text-muted-foreground line-through">
+            {shift.start_time.slice(0, 5)}–{shift.end_time.slice(0, 5)} · {shift.store_name}
+          </p>)}
+          {(cancelledByDate.get(date)?.length ?? 0) > 0 && <p className="text-xs text-muted-foreground">Avbokat pass</p>}
           <OwnAbsenceLabels marks={marks.get(date) ?? []} />
         </li>)}
       </ul>}

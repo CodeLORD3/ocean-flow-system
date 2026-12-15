@@ -11,3 +11,4 @@
 - Manual stamp reason validation is shared by preview/save and enforced before defaults in every helper RPC plus a pre-insert guard; retro annotation is built from the audit reason, so alternate entry points cannot silently omit it.
 
 - Own absence in the personal schedule (Mina pass, Start for employees) is read only by `readOwnAbsence` with the caller's own employee ids and shaped by `src/lib/ownAbsence.ts`; colleague cards and manager views never import it, so an absence reason is shown to nobody but the person, and no access rule is widened.
+- Absence totals (own summary and the admin tab "Översikt per person" on /hr-control) come only from `absenceSummary` in `src/lib/ownAbsence.ts` over approved rows; the admin read (`readAbsenceRows(null, …)`) adds no person filter and relies on existing RLS, and the tab also requires the `is_hr_admin` RPC, so no view computes its own totals or widens access.

@@ -49,6 +49,7 @@ import {
 } from "@/hooks/useAbsence";
 import { useOwnAbsenceMarks } from "@/hooks/useOwnAbsence";
 import { OwnAbsenceLabels } from "@/components/staff/OwnAbsenceLabels";
+import { OwnAbsenceSummary } from "@/components/staff/OwnAbsenceSummary";
 import { shiftStruckByAbsence } from "@/lib/ownAbsence";
 import {
   DAY_NAMES,
@@ -144,7 +145,7 @@ export default function MyShifts() {
   const { data: vacationBalances = [] } = useVacationBalances(myId);
   const { data: activeSickPeriod } = useActiveSickPeriod(myId);
   // Egen frånvaro per dag. Bara den inloggades egna rader, endast visning.
-  const { marks: ownAbsence } = useOwnAbsenceMarks(week[0], week[6]);
+  const { marks: ownAbsence, cancelledByDate: ownCancelled } = useOwnAbsenceMarks(week[0], week[6]);
 
   const createRequest = useCreateShiftRequest();
   const saveAvailability = useSaveAvailability();
@@ -348,6 +349,12 @@ export default function MyShifts() {
             {new Date(`${d}T12:00:00`).toLocaleDateString("sv-SE", { weekday: "long", day: "numeric", month: "long" }).replace(/^./, (c) => c.toUpperCase())}
           </span>
         )}
+        {(ownCancelled.get(d) ?? []).map((shift) => (
+          <span key={shift.id} className="ind-mono break-words text-sm text-muted-foreground line-through">
+            {shift.start_time.slice(0, 5)}–{shift.end_time.slice(0, 5)} · {shift.store_name}
+          </span>
+        ))}
+        {(ownCancelled.get(d)?.length ?? 0) > 0 && <StatusLabel tone="neutral">Avbokat pass</StatusLabel>}
         <OwnAbsenceLabels marks={ownAbsence.get(d) ?? []} />
       </div>
     </IndustryRow>
@@ -570,6 +577,7 @@ export default function MyShifts() {
              </div>
            </IndustryRow>
          )}
+         {myId && <OwnAbsenceSummary anchor={anchor} />}
          {absenceRequests.slice(0, 8).map((request) => (
            <IndustryRow key={request.id} edge={request.status === "rejected" ? "alert" : request.status === "pending" ? "accent-2" : "accent"}>
              <div className="flex flex-wrap items-start justify-between gap-2">

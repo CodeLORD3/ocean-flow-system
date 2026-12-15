@@ -1016,6 +1016,13 @@
       "when": 1797169547444,
       "tag": "0144_inkop_morgonrutin",
       "breakpoints": true
+    },
+    {
+      "idx": 145,
+      "version": "7",
+      "when": 1797323509941,
+      "tag": "0145_shifts_read_own_cancelled",
+      "breakpoints": true
     }
   ]
 }
