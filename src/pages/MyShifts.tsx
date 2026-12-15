@@ -47,6 +47,9 @@ import {
   useEndSickPeriod,
   useVacationBalances,
 } from "@/hooks/useAbsence";
+import { useOwnAbsenceMarks } from "@/hooks/useOwnAbsence";
+import { OwnAbsenceLabels } from "@/components/staff/OwnAbsenceLabels";
+import { shiftStruckByAbsence } from "@/lib/ownAbsence";
 import {
   DAY_NAMES,
   dateKey,
@@ -140,6 +143,8 @@ export default function MyShifts() {
   const { data: absenceRequests = [] } = useAbsenceRequests(myId, storeId);
   const { data: vacationBalances = [] } = useVacationBalances(myId);
   const { data: activeSickPeriod } = useActiveSickPeriod(myId);
+  // Egen frånvaro per dag. Bara den inloggades egna rader, endast visning.
+  const { marks: ownAbsence } = useOwnAbsenceMarks(week[0], week[6]);
 
   const createRequest = useCreateShiftRequest();
   const saveAvailability = useSaveAvailability();
@@ -241,6 +246,8 @@ export default function MyShifts() {
   const shiftRow = (s: Shift, mine: boolean) => {
     const type = s.shift_type_id ? typeById.get(s.shift_type_id) : null;
     const hoursUntil = (new Date(`${s.date}T${s.start_time}`).getTime() - Date.now()) / 3600_000;
+    const absenceMarks = mine ? ownAbsence.get(s.date) ?? [] : [];
+    const struck = shiftStruckByAbsence(absenceMarks);
     return (
       <IndustryRow key={s.id} edge={mine ? "accent" : "accent-2"} className={`${mine ? "flex-col items-stretch" : ""} ${s.date === today ? "ring-1 ring-primary/40" : ""}`}>
         <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -252,7 +259,7 @@ export default function MyShifts() {
             </div>
             <div className="min-w-0">
               {mine && <p className="break-words text-sm font-medium text-foreground">{myShifts.find(shift => shift.id === s.id)?.store_name}</p>}
-              <p className="ind-mono flex flex-wrap items-center gap-y-1 text-lg font-semibold leading-tight">
+              <p className={`ind-mono flex flex-wrap items-center gap-y-1 text-lg font-semibold leading-tight ${struck ? "text-muted-foreground line-through" : ""}`}>
                 {s.start_time.slice(0, 5)}–{s.end_time.slice(0, 5)}
                 {s.date === today ? <span className="ml-2 align-middle text-xs font-semibold text-primary">Idag</span> : null}
               </p>
@@ -260,6 +267,7 @@ export default function MyShifts() {
                 {type?.name ?? "Pass"} · rast {s.break_minutes} min · {formatMinutes(shiftMinutes(s))}
                 {s.note ? ` · ${s.note}` : ""}
               </p>
+              {absenceMarks.length > 0 && <div className="mt-1"><OwnAbsenceLabels marks={absenceMarks} /></div>}
             </div>
           </div>
           <div className={`grid gap-2 sm:flex sm:items-center ${mine ? "grid-cols-2" : "grid-cols-1"}`}>
@@ -331,6 +339,20 @@ export default function MyShifts() {
       </IndustryRow>
     );
   };
+
+  const absenceDayRow = (d: string, withDate: boolean) => (
+    <IndustryRow key={`absence:${d}`} edge="neutral">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+        {withDate && (
+          <span className="text-sm font-medium">
+            {new Date(`${d}T12:00:00`).toLocaleDateString("sv-SE", { weekday: "long", day: "numeric", month: "long" }).replace(/^./, (c) => c.toUpperCase())}
+          </span>
+        )}
+        <OwnAbsenceLabels marks={ownAbsence.get(d) ?? []} />
+      </div>
+    </IndustryRow>
+  );
+  const absenceOnlyDays = week.filter((d) => (ownAbsence.get(d)?.length ?? 0) > 0 && !published.some((s) => s.date === d));
 
   return (
     <>
@@ -435,13 +457,13 @@ export default function MyShifts() {
                   <h3 className="text-[15px] font-semibold">
                     {new Date(`${d}T12:00:00`).toLocaleDateString("sv-SE", { weekday: "long", day: "numeric", month: "long" }).replace(/^./, (c) => c.toUpperCase())}
                   </h3>
-                  {dayShifts.length ? dayShifts.map((s) => shiftRow(s, true)) : <p className="ind-muted text-sm">Inga pass</p>}
+                  {dayShifts.length ? dayShifts.map((s) => shiftRow(s, true)) : ownAbsence.get(d)?.length ? absenceDayRow(d, false) : <p className="ind-muted text-sm">Inga pass</p>}
                 </li>
               );
             })}
           </ol>
-        ) : published.length ? (
-          published.map((s) => shiftRow(s, true))
+        ) : published.length || absenceOnlyDays.length ? (
+          week.flatMap((d) => (absenceOnlyDays.includes(d) ? [absenceDayRow(d, true)] : published.filter((s) => s.date === d).map((s) => shiftRow(s, true))))
         ) : (
           <IndustryRow edge="neutral">
             <p className="ind-muted text-sm">

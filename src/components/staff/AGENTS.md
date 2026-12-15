@@ -9,3 +9,5 @@
 - Time corrections share `TimeFix` and the protected `day` operation in `save_manual_stamp`; the complete day is checked against immutable expected entry IDs and appended in one transaction, so payroll preview, retro adjustments and audit cannot partially save.
 
 - Manual stamp reason validation is shared by preview/save and enforced before defaults in every helper RPC plus a pre-insert guard; retro annotation is built from the audit reason, so alternate entry points cannot silently omit it.
+
+- Own absence in the personal schedule (Mina pass, Start for employees) is read only by `readOwnAbsence` with the caller's own employee ids and shaped by `src/lib/ownAbsence.ts`; colleague cards and manager views never import it, so an absence reason is shown to nobody but the person, and no access rule is widened.

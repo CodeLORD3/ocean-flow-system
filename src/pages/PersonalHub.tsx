@@ -238,7 +238,7 @@ export default function PersonalHub() {
 
         <div className="min-h-0 flex-1 overflow-auto px-3 py-3 max-md:overflow-visible">
           <ShiftColleaguesPanel framed={false} />
-          {level === "employee" ? <OwnPublishedShifts from={day} to={day} title={which === "today" ? "Dina pass idag" : "Dina pass igår"} /> : isLoading ? (
+          {level === "employee" ? <OwnPublishedShifts from={day} to={day} title={which === "today" ? "Dina pass idag" : "Dina pass igår"} showAbsence /> : isLoading ? (
             <SlEmpty>Hämtar dagens pass …</SlEmpty>
           ) : shiftGroups.length === 0 ? (
             <SlEmpty>Inga planerade eller stämplade pass den här dagen.</SlEmpty>
