@@ -197,7 +197,7 @@ type NavSection = { label: string; items: NavItem[]; collapsible?: boolean };
 
 const sections: NavSection[] = [
   { label: "Översikt", items: overviewNav },
-  { label: "Jul", items: [{ title: "Etiketter hela ordern", url: "/jul", icon: Gift }] },
+  { label: "Jul", items: [{ title: "Etiketter hela ordern", url: "/jul", icon: Gift }, { title: "Kollietiketter svenska varor", url: "/jul/kolli", icon: Package }] },
   { label: "Kalender", items: calendarNav, collapsible: true },
   { label: "Försäljning", items: salesNav, collapsible: true },
   { label: "Inköp & Produktion", items: purchaseNav, collapsible: true },

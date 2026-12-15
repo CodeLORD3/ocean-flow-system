@@ -98,7 +98,7 @@ type NavSection = { label: string; items: typeof overviewNav };
 
 const sections: NavSection[] = [
   { label: "Översikt", items: overviewNav },
-  { label: "Jul", items: [{ title: "Etiketter hela ordern", url: "/jul", icon: Gift }] },
+  { label: "Jul", items: [{ title: "Etiketter hela ordern", url: "/jul", icon: Gift }, { title: "Kollietiketter svenska varor", url: "/jul/kolli", icon: Package }] },
   { label: "Inköp & Produktion", items: purchaseNav },
   { label: "Försäljning", items: salesNav },
   { label: "Organisation", items: orgNav },
