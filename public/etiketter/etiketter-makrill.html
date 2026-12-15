@@ -767,6 +767,7 @@ const BRO = (() => {
     /* Skrivaren på den här datorn sparas av värdsidan i webbläsaren, aldrig i label_settings. */
     enhetSpara(format) { anropa("enhet_spara", { format }).catch(e => status("Skrivarvalet sparades inte: " + e.message, true)); },
     partier(o) { return anropa("partier", o); },
+    partierOrder(rader) { return anropa("partier_order", { rader }); },
     parti(id) { return anropa("parti", { lot_id: id }); },
     oppnaParti(id) { anropa("oppna_parti", { lot_id: id }).catch(e => status(e.message, true)); }
   };
@@ -1210,23 +1211,42 @@ function orderRadHinder(p, r) {
   if (!h) return "";
   return h[0] === "parti" ? "Välj parti." : h[0] === "stopp" ? h[1] : h[0] === "bekrafta" ? "Bekräfta partiet." : "Skriv ut raden från vanliga etikettsidan.";
 }
+/* RENA-ORDERREGLER-START */
+/* Automatiskt partival: först partier med radens egna artikelnummer, annars samma art.
+   Inom gruppen vinner senaste inleverans (längst hållbarhet), sedan senaste bäst före, sedan högsta partinummer. Svar: partiets id eller "". */
+function orderPartiAuto(partier, skus) {
+  const ordning = (a, b) => String(b.mottagen || "").localeCompare(String(a.mottagen || "")) ||
+    String(b.bastFore || "").localeCompare(String(a.bastFore || "")) || String(b.nr || "").localeCompare(String(a.nr || ""), "sv", { numeric: true });
+  const lista = partier || [], egna = lista.filter(x => (skus || []).includes(x.sku));
+  const urval = egna.length ? egna : lista.filter(x => x.sammaArt);
+  return urval.length ? urval.slice().sort(ordning)[0].id : "";
+}
+/* Fallordningen när etiketten inte ryms. klump: 0 = båda raderna, 1 = bara innehållsraden, 2 = ingen. Utan qr står partinumret kvar som batch. */
+const ORDER_FALL = [{ klump: 0, qr: true }, { klump: 1, qr: true }, { klump: 2, qr: true }, { klump: 0, qr: false }, { klump: 2, qr: false }];
+/* Första fallet som ryms. prova(fall) svarar med skalningen eller null. Svar: { f, fall } eller null. */
+function orderForstaFall(prova) {
+  for (const fall of ORDER_FALL) { const f = prova(fall); if (f) return { f, fall }; }
+  return null;
+}
+/* RENA-ORDERREGLER-SLUT */
 /* ---------- Hela ordern: panelen ---------- */
 let ORDER = null, ORAD = [], ORDERDATUM = "", ORDERUTSKRIFT = null;
-/* Etikettens uppgifter för en orderrad, byggda som val(). niva 0 = båda klumpraderna, 1 = bara innehållet, 2 = ingen. */
-function orderO(r, niva) {
+/* Etikettens uppgifter för en orderrad, byggda som val(). fall kommer ur ORDER_FALL. */
+function orderO(r, fall) {
+  const niva = fall.klump;
   const p = r.p, d = ursprDel(p), L = kraverParti(p) ? r.L : null, metod = L ? (L.metod || d.metod) : d.metod;
-  const o = { pack: franIso(ORDERDATUM || isoIdag()), ord: r.ord, vikt: heltal(r.vikt, 1, 2000000), qr: L ? L.qr : null, lot: L ? L.nr : "",
-    redskap: L && vild(p, metod) ? (L.redskap || "") : "", redskap2: "", upptinad: "", metod, omrade: L ? (L.omrade || "") : (p.grp === "sill" ? "" : d.omrade) };
+  const o = { pack: franIso(ORDERDATUM || isoIdag()), ord: r.ord, vikt: heltal(r.vikt, 1, 2000000), qr: L && fall.qr ? L.qr : null, lot: L ? L.nr : "",
+    redskap: L && vild(p, metod) ? (L.redskap || "") : "", redskap2: "", upptinad: "", metod, omrade: L ? (L.omrade || "") : (kraverParti(p) || p.grp === "sill" ? "" : d.omrade) };
   const k = klumpAv(r.rad, p.namn, ORDER);
   if (niva === 0) o.klump = k; else if (niva === 1 && k.rad) o.klump = { rad: k.rad, till: "" };
   return o;
 }
-/* Skalning per etikett. Ryms den inte prövas den utan mottagarraden och sedan helt utan klumprader. */
+/* Skalning per etikett. Ryms den inte prövas fallen i ORDER_FALL i tur och ordning. */
 function orderPass(r) {
   const nyckel = [gallandeFormat(), r.p.id, heltal(r.vikt, 1, 2000000), r.ord, r.L ? r.L.id : ""].join("|");
   if (r.passNyckel !== nyckel) {
     r.passNyckel = nyckel; r.pass = null;
-    for (let n = 0; n < 3 && !r.pass; n++) { const f = faktor([() => etikett(r.p, orderO(r, n))]); if (f) r.pass = { f, niva: n }; }
+    r.pass = orderForstaFall(fall => faktor([() => etikett(r.p, orderO(r, fall))]));
   }
   return r.pass;
 }
@@ -1234,6 +1254,26 @@ function orderHinder(r) {
   const h = orderRadHinder(r.p, r);
   if (h) return h;
   return orderPass(r) ? "" : "Texten får inte plats på " + mattText() + ".";
+}
+/* Alla hinder som raden har, för loggen vid överstyrd utskrift. */
+function orderHinderLista(r) {
+  const p = r.p, ut = [], d = ursprDel(p);
+  if (heltal(r.vikt, 1, 2000000) === null) ut.push("Vikt saknas");
+  if (heltal(r.antalEt, 1, 200) === null) ut.push("Antal etiketter ogiltigt");
+  if (kraverParti(p)) {
+    if (!r.L) ut.push("Parti saknas");
+    else {
+      const stopp = vild(p, r.L.metod || d.metod) ? r.L.stopp : r.L.stoppUtanRedskap;
+      if (stopp) ut.push(stopp);
+      if (!r.bekr) ut.push("Partiet är inte bekräftat mot följesedeln");
+    }
+  } else {
+    const h = ursprHinder(p, { L: null, bekr: false, metod: d.metod, omrade: p.grp === "sill" ? "" : d.omrade, redskap: "" });
+    if (h) ut.push(h[1]);
+  }
+  if (r.annan) ut.push("Annan artikel än orderraden");
+  if (r.rad.status === "Ej tillgänglig") ut.push("Ej tillgänglig");
+  return ut;
 }
 const oradEl = r => document.querySelector('#orderpanel .orad[data-i="' + r.i + '"]');
 function orderInit(order) {
@@ -1257,8 +1297,8 @@ function ritaOrder() {
     '<p style="margin:0 0 10px"><b>' + esc(ORDER.butik + " · order " + ORDER.vecka + " · leverans " + (ORDER.leveransdatum || "saknas") + " · " + ORAD.length + " rader") + "</b></p>" +
     '<div class="overkt"><label for="o-datum">Datum på etiketterna</label><input type="date" id="o-datum" value="' + esc(ORDERDATUM) + '">' +
     '<button type="button" class="knapp lj" id="o-alla">Markera alla</button><button type="button" class="knapp lj" id="o-inga">Avmarkera alla</button>' +
-    '<button type="button" class="knapp" id="o-skriv"></button></div>' +
-    '<p class="hj" style="margin:0 0 6px">Vikten är klumpens hela nettovikt i gram. Tomt fält betyder att raden ska vägas. Rader med hinder hoppas över och står kvar.</p>' +
+    '<button type="button" class="knapp" id="o-skriv"></button><button type="button" class="knapp lj" id="o-overstyr"></button></div>' +
+    '<p class="hj" style="margin:0 0 6px">Vikten är klumpens hela nettovikt i gram. Tomt fält betyder att raden ska vägas. Rader med hinder hoppas över och står kvar. Överstyrd utskrift tar alla ikryssade rader som har en etikett och trycker tomma skrivlinjer där uppgifter saknas.</p>' +
     '<div id="o-rader">' + ORAD.map(r => {
       const p = r.p;
       return '<div class="orad" data-i="' + r.i + '">' +
@@ -1291,34 +1331,45 @@ function ritaOrderParti(r) {
 function uppdOrderRad(r) {
   const rad = oradEl(r), el = rad && rad.querySelector(".o-status"); if (!el) return;
   const h = orderHinder(r);
-  el.textContent = h || (r.utskriven ? "Utskriven " + r.utskriven : "Klar");
-  el.className = "o-status " + (h ? "hinder" : "klar");
+  const over = !!r.utskriven && !!r.overstyrd;
+  el.textContent = over ? "Utskriven " + r.utskriven + " (överstyrd)" : h || (r.utskriven ? "Utskriven " + r.utskriven : "Klar");
+  el.className = "o-status " + (h && !over ? "hinder" : "klar");
 }
 const orderKlara = () => ORAD.filter(r => r.ta && !orderHinder(r));
+/* Överstyrd utskrift: varje ikryssad rad som har en etikett i registret och ryms på formatet. */
+const orderOverstyrda = () => ORAD.filter(r => r.ta && r.p && orderPass(r));
+const orderKopior = r => heltal(r.antalEt, 1, 200) || 1;
 function uppdOrderKnapp() {
   const b = $("#o-skriv"); if (!b) return;
   b.textContent = "Skriv ut alla klara (" + orderKlara().reduce((n, r) => n + heltal(r.antalEt, 1, 200), 0) + " etiketter)";
+  const ob = $("#o-overstyr"); if (ob) ob.textContent = "Skriv ut alla ikryssade (överstyr) (" + orderOverstyrda().reduce((n, r) => n + orderKopior(r), 0) + " etiketter)";
 }
 /* Partiet hämtas som på vanliga sidan. Bekräftelsen släpps alltid när partiet byts. */
 function valjOrderParti(r, id) {
-  r.partiVal = id || ""; r.L = null; r.bekr = false; r.utskriven = "";
+  r.partiVal = id || ""; r.L = null; r.bekr = false; r.utskriven = ""; r.overstyrd = false;
   const klar = () => { ritaOrderParti(r); uppdOrderRad(r); uppdOrderKnapp(); };
   if (!id) { klar(); return Promise.resolve(); }
   return BRO.parti(id).then(L => { if (r.partiVal === id) r.L = L; }).catch(e => { if (r.partiVal === id) { r.partiVal = ""; alert("Partiet kunde inte hämtas: " + e.message); } }).then(klar);
 }
-/* Partierna hämtas en rad i taget när panelen öppnas. Ett parti väljs bara när exakt ett har radens egna artikelnummer. */
+/* Partierna hämtas i ETT anrop för alla rader som kräver parti. Partiet väljs sedan automatiskt enligt orderPartiAuto och kan ändras för hand. */
 async function hamtaOrderPartier() {
-  const order = ORDER;
-  for (const r of ORAD) {
+  const order = ORDER, rader = ORAD.filter(r => r.p && kraverParti(r.p));
+  if (!rader.length) return;
+  const skusAv = r => [r.p.id, ...(r.p.alias || [])];
+  try {
+    const svar = (await BRO.partierOrder(rader.map(r => ({ rad: r.i, skus: skusAv(r), latin: r.p.latin || "", art: r.p.art || "" })))) || [];
     if (ORDER !== order) return;
-    const p = r.p; if (!p || !kraverParti(p)) continue;
-    const skus = [p.id, ...(p.alias || [])];
-    try {
-      r.partier = (await BRO.partier({ q: "", latin: p.latin || "", art: p.art || "", skus })) || [];
-      const egna = r.partier.filter(x => skus.includes(x.sku));
-      if (!r.partiVal && egna.length === 1) { await valjOrderParti(r, egna[0].id); continue; }
-    } catch (e) { r.partifel = e.message; }
-    ritaOrderParti(r); uppdOrderRad(r); uppdOrderKnapp();
+    const perRad = new Map(svar.map(x => [x.rad, x.partier || []]));
+    rader.forEach(r => { r.partier = perRad.get(r.i) || []; });
+  } catch (e) {
+    if (ORDER !== order) return;
+    rader.forEach(r => { r.partifel = e.message; });
+  }
+  for (const r of rader) {
+    if (ORDER !== order) return;
+    const id = !r.partifel && !r.partiVal ? orderPartiAuto(r.partier, skusAv(r)) : "";
+    if (id) await valjOrderParti(r, id);
+    else { ritaOrderParti(r); uppdOrderRad(r); uppdOrderKnapp(); }
   }
 }
 /* Alla klara rader i en utskrift: en sida per etikett, alla i det gällande formatet. */
@@ -1331,21 +1382,43 @@ function skrivOrder() {
   if (!confirm("Skriva ut " + n + " etiketter för " + klara.length + " orderrader?")) return;
   const u = $("#utskrift"); u.innerHTML = "";
   klara.forEach(r => {
-    const o = orderO(r, r.pass.niva), kopior = heltal(r.antalEt, 1, 200);
+    const o = orderO(r, r.pass.fall), kopior = heltal(r.antalEt, 1, 200);
     for (let i = 0; i < kopior; i++) u.appendChild(arkAv(etikett(r.p, o), r.pass.f));
-    if (INBYGGD) BRO.logga({ article_id: r.p.id, copies: kopior, weight_g: o.vikt, details: JSON.parse(JSON.stringify(Object.assign({}, o, { qr: null, klump: true, order_id: ORDER.id, order_rad_id: r.rad.rad_id }, o.lot && r.L ? { parti_id: r.L.id, parti: r.L.nr } : {}))) });
+    if (INBYGGD) BRO.logga({ article_id: r.p.id, copies: kopior, weight_g: o.vikt, details: JSON.parse(JSON.stringify(Object.assign({}, o, { qr: null, klump: true, order_id: ORDER.id, order_rad_id: r.rad.rad_id }, o.lot && r.L ? { parti_id: r.L.id, parti: r.L.nr } : {}, r.pass.fall.qr ? {} : { utan_qr: true }))) });
+    r.overstyrd = false;
   });
   $("#sidstorlek").textContent = "@page{size:" + ETI_B + "mm " + ETI_H + "mm;margin:0}";
   /* Flaggan låter beforeprint lämna utskriftsytan orörd och afterprint märka raderna i stället för att tömma formuläret. */
   ORDERUTSKRIFT = klara;
   window.print();
 }
+/* Överstyrd utskrift: alla ikryssade rader med etikett, utan krav på vikt, parti eller bekräftelse. Hindren sparas i loggen. */
+function skrivOrderOverstyrd() {
+  ORAD.forEach(r => { r.passNyckel = null; });
+  const rader = orderOverstyrda();
+  ORAD.forEach(uppdOrderRad); uppdOrderKnapp();
+  if (!rader.length) { alert("Ingen ikryssad orderrad har en etikett som går att skriva ut."); return; }
+  const n = rader.reduce((a, r) => a + orderKopior(r), 0);
+  const utanVikt = rader.filter(r => heltal(r.vikt, 1, 2000000) === null).length, utanParti = rader.filter(r => kraverParti(r.p) && !r.L).length;
+  if (!confirm("Skriva ut " + n + " etiketter för " + rader.length + " rader utan alla kontroller? " + utanVikt + " rader saknar vikt, " + utanParti + " rader saknar parti.")) return;
+  const u = $("#utskrift"); u.innerHTML = "";
+  rader.forEach(r => {
+    const o = orderO(r, r.pass.fall), kopior = orderKopior(r);
+    for (let i = 0; i < kopior; i++) u.appendChild(arkAv(etikett(r.p, o), r.pass.f));
+    if (INBYGGD) BRO.logga({ article_id: r.p.id, copies: kopior, weight_g: o.vikt, details: JSON.parse(JSON.stringify(Object.assign({}, o, { qr: null, klump: true, order_id: ORDER.id, order_rad_id: r.rad.rad_id },
+      o.lot && r.L ? { parti_id: r.L.id, parti: r.L.nr } : {}, r.pass.fall.qr ? {} : { utan_qr: true }, { overstyrd: true, hinder: orderHinderLista(r) }))) });
+    r.overstyrd = true;
+  });
+  $("#sidstorlek").textContent = "@page{size:" + ETI_B + "mm " + ETI_H + "mm;margin:0}";
+  ORDERUTSKRIFT = rader;
+  window.print();
+}
 $("#orderpanel").addEventListener("input", e => {
-  if (e.target.id === "o-datum") { ORDERDATUM = e.target.value || isoIdag(); ORAD.forEach(r => { r.utskriven = ""; uppdOrderRad(r); const hb = r.p && oradEl(r).querySelector(".o-hb"); if (hb) hb.textContent = orderDatumText(r.p); }); return; }
+  if (e.target.id === "o-datum") { ORDERDATUM = e.target.value || isoIdag(); ORAD.forEach(r => { r.utskriven = ""; r.overstyrd = false; uppdOrderRad(r); const hb = r.p && oradEl(r).querySelector(".o-hb"); if (hb) hb.textContent = orderDatumText(r.p); }); return; }
   const el = e.target.closest(".orad"), f = e.target.dataset.f; if (!el || !f || f === "parti") return;
   const r = ORAD[+el.dataset.i];
   if (f === "ta") r.ta = e.target.checked;
-  else { r[f] = e.target.type === "checkbox" ? e.target.checked : e.target.value; r.utskriven = ""; }
+  else { r[f] = e.target.type === "checkbox" ? e.target.checked : e.target.value; r.utskriven = ""; r.overstyrd = false; }
   uppdOrderRad(r); uppdOrderKnapp();
 });
 $("#orderpanel").addEventListener("change", e => {
@@ -1353,8 +1426,9 @@ $("#orderpanel").addEventListener("change", e => {
 });
 $("#orderpanel").addEventListener("click", e => {
   if (e.target.id === "o-skriv") { skrivOrder(); return; }
+  if (e.target.id === "o-overstyr") { skrivOrderOverstyrd(); return; }
   if (e.target.id === "o-alla" || e.target.id === "o-inga") {
-    ORAD.forEach(r => { r.ta = e.target.id === "o-alla" && !!r.p && !r.annan; const c = oradEl(r).querySelector('[data-f="ta"]'); if (c) c.checked = r.ta; });
+    ORAD.forEach(r => { r.ta = e.target.id === "o-alla" && !!r.p; const c = oradEl(r).querySelector('[data-f="ta"]'); if (c) c.checked = r.ta; });
     uppdOrderKnapp(); return;
   }
   const el = e.target.closest(".orad"); if (!el) return;

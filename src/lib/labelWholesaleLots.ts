@@ -44,10 +44,12 @@ export function labelLotBalances(rows: LabelStockMovement[]) {
   return balances;
 }
 
-export async function readWholesaleLabelLots(request: { q?: string; latin?: string; art?: string; skus?: string[] }, lotId?: string) {
-  const q = request.q?.trim().toLocaleLowerCase("sv") ?? "";
-  const latin = request.latin?.trim().toLocaleLowerCase("sv") ?? "";
-  const art = request.art?.trim().toLocaleLowerCase("sv") ?? "";
+export interface LabelLotRequest { q?: string; latin?: string; art?: string; skus?: string[] }
+
+const lower = (value?: string | null) => value?.trim().toLocaleLowerCase("sv") ?? "";
+
+/** Alla ej avslutade partier som anroparen får läsa, en sida i taget. */
+async function readOpenLots(lotId?: string) {
   const lots = [];
   for (let offset = 0; ; offset += 1000) {
     let query = supabase.from("lots")
@@ -56,29 +58,45 @@ export async function readWholesaleLabelLots(request: { q?: string; latin?: stri
     if (lotId) query = query.eq("id", lotId);
     const { data, error } = await query;
     if (error) throw error;
-    for (const lot of data ?? []) {
-      if (lot.status === "avslutad") continue;
-      const same = Boolean((latin && lot.latin_name?.toLocaleLowerCase("sv") === latin) ||
-        (art && [lot.commercial_name, lot.products?.name].some(value => value?.toLocaleLowerCase("sv").startsWith(art))));
-      const fields = [lot.lot_number, lot.commercial_name, lot.products?.name, lot.products?.sku, lot.suppliers?.name];
-      if (q && !fields.some(value => value?.toLocaleLowerCase("sv").includes(q))) continue;
-      if (!q && request.skus?.length && !request.skus.includes(lot.products?.sku ?? "") && !same) continue;
-      lots.push({ ...lot, samma_art: same });
-    }
+    for (const lot of data ?? []) if (lot.status !== "avslutad") lots.push(lot);
     if (!data || data.length < 1000) break;
   }
+  return lots;
+}
+type OpenLot = Awaited<ReturnType<typeof readOpenLots>>[number];
+
+/** Urvalet per begäran: sökning, eller radens artikelnummer och samma art. */
+function matchLabelLots(all: OpenLot[], request: LabelLotRequest) {
+  const q = lower(request.q), latin = lower(request.latin), art = lower(request.art);
+  const lots = [];
+  for (const lot of all) {
+    const same = Boolean((latin && lot.latin_name?.toLocaleLowerCase("sv") === latin) ||
+      (art && [lot.commercial_name, lot.products?.name].some(value => value?.toLocaleLowerCase("sv").startsWith(art))));
+    const fields = [lot.lot_number, lot.commercial_name, lot.products?.name, lot.products?.sku, lot.suppliers?.name];
+    if (q && !fields.some(value => value?.toLocaleLowerCase("sv").includes(q))) continue;
+    if (!q && request.skus?.length && !request.skus.includes(lot.products?.sku ?? "") && !same) continue;
+    lots.push({ ...lot, samma_art: same });
+  }
+  return lots;
+}
+
+async function readLotMovements(ids: string[]) {
   const movements: LabelStockMovement[] = [];
-  for (let batch = 0; batch < lots.length; batch += 200) {
+  for (let batch = 0; batch < ids.length; batch += 200) {
     for (let offset = 0; ; offset += 1000) {
       const { data, error } = await supabase.from("stock_movements")
         .select("lot_id,quantity_kg,quantity_pieces,created_at,storage_locations!inner(name)")
-        .in("lot_id", lots.slice(batch, batch + 200).map(lot => lot.id))
+        .in("lot_id", ids.slice(batch, batch + 200))
         .order("id").range(offset, offset + 999);
       if (error) throw error;
       movements.push(...(data ?? []));
       if (!data || data.length < 1000) break;
     }
   }
+  return movements;
+}
+
+function labelLotChoices(lots: ReturnType<typeof matchLabelLots>, movements: LabelStockMovement[], request: LabelLotRequest) {
   const balances = labelLotBalances(movements);
   const locations = labelLotLocations(movements);
   const now = Date.now();
@@ -95,4 +113,21 @@ export async function readWholesaleLabelLots(request: { q?: string; latin?: stri
   }
   return choices.sort((a, b) => Number(request.skus?.includes(b.sku ?? "")) - Number(request.skus?.includes(a.sku ?? "")) || Number(b.samma_art) - Number(a.samma_art) ||
     (b.senast_mottagen ?? "").localeCompare(a.senast_mottagen ?? "") || a.lot_number.localeCompare(b.lot_number)).slice(0, 60);
+}
+
+export async function readWholesaleLabelLots(request: LabelLotRequest, lotId?: string) {
+  const lots = matchLabelLots(await readOpenLots(lotId), request);
+  return labelLotChoices(lots, await readLotMovements(lots.map(lot => lot.id)), request);
+}
+
+/** Hela ordern: partier och lagerrörelser läses en gång och delas sedan upp per rad. */
+export async function readWholesaleLabelLotsForRows(requests: LabelLotRequest[]) {
+  if (!requests.length) return [];
+  const all = await readOpenLots();
+  const perRow = requests.map(request => matchLabelLots(all, request));
+  const movements = await readLotMovements([...new Set(perRow.flat().map(lot => lot.id))]);
+  return perRow.map((lots, index) => {
+    const ids = new Set(lots.map(lot => lot.id));
+    return labelLotChoices(lots, movements.filter(row => row.lot_id && ids.has(row.lot_id)), requests[index]);
+  });
 }

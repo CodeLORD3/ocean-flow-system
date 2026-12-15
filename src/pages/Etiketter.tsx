@@ -8,7 +8,7 @@ import { labelOriginFromLot, lotIdsFromParam, lotQrImage } from "@/lib/foodLabel
 import { useSite } from "@/contexts/SiteContext";
 import type { Json, TablesInsert } from "@/integrations/supabase/types";
 import { labelDeclarations, markIngredientAllergens, readDeclarations } from "@/lib/productDeclarations";
-import { labelLotScope, readWholesaleLabelLots } from "@/lib/labelWholesaleLots";
+import { labelLotScope, readWholesaleLabelLots, readWholesaleLabelLotsForRows } from "@/lib/labelWholesaleLots";
 import { displayOrderWeek } from "@/lib/orderWeek";
 
 const targets = {
@@ -198,9 +198,27 @@ async function searchLabelLots(storeId: string | null, request: Record<string, u
     })()
     : { data: await readWholesaleLabelLots({ q: text(request.q), latin: text(request.latin), art: text(request.art), skus }), error: null };
   if (error) throw error;
-  return (data ?? []).map((r) => ({ id: r.id, nr: r.lot_number, produkt: r.product_name, sku: r.sku, leverantor: r.supplier_name,
-    saldo: r.saldo_kg, mottagen: r.senast_mottagen, bastFore: r.best_before, sammaArt: r.samma_art, test: r.is_test,
-    lager: "lager" in r ? r.lager : [] }));
+  return (data ?? []).map(labelLotOut);
+}
+
+interface LabelLotChoice { id: string; lot_number: string; product_name: string | null; sku: string | null; supplier_name: string | null;
+  saldo_kg: number | null; senast_mottagen: string | null; best_before: string | null; samma_art: boolean | null; is_test: boolean | null; lager?: string[] }
+const labelLotOut = (r: LabelLotChoice) => ({ id: r.id, nr: r.lot_number, produkt: r.product_name, sku: r.sku, leverantor: r.supplier_name,
+  saldo: r.saldo_kg, mottagen: r.senast_mottagen, bastFore: r.best_before, sammaArt: r.samma_art, test: r.is_test,
+  lager: r.lager ?? [] });
+
+/** Hela ordern: alla rader i ett anrop. Grossisten läser partier och lagerrörelser en gång. */
+async function searchOrderLabelLots(storeId: string | null, request: Record<string, unknown>) {
+  const rows = (Array.isArray(request.rader) ? request.rader : []).filter(object).slice(0, 200).map(row => ({
+    rad: typeof row.rad === "number" ? row.rad : -1, latin: text(row.latin), art: text(row.art),
+    skus: Array.isArray(row.skus) ? row.skus.filter((sku): sku is string => typeof sku === "string").slice(0, 20) : [] }));
+  if (storeId) {
+    const out = [];
+    for (const row of rows) out.push({ rad: row.rad, partier: await searchLabelLots(storeId, { q: "", latin: row.latin, art: row.art, skus: row.skus }) });
+    return out;
+  }
+  const lists = await readWholesaleLabelLotsForRows(rows);
+  return rows.map((row, index) => ({ rad: row.rad, partier: lists[index].map(labelLotOut) }));
 }
 
 async function pickLabelLot(storeId: string | null, id: unknown): Promise<LabelLot> {
@@ -271,6 +289,7 @@ async function handleRequest(request: Record<string, unknown>, parti: LabelLot |
     }
     case "enhet_spara": saveDeviceFormat(request.format); return null;
     case "partier": return searchLabelLots(storeId, request);
+    case "partier_order": return searchOrderLabelLots(storeId, request);
     case "parti": return pickLabelLot(storeId, request.lot_id);
     case "logga": {
       const { error } = await supabase.from("label_print_log").insert(labelPrintRow(request.rad));

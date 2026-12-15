@@ -113,9 +113,9 @@ describe("Hela ordern: förifylld vikt, klumprader och hinder", () => {
     // Viktledet tas bara bort en gång.
     expect(orderAnnanArtikel("KK-013-3HG-LOS", "KK-013")).toBe(true);
   });
-  it("förkryssar aldrig en annan artikel och låter Markera alla hoppa över den", () => {
+  it("förkryssar aldrig en annan artikel, men Markera alla tar alla rader med etikett", () => {
     expect(html).toContain('ta: !!p && !annan && rad.status !== "Ej tillgänglig"');
-    expect(html).toContain('r.ta = e.target.id === "o-alla" && !!r.p && !r.annan;');
+    expect(html).toContain('r.ta = e.target.id === "o-alla" && !!r.p;');
     expect(html).toContain('<span class="partivarn">Annan artikel än orderraden. Kontrollera innan du kryssar i.</span>');
   });
   it("hindrar rader utan etikett, vikt, parti eller bekräftelse", () => {
