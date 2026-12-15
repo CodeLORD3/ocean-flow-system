@@ -769,6 +769,9 @@ const BRO = (() => {
     partier(o) { return anropa("partier", o); },
     partierOrder(rader) { return anropa("partier_order", { rader }); },
     parti(id) { return anropa("parti", { lot_id: id }); },
+    /* Regel 2 och 3 i hela ordern: partiet finns men är inte i lager. */
+    partiEjILager(id) { return anropa("parti", { lot_id: id, ej_i_lager: true }); },
+    tillfalligtParti(o) { return anropa("skapa_tillfalligt_parti", o); },
     oppnaParti(id) { anropa("oppna_parti", { lot_id: id }).catch(e => status(e.message, true)); }
   };
 })();
@@ -971,11 +974,10 @@ function etikett(p, o) {
   if (o.klump) { if (o.klump.rad) h += "<p><b>" + esc(o.klump.rad) + "</b></p>"; if (o.klump.till) h += "<p>" + esc(o.klump.till) + "</p>"; }
   const har = p.alg || p.erp || [];
   const kan = (p.kan || []).filter(k => !har.includes(k) && !(p.saknarAlg || []).includes(k));
-  if (!g.ingr || ingr) {
-    if (g.ingr && ingr) h += "<p><b>Ingredienser:</b> " + ingrHTML(ingr.replace(/\.$/, "")) + ".</p>";
-    else h += "<p>Innehåller: <b>" + esc(algNamn(har).join(", ").toUpperCase()) + "</b></p>";
-    if (kan.length) h += "<p>Kan innehålla spår av " + esc(och(algNamn(kan))) + ".</p>";
-  }
+  /* Saknas förteckningen i en grupp som kräver den trycks allergenerna ändå, på samma rad som för grupper utan ingredienskrav. */
+  if (g.ingr && ingr) h += "<p><b>Ingredienser:</b> " + ingrHTML(ingr.replace(/\.$/, "")) + ".</p>";
+  else if (!g.ingr || har.length) h += "<p>Innehåller: <b>" + esc(algNamn(har).join(", ").toUpperCase()) + "</b></p>";
+  if (kan.length) h += "<p>Kan innehålla spår av " + esc(och(algNamn(kan))) + ".</p>";
   h += nvHTML(p);
   h += '<div class="datum"><div>' + ((p.datum || g.datum) === "sfd" ? "Sista förbrukningsdag" : "Bäst före") + "<b>" + (ut ? datumText(ut) : "––") + '</b></div><div class="pk">' + esc(p.kokdatum ? "Kokdatum" : (o.ord || "Förpackad")) + "<br>" + datumText(pack) + "</div></div>";
   const opp = oppenAv(p);
@@ -1221,6 +1223,13 @@ function orderPartiAuto(partier, skus) {
   const urval = egna.length ? egna : lista.filter(x => x.sammaArt);
   return urval.length ? urval.slice().sort(ordning)[0].id : "";
 }
+/* Baldvins regel för rader som kräver parti: 1) inlevererat parti, senaste inleverans. 2) senast skapade partiet, oavsett saldo.
+   3) inget parti alls: ett tillfälligt officiellt parti skapas vid överstyrd utskrift. Svar: { steg, id }. */
+function orderPartiSteg(partier, skus, senast) {
+  const id = orderPartiAuto(partier, skus);
+  if (id) return { steg: 1, id };
+  return senast && senast.id ? { steg: 2, id: senast.id } : { steg: 3, id: "" };
+}
 /* Fallordningen när etiketten inte ryms. klump: 0 = båda raderna, 1 = bara innehållsraden, 2 = ingen. Utan qr står partinumret kvar som batch. */
 const ORDER_FALL = [{ klump: 0, qr: true }, { klump: 1, qr: true }, { klump: 2, qr: true }, { klump: 0, qr: false }, { klump: 2, qr: false }];
 /* Första fallet som ryms. prova(fall) svarar med skalningen eller null. Svar: { f, fall } eller null. */
@@ -1282,7 +1291,7 @@ function orderInit(order) {
     const p = hittaEtikett(rad.sku) || null, a = orderAntal(rad), g = orderVikt(rad);
     const annan = !!p && orderAnnanArtikel(rad.sku, p.id);
     return { i, rad, p, annan, antal: a.antal, kalla: a.kalla, ta: !!p && !annan && rad.status !== "Ej tillgänglig", vikt: g === null ? "" : String(g), ord: p && p.kokdatum ? "Kokt" : "Förpackad",
-      antalEt: "1", partier: null, partifel: "", partiVal: "", L: null, bekr: false, utskriven: "" };
+      antalEt: "1", partier: null, senast: null, partifel: "", partiVal: "", L: null, bekr: false, utskriven: "" };
   });
   ritaOrder(); hamtaOrderPartier();
 }
@@ -1317,14 +1326,25 @@ function ritaOrder() {
   ORAD.forEach(r => { ritaOrderParti(r); uppdOrderRad(r); });
   uppdOrderKnapp();
 }
+/* Väljarens partier: de inlevererade, och sist det senast skapade partiet när det inte redan finns i lager. */
+function orderPartival(r) {
+  const lista = r.partier || [];
+  return r.senast && !lista.some(x => x.id === r.senast.id) ? lista.concat([r.senast]) : lista;
+}
+const orderSenastText = x => esc(x.nr) + " · " + esc(x.produkt || "") + (x.tillfalligt ? " · tillfälligt parti" : "") + " · senast skapat, ej i lager";
+const orderEjILager = (r, id) => !!r.senast && r.senast.id === id && !(r.partier || []).some(x => x.id === id);
+/* Rader som får ett tillfälligt parti vid överstyrd utskrift: partierna är lästa utan fel och varken steg 1 eller 2 ger något. */
+const orderFarTillfalligt = r => kraverParti(r.p) && !r.L && !r.partifel && !!r.partier && !!r.rad.sku && !!r.rad.rad_id &&
+  orderPartiSteg(r.partier, [r.p.id, ...(r.p.alias || [])], r.senast).steg === 3;
 function ritaOrderParti(r) {
   const rad = oradEl(r), el = rad && rad.querySelector(".o-parti"); if (!el) return;
   if (r.partifel) { el.innerHTML = '<span class="partisaknas">' + esc(r.partifel) + "</span>"; return; }
   if (!r.partier) { el.innerHTML = '<span class="hj" style="margin:0">Hämtar partier …</span>'; return; }
-  if (!r.partier.length) { el.innerHTML = '<span class="partisaknas">Produkten är inte inlevererad i något tillgängligt lager.</span>'; return; }
+  const val = orderPartival(r);
+  if (!val.length) { el.innerHTML = '<span class="partisaknas">Produkten är inte inlevererad i något tillgängligt lager och inget parti finns. Överstyrd utskrift skapar ett tillfälligt parti.</span>'; return; }
   const stopp = r.L ? (vild(r.p, r.L.metod || ursprDel(r.p).metod) ? r.L.stopp : r.L.stoppUtanRedskap) : null;
-  el.innerHTML = '<select data-f="parti" aria-label="Välj registrerat parti för ' + esc(r.rad.namn || "") + '"><option value="">Välj parti (' + r.partier.length + ")</option>" +
-    r.partier.map(x => '<option value="' + esc(x.id) + '"' + (r.partiVal === x.id ? " selected" : "") + ">" + partiText(x) + "</option>").join("") + "</select>" +
+  el.innerHTML = '<select data-f="parti" aria-label="Välj registrerat parti för ' + esc(r.rad.namn || "") + '"><option value="">Välj parti (' + val.length + ")</option>" +
+    val.map(x => '<option value="' + esc(x.id) + '"' + (r.partiVal === x.id ? " selected" : "") + ">" + (x.senastSkapat ? orderSenastText(x) : partiText(x)) + "</option>").join("") + "</select>" +
     '<label><input type="checkbox" data-f="bekr"' + (r.bekr ? " checked" : "") + (r.L && !stopp ? "" : " disabled") + "> Stämmer med följesedeln</label>" +
     (stopp ? '<button type="button" class="knapp lj" data-oppna-parti="' + esc(r.L.id) + '">Öppna partiet</button>' : "");
 }
@@ -1349,7 +1369,7 @@ function valjOrderParti(r, id) {
   r.partiVal = id || ""; r.L = null; r.bekr = false; r.utskriven = ""; r.overstyrd = false;
   const klar = () => { ritaOrderParti(r); uppdOrderRad(r); uppdOrderKnapp(); };
   if (!id) { klar(); return Promise.resolve(); }
-  return BRO.parti(id).then(L => { if (r.partiVal === id) r.L = L; }).catch(e => { if (r.partiVal === id) { r.partiVal = ""; alert("Partiet kunde inte hämtas: " + e.message); } }).then(klar);
+  return (orderEjILager(r, id) ? BRO.partiEjILager(id) : BRO.parti(id)).then(L => { if (r.partiVal === id) r.L = L; }).catch(e => { if (r.partiVal === id) { r.partiVal = ""; alert("Partiet kunde inte hämtas: " + e.message); } }).then(klar);
 }
 /* Partierna hämtas i ETT anrop för alla rader som kräver parti. Partiet väljs sedan automatiskt enligt orderPartiAuto och kan ändras för hand. */
 async function hamtaOrderPartier() {
@@ -1359,15 +1379,15 @@ async function hamtaOrderPartier() {
   try {
     const svar = (await BRO.partierOrder(rader.map(r => ({ rad: r.i, skus: skusAv(r), latin: r.p.latin || "", art: r.p.art || "" })))) || [];
     if (ORDER !== order) return;
-    const perRad = new Map(svar.map(x => [x.rad, x.partier || []]));
-    rader.forEach(r => { r.partier = perRad.get(r.i) || []; });
+    const perRad = new Map(svar.map(x => [x.rad, x]));
+    rader.forEach(r => { const x = perRad.get(r.i) || {}; r.partier = x.partier || []; r.senast = x.senast_skapat || null; });
   } catch (e) {
     if (ORDER !== order) return;
     rader.forEach(r => { r.partifel = e.message; });
   }
   for (const r of rader) {
     if (ORDER !== order) return;
-    const id = !r.partifel && !r.partiVal ? orderPartiAuto(r.partier, skusAv(r)) : "";
+    const id = !r.partifel && !r.partiVal ? orderPartiSteg(r.partier, skusAv(r), r.senast).id : "";
     if (id) await valjOrderParti(r, id);
     else { ritaOrderParti(r); uppdOrderRad(r); uppdOrderKnapp(); }
   }
@@ -1393,24 +1413,47 @@ function skrivOrder() {
   window.print();
 }
 /* Överstyrd utskrift: alla ikryssade rader med etikett, utan krav på vikt, parti eller bekräftelse. Hindren sparas i loggen. */
-function skrivOrderOverstyrd() {
+let ORDERSKAPAR = false;
+async function skrivOrderOverstyrd() {
+  if (ORDERSKAPAR) return;
+  const order = ORDER;
   ORAD.forEach(r => { r.passNyckel = null; });
   const rader = orderOverstyrda();
   ORAD.forEach(uppdOrderRad); uppdOrderKnapp();
   if (!rader.length) { alert("Ingen ikryssad orderrad har en etikett som går att skriva ut."); return; }
   const n = rader.reduce((a, r) => a + orderKopior(r), 0);
-  const utanVikt = rader.filter(r => heltal(r.vikt, 1, 2000000) === null).length, utanParti = rader.filter(r => kraverParti(r.p) && !r.L).length;
-  if (!confirm("Skriva ut " + n + " etiketter för " + rader.length + " rader utan alla kontroller? " + utanVikt + " rader saknar vikt, " + utanParti + " rader saknar parti.")) return;
+  const nya = rader.filter(orderFarTillfalligt);
+  const utanVikt = rader.filter(r => heltal(r.vikt, 1, 2000000) === null).length, utanParti = rader.filter(r => kraverParti(r.p) && !r.L).length - nya.length;
+  if (!confirm("Skriva ut " + n + " etiketter för " + rader.length + " rader utan alla kontroller? " + utanVikt + " rader saknar vikt, " + utanParti + " rader saknar parti, " + nya.length + " rader får ett tillfälligt parti.")) return;
+  /* Tillfälliga partier skapas före utskriften, ett per orderrad. Finns raden redan ett återanvänds det. */
+  ORDERSKAPAR = true;
+  try {
+    for (const r of nya) {
+      const g = heltal(r.vikt, 1, 2000000);
+      const L = await BRO.tillfalligtParti({ sku: r.rad.sku, rad_id: r.rad.rad_id, order_id: order.id, kg: g === null ? 0 : Math.round(g / 100) / 10 });
+      if (ORDER !== order) return;
+      r.L = L; r.partiVal = L.id; r.bekr = false; r.passNyckel = null;
+      r.senast = { id: L.id, nr: L.nr, produkt: L.produkt, sku: L.sku, senastSkapat: true, tillfalligt: true };
+      ritaOrderParti(r);
+    }
+  } catch (e) {
+    if (ORDER === order) { ORAD.forEach(uppdOrderRad); uppdOrderKnapp(); alert("Ett tillfälligt parti kunde inte skapas: " + e.message + " Inget skrevs ut."); }
+    return;
+  } finally { ORDERSKAPAR = false; }
+  /* Med partinummer och QR-kod prövas utrymmet på nytt. */
+  const skriv = rader.filter(r => orderPass(r));
+  ORAD.forEach(uppdOrderRad); uppdOrderKnapp();
+  if (!skriv.length) { alert("Ingen etikett ryms på " + mattText() + "."); return; }
   const u = $("#utskrift"); u.innerHTML = "";
-  rader.forEach(r => {
+  skriv.forEach(r => {
     const o = orderO(r, r.pass.fall), kopior = orderKopior(r);
     for (let i = 0; i < kopior; i++) u.appendChild(arkAv(etikett(r.p, o), r.pass.f));
     if (INBYGGD) BRO.logga({ article_id: r.p.id, copies: kopior, weight_g: o.vikt, details: JSON.parse(JSON.stringify(Object.assign({}, o, { qr: null, klump: true, order_id: ORDER.id, order_rad_id: r.rad.rad_id },
-      o.lot && r.L ? { parti_id: r.L.id, parti: r.L.nr } : {}, r.pass.fall.qr ? {} : { utan_qr: true }, { overstyrd: true, hinder: orderHinderLista(r) }))) });
+      o.lot && r.L ? { parti_id: r.L.id, parti: r.L.nr } : {}, r.L && r.L.tillfalligt ? { tillfalligt_parti: true } : {}, r.pass.fall.qr ? {} : { utan_qr: true }, { overstyrd: true, hinder: orderHinderLista(r) }))) });
     r.overstyrd = true;
   });
   $("#sidstorlek").textContent = "@page{size:" + ETI_B + "mm " + ETI_H + "mm;margin:0}";
-  ORDERUTSKRIFT = rader;
+  ORDERUTSKRIFT = skriv;
   window.print();
 }
 $("#orderpanel").addEventListener("input", e => {

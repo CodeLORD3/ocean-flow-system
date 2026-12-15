@@ -8,7 +8,8 @@ import { labelOriginFromLot, lotIdsFromParam, lotQrImage } from "@/lib/foodLabel
 import { useSite } from "@/contexts/SiteContext";
 import type { Json, TablesInsert } from "@/integrations/supabase/types";
 import { labelDeclarations, markIngredientAllergens, readDeclarations } from "@/lib/productDeclarations";
-import { labelLotScope, readWholesaleLabelLots, readWholesaleLabelLotsForRows } from "@/lib/labelWholesaleLots";
+import { labelLotScope, latestCreatedLabelLot, readOpenLabelLots, readWholesaleLabelLots, readWholesaleLabelLotsForRows } from "@/lib/labelWholesaleLots";
+import { ensureTemporaryLot, isTemporaryLot, temporaryLotStore, TEMPORARY_LOT_COLUMNS } from "@/lib/temporaryLots";
 import { displayOrderWeek } from "@/lib/orderWeek";
 
 const targets = {
@@ -152,10 +153,12 @@ export interface LabelLot {
   omrade: string | null; redskapText: string | null; redskap: string; qr: { bild: string; mm: number };
   /** Låsta ursprungsuppgifter från partiet och stoppskäl (null = inget hindrar). */
   metod: "Fångad" | "Odlad" | null; metodText: string | null; stopp: string | null; stoppUtanRedskap: string | null; test: boolean;
+  /** Tillfälligt officiellt parti som ska kompletteras med område, redskap och metod. */
+  tillfalligt: boolean;
 }
 
 type LotRow = { id: string; lot_number: string; catch_area: string | null; fishing_gear: string | null; fishing_gear_code: string | null;
-  production_method: string | null; produced_on: string | null; quantity_kg: number | null; is_test?: boolean | null };
+  production_method: string | null; produced_on: string | null; quantity_kg: number | null; is_test?: boolean | null; field_sources?: unknown };
 
 async function toLabelLot(lot: LotRow, product: { sku: string | null; name: string | null } | null): Promise<LabelLot> {
   const qr = await lotQrImage(lot.id);
@@ -164,17 +167,16 @@ async function toLabelLot(lot: LotRow, product: { sku: string | null; name: stri
     id: lot.id, nr: lot.lot_number, sku: product?.sku ?? null, produkt: product?.name ?? null,
     kg: Number(lot.quantity_kg) || 0, tillverkad: lot.produced_on,
     omrade: origin.omrade || null, redskapText: [lot.fishing_gear, lot.fishing_gear_code].filter(Boolean).join(" ") || null,
-    redskap: origin.redskap, metod: origin.metod, metodText: lot.production_method, stopp: origin.stopp, stoppUtanRedskap: labelOriginFromLot(lot, false).stopp, test: !!lot.is_test,
+    redskap: origin.redskap, metod: origin.metod, metodText: lot.production_method, stopp: origin.stopp, stoppUtanRedskap: labelOriginFromLot(lot, false).stopp, test: !!lot.is_test, tillfalligt: isTemporaryLot(lot.field_sources),
     qr: { bild: qr.dataUrl, mm: qr.mm },
   };
 }
 
-async function loadLabelLot(lotId: string): Promise<LabelLot> {
-  const { data: lot, error } = await supabase.from("lots")
-    .select("id, lot_number, product_id, quantity_kg, produced_on, catch_area, fishing_gear, fishing_gear_code, production_method, is_test")
-    .eq("id", lotId).maybeSingle();
+async function loadLabelLot(lotId: string, open = false): Promise<LabelLot> {
+  const { data: lot, error } = await supabase.from("lots").select(TEMPORARY_LOT_COLUMNS).eq("id", lotId).maybeSingle();
   if (error) throw error;
   if (!lot) throw new Error("Partiet finns inte.");
+  if (open && lot.status === "avslutad") throw new Error("Partiet är avslutat.");
   const { data: product, error: productError } = lot.product_id
     ? await supabase.from("products").select("sku, name").eq("id", lot.product_id).maybeSingle()
     : { data: null, error: null };
@@ -203,6 +205,12 @@ async function searchLabelLots(storeId: string | null, request: Record<string, u
 
 interface LabelLotChoice { id: string; lot_number: string; product_name: string | null; sku: string | null; supplier_name: string | null;
   saldo_kg: number | null; senast_mottagen: string | null; best_before: string | null; samma_art: boolean | null; is_test: boolean | null; lager?: string[] }
+/** Regel 2: senast skapade partiet, i samma form som ett parti i listan men utan saldo och lager. */
+const latestLotOut = (lot: { id: string; lot_number: string; best_before: string | null; field_sources?: unknown;
+  products?: { name: string | null; sku: string | null } | null; suppliers?: { name: string | null } | null } | null) => lot && ({
+  id: lot.id, nr: lot.lot_number, produkt: lot.products?.name ?? null, sku: lot.products?.sku ?? null, leverantor: lot.suppliers?.name ?? null,
+  saldo: null, mottagen: null, bastFore: lot.best_before, sammaArt: null, test: false, lager: [],
+  senastSkapat: true, markering: "senast skapat, ej i lager", tillfalligt: isTemporaryLot(lot.field_sources) });
 const labelLotOut = (r: LabelLotChoice) => ({ id: r.id, nr: r.lot_number, produkt: r.product_name, sku: r.sku, leverantor: r.supplier_name,
   saldo: r.saldo_kg, mottagen: r.senast_mottagen, bastFore: r.best_before, sammaArt: r.samma_art, test: r.is_test,
   lager: r.lager ?? [] });
@@ -212,13 +220,22 @@ async function searchOrderLabelLots(storeId: string | null, request: Record<stri
   const rows = (Array.isArray(request.rader) ? request.rader : []).filter(object).slice(0, 200).map(row => ({
     rad: typeof row.rad === "number" ? row.rad : -1, latin: text(row.latin), art: text(row.art),
     skus: Array.isArray(row.skus) ? row.skus.filter((sku): sku is string => typeof sku === "string").slice(0, 20) : [] }));
+  if (!rows.length) return [];
+  const open = await readOpenLabelLots();
+  const latest = (row: typeof rows[number]) => latestLotOut(latestCreatedLabelLot(open, row));
   if (storeId) {
     const out = [];
-    for (const row of rows) out.push({ rad: row.rad, partier: await searchLabelLots(storeId, { q: "", latin: row.latin, art: row.art, skus: row.skus }) });
+    for (const row of rows) out.push({ rad: row.rad, partier: await searchLabelLots(storeId, { q: "", latin: row.latin, art: row.art, skus: row.skus }), senast_skapat: latest(row) });
     return out;
   }
-  const lists = await readWholesaleLabelLotsForRows(rows);
-  return rows.map((row, index) => ({ rad: row.rad, partier: lists[index].map(labelLotOut) }));
+  const lists = await readWholesaleLabelLotsForRows(rows, open);
+  return rows.map((row, index) => ({ rad: row.rad, partier: lists[index].map(labelLotOut), senast_skapat: latest(row) }));
+}
+
+/** Regel 3: ett tillfälligt officiellt parti per orderrad, i samma form som "parti". Inga lagerrörelser. */
+async function createTemporaryLabelLot(request: Record<string, unknown>): Promise<LabelLot> {
+  const { lot, product } = await ensureTemporaryLot(temporaryLotStore, request);
+  return toLabelLot(lot, product ? { sku: product.sku, name: product.name } : null);
 }
 
 async function pickLabelLot(storeId: string | null, id: unknown): Promise<LabelLot> {
@@ -290,7 +307,15 @@ async function handleRequest(request: Record<string, unknown>, parti: LabelLot |
     case "enhet_spara": saveDeviceFormat(request.format); return null;
     case "partier": return searchLabelLots(storeId, request);
     case "partier_order": return searchOrderLabelLots(storeId, request);
-    case "parti": return pickLabelLot(storeId, request.lot_id);
+    case "parti": {
+      // Regel 2 och 3: partiet finns men är inte i lager. Läses med vanlig behörighet, avslutade partier nekas.
+      if (request.ej_i_lager === true) {
+        if (typeof request.lot_id !== "string" || !/^[0-9a-f-]{36}$/i.test(request.lot_id)) throw new Error("Ogiltigt parti");
+        return loadLabelLot(request.lot_id, true);
+      }
+      return pickLabelLot(storeId, request.lot_id);
+    }
+    case "skapa_tillfalligt_parti": return createTemporaryLabelLot(request);
     case "logga": {
       const { error } = await supabase.from("label_print_log").insert(labelPrintRow(request.rad));
       if (error) throw new Error(lotHoldMessage(error));

@@ -53,7 +53,7 @@ async function readOpenLots(lotId?: string) {
   const lots = [];
   for (let offset = 0; ; offset += 1000) {
     let query = supabase.from("lots")
-      .select("id,lot_number,quantity_kg,produced_on,catch_area,fishing_gear,fishing_gear_code,production_method,is_test,best_before,status,commercial_name,latin_name,products(name,sku),suppliers(name)")
+      .select("id,lot_number,quantity_kg,produced_on,catch_area,fishing_gear,fishing_gear_code,production_method,is_test,best_before,status,commercial_name,latin_name,created_at,field_sources,products(name,sku),suppliers(name)")
       .order("id").range(offset, offset + 999);
     if (lotId) query = query.eq("id", lotId);
     const { data, error } = await query;
@@ -120,10 +120,27 @@ export async function readWholesaleLabelLots(request: LabelLotRequest, lotId?: s
   return labelLotChoices(lots, await readLotMovements(lots.map(lot => lot.id)), request);
 }
 
+/**
+ * Senast skapade partiet för radens artikelnummer eller alias, annars av samma art (latin_name).
+ * Oavsett saldo. Avslutade partier är redan bortvalda och testregistreringar tas inte med.
+ */
+export function latestCreatedLabelLot<T extends { id: string; created_at?: string | null; is_test?: boolean | null; latin_name?: string | null;
+  products?: { sku: string | null } | null }>(all: T[], request: LabelLotRequest): T | null {
+  const latest = (lots: T[]) => lots.slice().sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? "") || a.id.localeCompare(b.id))[0] ?? null;
+  const real = all.filter(lot => !lot.is_test);
+  const own = request.skus?.length ? real.filter(lot => request.skus!.includes(lot.products?.sku ?? "")) : [];
+  if (own.length) return latest(own);
+  const latin = lower(request.latin);
+  return latin ? latest(real.filter(lot => lower(lot.latin_name) === latin)) : null;
+}
+
+/** Alla ej avslutade partier som anroparen får läsa. Används för regeln "senast skapat". */
+export const readOpenLabelLots = () => readOpenLots();
+
 /** Hela ordern: partier och lagerrörelser läses en gång och delas sedan upp per rad. */
-export async function readWholesaleLabelLotsForRows(requests: LabelLotRequest[]) {
+export async function readWholesaleLabelLotsForRows(requests: LabelLotRequest[], open?: OpenLot[]) {
   if (!requests.length) return [];
-  const all = await readOpenLots();
+  const all = open ?? await readOpenLots();
   const perRow = requests.map(request => matchLabelLots(all, request));
   const movements = await readLotMovements([...new Set(perRow.flat().map(lot => lot.id))]);
   return perRow.map((lots, index) => {
