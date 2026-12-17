@@ -49,3 +49,37 @@ describe("grossistens dokumentordning", () => {
     expect(order).toEqual(original);
   });
 });
+
+describe("kategori från förälderprodukt", () => {
+  const variant = (id: string, category: string | null, parent: unknown, name = "Senapssill 3hg burk") => ({ id, products: { category, name, parent } });
+  it("använder förälderns kategori när varianten saknar egen", () => {
+    expect(orderRowCategory(variant("1", null, { category: "Sillar" }))).toBe("Sillar");
+    expect(orderRowCategory(variant("2", " ", [{ category: " Sillar " }]))).toBe("Sillar");
+  });
+  it("låter egen kategori gå före förälderns och faller tillbaka på Övrigt", () => {
+    expect(orderRowCategory(variant("1", "Såser & Röror", { category: "Sillar" }))).toBe("Såser & Röror");
+    expect(orderRowCategory(variant("2", null, null))).toBe("Övrigt");
+    expect(orderRowCategory(variant("3", null, { category: null }))).toBe("Övrigt");
+  });
+  it("grupperar varianten med övriga rader i förälderns kategori", () => {
+    const rows = [variant("1", "Skaldjur", null, "Räkor"), variant("2", null, { category: "Sillar" }), variant("3", "Sillar", null, "Dillsill"), variant("4", "Skaldjur", null, "Krabba")];
+    expect(groupOrderRows(rows).map(g => [g.category, g.lines.map(l => l.id)])).toEqual([["Sillar", ["3", "2"]], ["Skaldjur", ["4", "1"]]]);
+  });
+  it("blandad order: varje kategori förekommer en gång, i svensk ordning", () => {
+    const cats = ["Skaldjur", "Skaldjur", "Rökta Produkter", "Sillar", "Såser & Röror", "Sillar", "Färsk Fisk", "Fiskkonserver & Rom", "Fiskkonserver & Rom", "Färsk Fisk", "Sillar", "Sillar", "Sillar"];
+    const groups = groupOrderRows(cats.map((c, i) => variant(String(i), c, null, `Vara ${i}`)));
+    expect(groups.map(g => [g.category, g.lines.length])).toEqual([["Fiskkonserver & Rom", 2], ["Färsk Fisk", 2], ["Rökta Produkter", 1], ["Sillar", 5], ["Skaldjur", 2], ["Såser & Röror", 1]]);
+  });
+});
+describe("alla radlistor använder den gemensamma grupperingen", () => {
+  it.each(["src/components/PackingSlip.tsx", "src/components/DeliveryNote.tsx", "src/lib/orderDocumentPdf.ts", "src/pages/WholesaleOrders.tsx", "src/pages/Orders.tsx", "src/pages/ShopOrders.tsx"])("%s", async (file) => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync(file, "utf8");
+    expect(src).toContain("groupOrderRows");
+    expect(src).not.toMatch(/sortedCats/);
+  });
+  it.each(["src/hooks/useShopOrders.ts", "src/pages/ShopOrders.tsx", "src/components/orders/ShopOrderHistory.tsx"])("%s läser förälderns kategori", async (file) => {
+    const { readFileSync } = await import("node:fs");
+    expect(readFileSync(file, "utf8")).toContain("parent:products!parent_product_id(category)");
+  });
+});

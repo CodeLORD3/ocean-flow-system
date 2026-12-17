@@ -121,7 +121,7 @@ const formatOrderValue = (order: any) => (order.shop_order_lines || []).reduce(
 const printWholesalePackLists = (selectedOrders: any[]) => {
   if (selectedOrders.length === 0) return;
   const pages = selectedOrders.map((order) => {
-    const rows = groupOrderRows<any>(order.shop_order_lines || []).map((group) => `<tr><th colspan="6" style="text-align:left;break-after:avoid">${escapeHtml(group.category)} (${group.lines.length} rader)</th></tr>` + group.lines.map((line: any) => `<tr><td class="box"></td><td>${escapeHtml(line.products?.name || "–")}${line.priority_note ? `<div class="lnote">Anteckning: ${escapeHtml(line.priority_note)}</div>` : ""}</td><td>${escapeHtml(line.products?.category || "–")}</td><td class="qty">${line.quantity_ordered || 0}</td><td>${line.unit || line.products?.unit || "–"}</td><td class="qty"></td></tr>`).join("")).join("");
+    const rows = groupOrderRows<any>(order.shop_order_lines || []).map((group) => `<tr><th colspan="6" style="text-align:left;break-after:avoid">${escapeHtml(group.category)} (${group.lines.length} rader)</th></tr>` + group.lines.map((line: any) => `<tr><td class="box"></td><td>${escapeHtml(line.products?.name || "–")}${line.priority_note ? `<div class="lnote">Anteckning: ${escapeHtml(line.priority_note)}</div>` : ""}</td><td>${escapeHtml(group.category)}</td><td class="qty">${line.quantity_ordered || 0}</td><td>${line.unit || line.products?.unit || "–"}</td><td class="qty"></td></tr>`).join("")).join("");
     const note = (order.notes || "").trim() ? `<div class="onote"><b>Anteckning från butiken</b><div>${escapeHtml(order.notes)}</div></div>` : "";
     return `<section class="page"><header><h1>Grossist — packlista</h1><strong>${escapeHtml(order.stores?.name || "Okänd butik")}</strong><span>Order ${displayOrderWeek(order)} · Leverans ${orderDate(order) || "–"}</span></header>${note}<table><thead><tr><th></th><th>Produkt</th><th>Kategori</th><th>Beställt</th><th>Enhet</th><th>Packat</th></tr></thead><tbody>${rows}</tbody></table></section>`;
   }).join("");
@@ -661,7 +661,7 @@ export default function WholesaleOrders() {
       }
     }
 
-    return Array.from(map.values()).sort((a, b) => a.category.localeCompare(b.category) || a.product_name.localeCompare(b.product_name));
+    return Array.from(map.values()).sort((a, b) => a.category.localeCompare(b.category, "sv") || a.product_name.localeCompare(b.product_name, "sv"));
   }, [orders]);
 
   // Update status for a product across ALL order lines

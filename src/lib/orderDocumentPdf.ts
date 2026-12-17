@@ -42,7 +42,7 @@ export function buildOrderDocumentPdf(order: any, kind: OrderDocumentKind) {
       const price = Number(line.products?.wholesale_price ?? 0);
       return [
         `${line.products?.name || "—"}${line.priority_note ? `\nAnteckning: ${line.priority_note}` : ""}`,
-        line.products?.category || "—", line.products?.hs_code || "", nf(line.quantity_ordered),
+        group.category, line.products?.hs_code || "", nf(line.quantity_ordered),
         line.quantity_delivered == null || (!delivery && packed === 0) ? "" : nf(packed),
         line.unit || line.products?.unit || "kg", ...(delivery ? [nf(price, 2), nf(packed * price, 2)] : []),
       ];

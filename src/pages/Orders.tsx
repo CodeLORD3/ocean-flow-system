@@ -1,3 +1,4 @@
+import { groupOrderRows } from "@/lib/orderLineGrouping";
 import { useState, useEffect, useRef, Fragment } from "react";
 import { displayOrderWeek } from "@/lib/orderWeek";
 import { motion, AnimatePresence } from "framer-motion";
@@ -598,21 +599,14 @@ function OrderRow({
                     </thead>
                     <tbody>
                       {(() => {
-                        const groups = new Map<string, any[]>();
-                        for (const l of lines) {
-                          const cat = l.products?.category || "Övrigt";
-                          if (!groups.has(cat)) groups.set(cat, []);
-                          groups.get(cat)!.push(l);
-                        }
-                        const sortedCats = Array.from(groups.keys()).sort((a, b) => a.localeCompare(b, "sv"));
+                        const lineGroups = groupOrderRows<any>(lines);
                         const colSpan = isGrossist ? 7 : 6;
-                        return sortedCats.map((cat) => {
-                          const catLines = groups.get(cat)!.slice().sort((a: any, b: any) => (a.products?.name || "").localeCompare(b.products?.name || "", "sv"));
+                        return lineGroups.map(({ category: cat, lines: catLines }) => {
                           return (
                             <Fragment key={cat}>
                               <tr className="bg-muted/40">
                                 <td colSpan={colSpan} className="px-1 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                                  ▸ {cat}
+                                  ▸ {cat} ({catLines.length} rader)
                                 </td>
                               </tr>
                               {catLines.map((line: any) => {
@@ -982,20 +976,13 @@ function WholesaleOrderDetail({ order, products, transportSchedules, stores, onC
             <tbody>
               {(() => {
                 const all = order.shop_order_lines || [];
-                const groups = new Map<string, any[]>();
-                for (const l of all) {
-                  const cat = l.products?.category || "Övrigt";
-                  if (!groups.has(cat)) groups.set(cat, []);
-                  groups.get(cat)!.push(l);
-                }
-                const sortedCats = Array.from(groups.keys()).sort((a, b) => a.localeCompare(b, "sv"));
-                return sortedCats.map((cat) => {
-                  const catLines = groups.get(cat)!.slice().sort((a: any, b: any) => (a.products?.name || "").localeCompare(b.products?.name || "", "sv"));
+                const lineGroups = groupOrderRows<any>(all);
+                return lineGroups.map(({ category: cat, lines: catLines }) => {
                   return (
                     <Fragment key={cat}>
                       <tr className="bg-muted/40">
                         <td colSpan={8} className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                          ▸ {cat}
+                          ▸ {cat} ({catLines.length} rader)
                         </td>
                       </tr>
                       {catLines.map((line: any) => {

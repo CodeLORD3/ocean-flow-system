@@ -180,7 +180,7 @@ export default function DeliveryNote({ order, open, onOpenChange }: DeliveryNote
                           )}
                         </td>
                         <td style={{ padding: "4px", borderBottom: "1px solid #ddd", fontSize: 14, color: "#555" }}>
-                          {line.products?.category || "—"}
+                          {group.category}
                         </td>
                         <td style={{ padding: "4px", borderBottom: "1px solid #ddd", fontSize: 14, color: "#555" }}>
                           {line.products?.hs_code || ""}

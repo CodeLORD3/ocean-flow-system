@@ -1,3 +1,4 @@
+import { groupOrderRows } from "@/lib/orderLineGrouping";
 import { activeBlockedIds, type StoreOrderBlock } from "@/lib/storeOrderBlocks";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { fetchPurchaseLeadDays, purchaseDateFor } from "@/lib/purchaseLead";
@@ -740,7 +741,7 @@ export default function ShopOrders() {
       if (!activeStoreId) return [];
       const { data, error } = await supabase
         .from("shop_orders")
-        .select("*, stores(name, address, phone, city), shop_order_lines(*, products(name, unit, category, image_url, hs_code, weight_per_piece, wholesale_price))")
+        .select("*, stores(name, address, phone, city), shop_order_lines(*, products(name, unit, category, image_url, hs_code, weight_per_piece, wholesale_price, parent:products!parent_product_id(category)))")
         .eq("store_id", activeStoreId)
         .order("created_at", { ascending: false });
       if (error) throw error;
@@ -2260,20 +2261,13 @@ function OrderDetailWithEdit({ order, products, onClose, toast, allowedWeekdays,
             <tbody>
               {(() => {
                 const all = order.shop_order_lines || [];
-                const groups = new Map<string, any[]>();
-                for (const l of all) {
-                  const cat = l.products?.category || "Övrigt";
-                  if (!groups.has(cat)) groups.set(cat, []);
-                  groups.get(cat)!.push(l);
-                }
-                const sortedCats = Array.from(groups.keys()).sort((a, b) => a.localeCompare(b, "sv"));
-                return sortedCats.map((cat) => {
-                  const catLines = groups.get(cat)!.slice().sort((a: any, b: any) => (a.products?.name || "").localeCompare(b.products?.name || "", "sv"));
+                const lineGroups = groupOrderRows<any>(all);
+                return lineGroups.map(({ category: cat, lines: catLines }) => {
                   return (
                     <React.Fragment key={cat}>
                       <tr className="bg-muted/40">
                         <td colSpan={7} className="px-1.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                          ▸ {cat}
+                          ▸ {cat} ({catLines.length} rader)
                         </td>
                       </tr>
                       {catLines.map((line: any) => {

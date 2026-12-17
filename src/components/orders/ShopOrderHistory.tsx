@@ -29,7 +29,7 @@ export function ShopOrderHistory({
     queryFn: async () => {
       let q = supabase
         .from("shop_orders")
-        .select("*, stores(name, address, phone, city), shop_order_lines(*, products(name, unit, category, image_url, hs_code, weight_per_piece, wholesale_price))")
+        .select("*, stores(name, address, phone, city), shop_order_lines(*, products(name, unit, category, image_url, hs_code, weight_per_piece, wholesale_price, parent:products!parent_product_id(category)))")
         .neq("status", "Öppen")
         .order("created_at", { ascending: false })
         .limit(2000);
