@@ -75,8 +75,9 @@ async function applyUpdate() {
   if (reloadingForUpdate) return;
   reloadingForUpdate = true;
   if (isStandalone()) return hardReload();
+  // Släpp fram en ev. väntande version, ladda sedan alltid om själva.
   if (updateSW) {
-    try { await updateSW(true); return; } catch { /* faller tillbaka */ }
+    try { await updateSW(true); } catch { /* laddar om ändå */ }
   }
   window.location.reload();
 }
@@ -146,6 +147,10 @@ export function registerAppUpdates() {
     onNeedRefresh() {
       requestReload();
     },
+    // Ny version aktiv: aldrig automatisk omladdning, bara via requestReload.
+    onNeedReload() {
+      requestReload();
+    },
     onRegisteredSW(_swUrl, registration) {
       if (!registration) return;
       swRegistration = registration;
@@ -153,7 +158,9 @@ export function registerAppUpdates() {
     },
   });
 
-  navigator.serviceWorker?.addEventListener("controllerchange", () => requestReload());
+  // Första installationen är ingen ny version; bara byte av befintlig räknas.
+  const hadController = !!navigator.serviceWorker?.controller;
+  navigator.serviceWorker?.addEventListener("controllerchange", () => { if (hadController) requestReload(); });
 
   watchNavigation();
   onUnsavedChange(() => { if (!hasUnsavedChanges()) setTimeout(tryPendingReload, 300); });

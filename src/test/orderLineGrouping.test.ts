@@ -7,8 +7,8 @@ describe("grossistens dokumentordning", () => {
   it("samlar upprepade kategorier och sorterar kategori före produktnamn", () => {
     const rows = [line("1", "Sillar", "Senap"), line("2", "Skaldjur", "Räkor"), line("3", "Färsk fisk", "Torsk"), line("4", "Sillar", "Dill"), line("5", "Färsk fisk", "Abborre")];
     const groups = groupOrderRows(rows);
-    expect(groups.map(g => [g.category, g.lines.map(l => l.id)])).toEqual([["Färsk fisk", ["5", "3"]], ["Sillar", ["4", "1"]], ["Skaldjur", ["2"]]]);
-    expect(groups.map(g => g.lines.length)).toEqual([2, 2, 1]);
+    expect(groups.map(g => [g.category, g.lines.map(l => l.id)])).toEqual([["Skaldjur", ["2"]], ["Färsk fisk", ["5", "3"]], ["Sillar", ["4", "1"]]]);
+    expect(groups.map(g => g.lines.length)).toEqual([1, 2, 2]);
   });
   it("sorterar å, ä och ö efter z både inom och mellan kategorier", () => {
     const names = ["Öring", "Älg", "Ål", "Zebra", "Abborre"];
@@ -45,7 +45,7 @@ describe("grossistens dokumentordning", () => {
     const pdf = buildOrderDocumentPdf(order, kind).output();
     expect(pdf.indexOf(String.raw`Fisk \(2 rader\)`)).toBeGreaterThan(-1);
     expect(pdf.indexOf("Abborre")).toBeLessThan(pdf.indexOf("Torsk"));
-    expect(pdf.indexOf("Torsk")).toBeLessThan(pdf.indexOf("Senap"));
+    expect(pdf.indexOf("Senap")).toBeLessThan(pdf.indexOf("Abborre"));
     expect(order).toEqual(original);
   });
 });
@@ -63,12 +63,12 @@ describe("kategori från förälderprodukt", () => {
   });
   it("grupperar varianten med övriga rader i förälderns kategori", () => {
     const rows = [variant("1", "Skaldjur", null, "Räkor"), variant("2", null, { category: "Sillar" }), variant("3", "Sillar", null, "Dillsill"), variant("4", "Skaldjur", null, "Krabba")];
-    expect(groupOrderRows(rows).map(g => [g.category, g.lines.map(l => l.id)])).toEqual([["Sillar", ["3", "2"]], ["Skaldjur", ["4", "1"]]]);
+    expect(groupOrderRows(rows).map(g => [g.category, g.lines.map(l => l.id)])).toEqual([["Skaldjur", ["4", "1"]], ["Sillar", ["3", "2"]]]);
   });
-  it("blandad order: varje kategori förekommer en gång, i svensk ordning", () => {
+  it("blandad order: varje kategori förekommer en gång, i fast plockordning", () => {
     const cats = ["Skaldjur", "Skaldjur", "Rökta Produkter", "Sillar", "Såser & Röror", "Sillar", "Färsk Fisk", "Fiskkonserver & Rom", "Fiskkonserver & Rom", "Färsk Fisk", "Sillar", "Sillar", "Sillar"];
     const groups = groupOrderRows(cats.map((c, i) => variant(String(i), c, null, `Vara ${i}`)));
-    expect(groups.map(g => [g.category, g.lines.length])).toEqual([["Fiskkonserver & Rom", 2], ["Färsk Fisk", 2], ["Rökta Produkter", 1], ["Sillar", 5], ["Skaldjur", 2], ["Såser & Röror", 1]]);
+    expect(groups.map(g => [g.category, g.lines.length])).toEqual([["Skaldjur", 2], ["Färsk Fisk", 2], ["Såser & Röror", 1], ["Sillar", 5], ["Rökta Produkter", 1], ["Fiskkonserver & Rom", 2]]);
   });
 });
 describe("alla radlistor använder den gemensamma grupperingen", () => {
@@ -81,5 +81,20 @@ describe("alla radlistor använder den gemensamma grupperingen", () => {
   it.each(["src/hooks/useShopOrders.ts", "src/pages/ShopOrders.tsx", "src/components/orders/ShopOrderHistory.tsx"])("%s läser förälderns kategori", async (file) => {
     const { readFileSync } = await import("node:fs");
     expect(readFileSync(file, "utf8")).toContain("parent:products!parent_product_id(category)");
+  });
+});
+
+describe("fast kategoriordning", () => {
+  const row = (category: string | null, name = "Vara") => ({ products: { category, name } });
+  const order = (cats: (string | null)[]) => groupOrderRows(cats.map(c => row(c))).map(g => g.category);
+  it("följer Baldvins ordning, övriga alfabetiskt, Övrigt näst sist, emballage sist", () => {
+    const expected = ["Skaldjur", "Färsk Fisk", "Såser & Röror", "Sillar", "Rökta Produkter", "Löjrom & Kaviar", "Fiskkonserver & Rom", "Delikatesser", "Varmkök", "Frys", "Konserver & Torkat", "Råvaror & Storhushåll", "Frukt & Grönt", "Bröd & Bakverk", "Mejeri, Ost & Glass", "Ägg", "Övrigt", "Emballage & Förbrukning"];
+    expect(order([...expected].reverse())).toEqual(expected);
+    expect(order([null, "Emballage & Förbrukning", "Ägg", "Sillar", "Skaldjur", "Bröd & Bakverk"])).toEqual(["Skaldjur", "Sillar", "Bröd & Bakverk", "Ägg", "Övrigt", "Emballage & Förbrukning"]);
+  });
+  it("matchar kategorinamn utan hänsyn till skiftläge och blanksteg", () => {
+    const groups = groupOrderRows([row(" emballage & förbrukning "), row("sillar", "B"), row("FÄRSK FISK"), row("Sillar ", "A"), row("skaldjur")]);
+    expect(groups.map(g => [g.category, g.lines.length])).toEqual([["skaldjur", 1], ["FÄRSK FISK", 1], ["Sillar", 2], ["emballage & förbrukning", 1]]);
+    expect(groups[2].lines.map(l => l.products.name)).toEqual(["A", "B"]);
   });
 });

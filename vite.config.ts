@@ -25,8 +25,10 @@ export default defineConfig(({ mode }) => ({
       registerType: "autoUpdate",
       injectRegister: false,
       workbox: {
-        navigateFallbackDenylist: [/^\/~oauth/],
-        globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
+        // Sidan hämtas alltid från nätet; bara byggets filer cachas. Fillistan
+        // gör att sw.js ändras vid varje publicering, så öppna flikar märker den.
+        navigateFallback: null,
+        globPatterns: ["**/*.{js,css,ico,png,svg,woff2}"],
         maximumFileSizeToCacheInBytes: 20 * 1024 * 1024,
         cleanupOutdatedCaches: true,
         clientsClaim: true,

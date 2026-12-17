@@ -5,7 +5,7 @@ import { fetchPurchaseLeadDays, purchaseDateFor } from "@/lib/purchaseLead";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
-import { groupOrderRows } from "@/lib/orderLineGrouping";
+import { compareOrderRows, groupOrderRows } from "@/lib/orderLineGrouping";
 import { displayOrderWeek } from "@/lib/orderWeek";
 import { ProductThumb } from "@/components/products/ProductThumb";
 import { OrderPhotosButton, ORDER_PHOTO_ENTITY, ORDER_LINE_PHOTO_ENTITY } from "@/components/orders/OrderPhotos";
@@ -661,7 +661,7 @@ export default function WholesaleOrders() {
       }
     }
 
-    return Array.from(map.values()).sort((a, b) => a.category.localeCompare(b.category, "sv") || a.product_name.localeCompare(b.product_name, "sv"));
+    return Array.from(map.values()).sort((a, b) => compareOrderRows({ category: a.category, name: a.product_name }, { category: b.category, name: b.product_name }));
   }, [orders]);
 
   // Update status for a product across ALL order lines
