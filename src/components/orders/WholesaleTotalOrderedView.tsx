@@ -1,3 +1,4 @@
+import { compareOrderRows, groupOrderRows, orderRowCategory } from "@/lib/orderLineGrouping";
 import { Fragment, useMemo, useState } from "react";
 import {
   CalendarDays,
@@ -147,7 +148,7 @@ export function WholesaleTotalOrderedView({
       let hasVisibleLine = false;
       (order.shop_order_lines || []).forEach((line: any) => {
         const name = line.products?.name || "Okänd vara";
-        const lineCategory = line.products?.category || "Övrigt";
+        const lineCategory = orderRowCategory(line);
         categorySet.add(lineCategory);
         if (term && !name.toLocaleLowerCase("sv").includes(term)) return;
         if (category !== "all" && lineCategory !== category) return;
@@ -211,7 +212,7 @@ export function WholesaleTotalOrderedView({
       key,
       label: group.label,
       orderCount: group.orderIds.size,
-      rows: [...group.rows.values()].sort((a, b) => a.category.localeCompare(b.category, "sv") || b.total - a.total || a.name.localeCompare(b.name, "sv")),
+      rows: [...group.rows.values()].sort(compareOrderRows),
     }));
     return { groups: sortedGroups, categories: [...categorySet].sort((a, b) => a.localeCompare(b, "sv")), productCount: new Set(sortedGroups.flatMap((group) => group.rows.map((row) => row.key))).size, totalValue: value, orderCount: countedOrders.size };
   }, [rangeOrders, mode, search, category]);
@@ -236,7 +237,7 @@ export function WholesaleTotalOrderedView({
   };
 
   const printList = () => {
-    const rows = groups.flatMap((group) => group.rows.map((row) => `<tr><td>${group.label}</td><td>${row.category}</td><td>${esc(row.name)}${row.notes.map((n) => `<div class="ln">${esc(n.storeName)}: ${esc(n.text)}</div>`).join("")}</td><td>${qtyText(row.total, row.unit)} ${row.unit}</td><td>${qtyText(row.packed, row.unit)}</td><td>${qtyText(row.ordered, row.unit)}</td><td>${qtyText(row.open, row.unit)}</td><td>${moneyText(row.value)} kr</td></tr>`)).join("");
+    const rows = groups.flatMap((group) => groupOrderRows(group.rows).map((category) => `<tr><th colspan="8" style="text-align:left;break-after:avoid">${esc(category.category)} (${category.lines.length} rader)</th></tr>` + category.lines.map((row) => `<tr><td>${group.label}</td><td>${row.category}</td><td>${esc(row.name)}${row.notes.map((n) => `<div class="ln">${esc(n.storeName)}: ${esc(n.text)}</div>`).join("")}</td><td>${qtyText(row.total, row.unit)} ${row.unit}</td><td>${qtyText(row.packed, row.unit)}</td><td>${qtyText(row.ordered, row.unit)}</td><td>${qtyText(row.open, row.unit)}</td><td>${moneyText(row.value)} kr</td></tr>`).join(""))).join("");
     const notesHtml = orderNotes.length ? `<div class="on"><b>Ordrar med anteckning</b>${orderNotes.map((n) => `<div><strong>${esc(n.storeName)}</strong> · ${n.date}<br>${esc(n.text)}</div>`).join("")}</div>` : "";
     const windowRef = window.open("", "_blank", "width=900,height=700");
     if (!windowRef) return;

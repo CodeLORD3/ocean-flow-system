@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { Fragment, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
@@ -6,6 +6,7 @@ import {
 import { Download, Printer } from "lucide-react";
 import { downloadOrderDocument } from "@/lib/orderDocumentPdf";
 import { toast } from "sonner";
+import { groupOrderRows } from "@/lib/orderLineGrouping";
 import { displayOrderWeek } from "@/lib/orderWeek";
 
 interface DeliveryNoteProps {
@@ -20,6 +21,7 @@ export default function DeliveryNote({ order, open, onOpenChange }: DeliveryNote
   if (!order) return null;
 
   const lines = order.shop_order_lines || [];
+  const groups = groupOrderRows<any>(lines);
   const storeName = order.stores?.name || "—";
   const storeAddress = order.stores?.address || "";
   const storePhone = order.stores?.phone || "";
@@ -161,7 +163,9 @@ export default function DeliveryNote({ order, open, onOpenChange }: DeliveryNote
                   </tr>
                 </thead>
                 <tbody>
-                  {lines.map((line: any, idx: number) => {
+                  {groups.map((group) => <Fragment key={group.category}>
+                      <tr style={{ breakAfter: "avoid" }}><th colSpan={8} scope="rowgroup" className="bg-muted text-foreground" style={{ textAlign: "left", padding: "8px 4px", fontWeight: 700, borderTop: "2px solid", borderBottom: "1px solid" }}>{group.category} ({group.lines.length} rader)</th></tr>
+                    {group.lines.map((line: any, idx: number) => {
                     const packed = line.quantity_delivered || 0;
                     const price = line.products?.wholesale_price || 0;
                     const lineVal = packed * price;
@@ -198,7 +202,7 @@ export default function DeliveryNote({ order, open, onOpenChange }: DeliveryNote
                         </td>
                       </tr>
                     );
-                  })}
+                  })}</Fragment>)}
                     {/* Empty rows to fill A4 space */}
                     {Array.from({ length: Math.max(0, 20 - lines.length) }).map((_, i) => (
                       <tr key={`empty-${i}`} style={{ background: (lines.length + i) % 2 === 0 ? "#fff" : "#f7f7f7" }}>

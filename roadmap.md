@@ -205,3 +205,7 @@
 ## Jul: etiketter hela ordern
 - [x] Jul direkt under Översikt i båda menyerna. Sidåtkomst och flikregistrering som Etiketter, orderläsning med befintlig företagsavgränsad RLS, datorns befintliga skrivarval. Inga dataändringar.
 - [x] 35 riktade tester godkända och automatiskt bygge OK. Avskilt prov av riktiga sidan med simulerade svar i 390 × 844 och 1280 × 900: sortering, båda skrivarna, etikettlänk, tomt och fel, ingen sidscroll. Inloggad orderläsning ej verifierad eftersom utkastet saknar konton och inga dataändringar beställts. Ingen publicering.
+
+## Grossistens packsedlar per kategori
+- [x] Gemensam svensk kategori- och namnsortering med Övrigt sist, mellanrubriker i packsedel, följesedel, PDF, samlad packutskrift och grossistens totallista. Skärmens orderdetalj använder samma sortering och visar radantal.
+- [x] Tio riktade tester och automatisk byggkontroll godkända. Amhults verkliga order 066dc01b, 11 rader och fyra kategorier, verifierad på skärm, i utskriftsfönster och i nedladdad PDF via avskilt läsprov. Ingen dataändring. Inloggad ordervy kunde inte kontrolleras eftersom beställarens konto saknas. Oberoende granskning rättade kategorinormalisering i totallistan.

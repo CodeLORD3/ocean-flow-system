@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { Fragment, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
@@ -6,6 +6,7 @@ import {
 import { Download, Printer, Tag } from "lucide-react";
 import { downloadOrderDocument } from "@/lib/orderDocumentPdf";
 import { toast } from "sonner";
+import { groupOrderRows } from "@/lib/orderLineGrouping";
 import { displayOrderWeek } from "@/lib/orderWeek";
 
 interface PackingSlipProps {
@@ -22,6 +23,7 @@ export default function PackingSlip({ order, open, onOpenChange, onLabels }: Pac
   if (!order) return null;
 
   const lines = order.shop_order_lines || [];
+  const groups = groupOrderRows<any>(lines);
   const storeName = order.stores?.name || "—";
   const storeAddress = order.stores?.address || "";
   const storePhone = order.stores?.phone || "";
@@ -158,7 +160,9 @@ export default function PackingSlip({ order, open, onOpenChange, onLabels }: Pac
                     </tr>
                   </thead>
                   <tbody>
-                    {lines.map((line: any, idx: number) => (
+                    {groups.map((group) => <Fragment key={group.category}>
+                      <tr style={{ breakAfter: "avoid" }}><th colSpan={7} scope="rowgroup" className="bg-muted text-foreground" style={{ textAlign: "left", padding: "8px 4px", fontWeight: 700, borderTop: "2px solid", borderBottom: "1px solid" }}>{group.category} ({group.lines.length} rader)</th></tr>
+                    {group.lines.map((line: any, idx: number) => (
                       <tr key={line.id} style={{ background: idx % 2 === 0 ? "#fff" : "#f7f7f7" }}>
                         <td style={{ padding: "5px", borderBottom: "1px solid #ddd", textAlign: "center", width: 28 }}>
                           <div style={{ width: 12, height: 12, border: "1.5px solid #555", borderRadius: 2, margin: "0 auto" }}></div>
@@ -187,7 +191,7 @@ export default function PackingSlip({ order, open, onOpenChange, onLabels }: Pac
                           {line.unit || line.products?.unit || "kg"}
                         </td>
                       </tr>
-                    ))}
+                    ))}</Fragment>)}
                     {/* Empty rows to fill A4 space */}
                     {Array.from({ length: Math.max(0, 20 - lines.length) }).map((_, i) => (
                       <tr key={`empty-${i}`} style={{ background: (lines.length + i) % 2 === 0 ? "#fff" : "#f7f7f7" }}>

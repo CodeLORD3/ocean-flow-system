@@ -5,6 +5,7 @@ import { fetchPurchaseLeadDays, purchaseDateFor } from "@/lib/purchaseLead";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
+import { groupOrderRows } from "@/lib/orderLineGrouping";
 import { displayOrderWeek } from "@/lib/orderWeek";
 import { ProductThumb } from "@/components/products/ProductThumb";
 import { OrderPhotosButton, ORDER_PHOTO_ENTITY, ORDER_LINE_PHOTO_ENTITY } from "@/components/orders/OrderPhotos";
@@ -120,7 +121,7 @@ const formatOrderValue = (order: any) => (order.shop_order_lines || []).reduce(
 const printWholesalePackLists = (selectedOrders: any[]) => {
   if (selectedOrders.length === 0) return;
   const pages = selectedOrders.map((order) => {
-    const rows = (order.shop_order_lines || []).map((line: any) => `<tr><td class="box"></td><td>${escapeHtml(line.products?.name || "–")}${line.priority_note ? `<div class="lnote">Anteckning: ${escapeHtml(line.priority_note)}</div>` : ""}</td><td>${escapeHtml(line.products?.category || "–")}</td><td class="qty">${line.quantity_ordered || 0}</td><td>${line.unit || line.products?.unit || "–"}</td><td class="qty"></td></tr>`).join("");
+    const rows = groupOrderRows<any>(order.shop_order_lines || []).map((group) => `<tr><th colspan="6" style="text-align:left;break-after:avoid">${escapeHtml(group.category)} (${group.lines.length} rader)</th></tr>` + group.lines.map((line: any) => `<tr><td class="box"></td><td>${escapeHtml(line.products?.name || "–")}${line.priority_note ? `<div class="lnote">Anteckning: ${escapeHtml(line.priority_note)}</div>` : ""}</td><td>${escapeHtml(line.products?.category || "–")}</td><td class="qty">${line.quantity_ordered || 0}</td><td>${line.unit || line.products?.unit || "–"}</td><td class="qty"></td></tr>`).join("")).join("");
     const note = (order.notes || "").trim() ? `<div class="onote"><b>Anteckning från butiken</b><div>${escapeHtml(order.notes)}</div></div>` : "";
     return `<section class="page"><header><h1>Grossist — packlista</h1><strong>${escapeHtml(order.stores?.name || "Okänd butik")}</strong><span>Order ${displayOrderWeek(order)} · Leverans ${orderDate(order) || "–"}</span></header>${note}<table><thead><tr><th></th><th>Produkt</th><th>Kategori</th><th>Beställt</th><th>Enhet</th><th>Packat</th></tr></thead><tbody>${rows}</tbody></table></section>`;
   }).join("");
@@ -1606,19 +1607,8 @@ function WholesaleOrderDetail({ order, onClose, stores }: { order: any; onClose:
           <tbody className="block sm:table-row-group">
             {(() => {
               const allLines = order.shop_order_lines || [];
-              const groups = new Map<string, any[]>();
-              for (const l of allLines) {
-                const cat = l.products?.category || "Övrigt";
-                if (!groups.has(cat)) groups.set(cat, []);
-                groups.get(cat)!.push(l);
-              }
-              const sortedCats = Array.from(groups.keys()).sort((a, b) => a.localeCompare(b, "sv"));
-              const ordered: { line: any; catHeader: string | null }[] = [];
-              for (const cat of sortedCats) {
-                const catLines = groups.get(cat)!.slice().sort((a: any, b: any) =>
-                  (a.products?.name || "").localeCompare(b.products?.name || "", "sv"));
-                catLines.forEach((line: any, i: number) => ordered.push({ line, catHeader: i === 0 ? cat : null }));
-              }
+              const ordered = groupOrderRows<any>(allLines).flatMap((group) =>
+                group.lines.map((line, i) => ({ line, catHeader: i === 0 ? `${group.category} (${group.lines.length} rader)` : null })));
               return ordered.map(({ line, catHeader }: any) => {
 
               const qtyOrdered = line.quantity_ordered || 0;

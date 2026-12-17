@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { groupOrderRows } from "@/lib/orderLineGrouping";
 import { displayOrderWeek } from "@/lib/orderWeek";
 
 export type OrderDocumentKind = "packing" | "delivery";
@@ -34,7 +35,9 @@ export function buildOrderDocumentPdf(order: any, kind: OrderDocumentKind) {
     startY: y,
     margin: { left: 16, right: 16, top: 18, bottom: 18 },
     head: [["Produkt / Product", "Kategori", "HS-kod", "Beställt", "Packat", "Enhet", ...(delivery ? ["Pris/enhet", "Radvärde"] : [])]],
-    body: lines.map((line) => {
+    body: groupOrderRows(lines).flatMap((group) => [
+      [{ content: `${group.category} (${group.lines.length} rader)`, colSpan: delivery ? 8 : 6, styles: { fontStyle: "bold" as const, halign: "left" as const } }],
+      ...group.lines.map((line) => {
       const packed = Number(line.quantity_delivered ?? 0);
       const price = Number(line.products?.wholesale_price ?? 0);
       return [
@@ -44,6 +47,7 @@ export function buildOrderDocumentPdf(order: any, kind: OrderDocumentKind) {
         line.unit || line.products?.unit || "kg", ...(delivery ? [nf(price, 2), nf(packed * price, 2)] : []),
       ];
     }),
+    ]),
     styles: { font: "helvetica", fontSize: delivery ? 8 : 9, cellPadding: 2, overflow: "linebreak" },
     rowPageBreak: "avoid",
     columnStyles: { 0: { cellWidth: delivery ? 43 : 58 }, 3: { halign: "right" }, 4: { halign: "right" } },
