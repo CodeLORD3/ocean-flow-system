@@ -341,3 +341,13 @@ export const useAdminEndSickAbsence = () =>
   useAdminAbsenceMutation((i: { id: string; lastDay?: string | null }) =>
     callRpc("admin_end_sick_absence", { _request_id: i.id, _last_day: i.lastDay ?? null }),
   );
+
+/** Adminnivå: sjukanmäl en person EN dag (start = slut). Ingen friskanmälan behövs. */
+export const useAdminRegisterSickDay = () =>
+  useAdminAbsenceMutation((i: { employeeId: string; day: string; note?: string }) =>
+    callRpc("admin_register_sick_day", { _employee_id: i.employeeId, _day: i.day, _note: i.note ?? null }),
+  );
+
+/** Adminnivå: ångra en sjukanmälan för en enda dag. */
+export const useAdminUndoSickDay = () =>
+  useAdminAbsenceMutation((i: { id: string }) => callRpc("admin_undo_sick_day", { _request_id: i.id }));

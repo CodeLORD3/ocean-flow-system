@@ -31,7 +31,11 @@ import { StaffAccessDialog, PORTAL_OPTIONS } from "@/components/staff/StaffAcces
 import { roleLabel } from "@/lib/roles";
 import { StoreStaffDialog } from "@/components/staff/StoreStaffDialog";
 import { Badge } from "@/components/ui/badge";
-import { Activity, ShieldCheck, KeyRound, Loader2 } from "lucide-react";
+import { Activity, ShieldCheck, KeyRound, Loader2, Thermometer } from "lucide-react";
+import { SickDayDialog } from "@/components/schedule/SickDayDialog";
+import { useEmployees } from "@/hooks/useEmployees";
+import { useIsHrAdmin } from "@/hooks/useProductionDone";
+import { staffLevelOf } from "@/lib/staffModuleAccess";
 import { useOpenShifts, shiftClock, shiftDuration } from "@/hooks/useStaffShifts";
 import { edgeErrorMessage } from "@/lib/edgeError";
 import { useSaveSalary, useSalaryHistory } from "@/hooks/useSalaryHistory";
@@ -50,6 +54,12 @@ export default function Staff() {
   // Endast konton med full admin får se och ändra andras behörigheter
   const isAdmin = ((currentStaff?.portal_access ?? []) as string[]).includes("admin");
   const canManageAccess = isAdmin;
+  // Sjukanmälan: samma krets som redan får registrera sjukfrånvaro, bekräftad i databasen.
+  const { data: serverHrAdmin } = useIsHrAdmin();
+  const canSickDay = staffLevelOf(currentStaff) === "admin" && serverHrAdmin === true;
+  const { data: sickEmployees = [] } = useEmployees(false);
+  const employeeIdByStaff = new Map(sickEmployees.filter((e) => e.staff_id).map((e) => [e.staff_id as string, e.id]));
+  const [sickDayFor, setSickDayFor] = useState<string | null>(null);
 
   // Admin ser hela plattformen som standard, men kan filtrera till aktuell arbetsplats
   const [adminAllStaff, setAdminAllStaff] = useState(true);
@@ -427,6 +437,17 @@ export default function Staff() {
                         <ShieldCheck className="h-3.5 w-3.5 text-primary" />
                       </Button>
                     )}
+                    {canSickDay && employeeIdByStaff.has(s.id) && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 gap-1 px-2 text-xs max-md:h-11 max-md:px-3"
+                        title="Sjukanmäl dag"
+                        onClick={(e) => { e.stopPropagation(); setSickDayFor(employeeIdByStaff.get(s.id)!); }}
+                      >
+                        <Thermometer className="h-3.5 w-3.5" /> Sjuk
+                      </Button>
+                    )}
                     <Button variant="ghost" size="icon" className="h-7 w-7 max-md:h-11 max-md:w-11" onClick={(e) => { e.stopPropagation(); openEdit(s); }}>
                       <Edit className="h-3.5 w-3.5 text-muted-foreground" />
                     </Button>
@@ -695,6 +716,9 @@ export default function Staff() {
       </AlertDialog>
 
       {/* Personal activity dialog */}
+      {canSickDay && (
+        <SickDayDialog open={Boolean(sickDayFor)} onOpenChange={(o) => !o && setSickDayFor(null)} employeeId={sickDayFor} />
+      )}
       <StaffDetailDialog
         open={!!detailStaff}
         onOpenChange={(open) => !open && setDetailStaff(null)}

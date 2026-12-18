@@ -27960,6 +27960,10 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_register_sick_day: {
+        Args: { _day: string; _employee_id: string; _note?: string }
+        Returns: Json
+      }
       admin_schedule_absence: {
         Args: {
           _absence_type_id?: string
@@ -27977,6 +27981,7 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_undo_sick_day: { Args: { _request_id: string }; Returns: Json }
       admin_update_absence: {
         Args: {
           _end_date: string

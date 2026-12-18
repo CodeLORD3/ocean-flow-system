@@ -24,6 +24,7 @@ import {
   Trash2,
   Upload,
   Users,
+  Thermometer,
 } from "lucide-react";
 import {
   IndustryButton,
@@ -101,6 +102,7 @@ import {
 import { useStaffAuth } from "@/contexts/StaffAuthContext";
 import { staffLevelOf } from "@/lib/staffModuleAccess";
 import { RegisterAbsenceDialog } from "@/components/schedule/RegisterAbsenceDialog";
+import { SickDayDialog } from "@/components/schedule/SickDayDialog";
 import { UnavailableDialog } from "@/components/schedule/UnavailableDialog";
 import { ScheduleMark, ScheduleMarkLegend, absenceMarkData, unavailableMarkData } from "@/components/schedule/ScheduleMark";
 import { useActorNames } from "@/hooks/useActorNames";
@@ -200,6 +202,7 @@ export default function SchedulePlanner() {
     date: string;
     request?: AbsenceRequest | null;
   } | null>(null);
+  const [sickDayDialog, setSickDayDialog] = useState<{ employeeId: string | null; date: string } | null>(null);
   const [unavailDialog, setUnavailDialog] = useState<{ employeeId: string; date: string; row?: Availability | null } | null>(
     null,
   );
@@ -868,6 +871,11 @@ export default function SchedulePlanner() {
               {isHrAdmin && (
                 <IndustryButton className="h-9" onClick={() => setAbsenceDialog({ employeeId: null, date: week[0] })}>
                   Registrera frånvaro
+                </IndustryButton>
+              )}
+              {isHrAdmin && (
+                <IndustryButton className="h-9" onClick={() => setSickDayDialog({ employeeId: null, date: today() })}>
+                  Sjukanmäl dag
                 </IndustryButton>
               )}
             </div>
@@ -1616,6 +1624,12 @@ export default function SchedulePlanner() {
 
       {isHrAdmin && (
         <>
+          <SickDayDialog
+            open={Boolean(sickDayDialog)}
+            onOpenChange={(o) => !o && setSickDayDialog(null)}
+            employeeId={sickDayDialog?.employeeId}
+            date={sickDayDialog?.date}
+          />
           <RegisterAbsenceDialog
             open={Boolean(absenceDialog)}
             onOpenChange={(o) => !o && setAbsenceDialog(null)}
@@ -1765,6 +1779,17 @@ export default function SchedulePlanner() {
                   <IndustryButton variant="ghost" onClick={() => setSuggestFor(editing as Shift)}>
                     <Users className="h-4 w-4" /> Förslag på person
                   </IndustryButton>
+                  {isHrAdmin && editing.employee_id && editing.date && (
+                    <IndustryButton
+                      variant="ghost"
+                      onClick={() => {
+                        setSickDayDialog({ employeeId: editing.employee_id!, date: editing.date! });
+                        setEditing(null);
+                      }}
+                    >
+                      <Thermometer className="h-4 w-4" /> Sjukanmäl dag
+                    </IndustryButton>
+                  )}
                   <IndustryButton variant="ghost" onClick={() => setHistoryFor(editing.id!)}>
                     <History className="h-4 w-4" /> Historik
                   </IndustryButton>
