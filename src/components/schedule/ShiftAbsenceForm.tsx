@@ -83,7 +83,7 @@ export function ShiftAbsenceForm({
   });
 
   const extentNum = Number(extent.replace(",", "."));
-  const times = useAbsenceTimeDraft({ active: !isUnavail, employeeId, from: fromDate, to: endDate, extentPct: extentNum > 0 ? extentNum : 100 });
+  const times = useAbsenceTimeDraft({ active: !isUnavail, employeeId, from: fromDate, to: endDate, ongoing: endDate === null, extentPct: extentNum > 0 ? extentNum : 100 });
   const valid =
     Boolean(employeeId) && Boolean(fromDate) && (!to || to >= from) &&
     (isUnavail ? wholeDay || fromTime < toTime : Boolean(type) && extentNum > 0 && extentNum <= 100 && times.valid) &&

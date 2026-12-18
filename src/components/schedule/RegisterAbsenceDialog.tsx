@@ -127,7 +127,7 @@ export function RegisterAbsenceDialog({
   const extentNum = Number(extent.replace(",", "."));
   const times = useAbsenceTimeDraft({
     active: open, employeeId: personId || null, from, to: endForSave,
-    initialStart: request?.start_time, initialEnd: request?.end_time, extentPct: extentNum > 0 ? extentNum : 100,
+    initialStart: request?.start_time, initialEnd: request?.end_time, ongoing: endForSave === null, extentPct: extentNum > 0 ? extentNum : 100,
   });
   const valid = personId && typeId && from && (!to || to >= from) && extentNum > 0 && extentNum <= 100 && times.valid;
   const busy = register.isPending || update.isPending || cancel.isPending || endSick.isPending;

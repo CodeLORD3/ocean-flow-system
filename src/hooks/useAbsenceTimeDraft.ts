@@ -16,8 +16,10 @@ export function useAbsenceTimeDraft(input: {
   initialStart?: string | null;
   initialEnd?: string | null;
   extentPct?: number;
+  /** Pågående frånvaro utan slutdatum: kravet på faktiska klockslag vid del av dag gäller inte. */
+  ongoing?: boolean;
 }) {
-  const { active, employeeId, from, to, initialStart, initialEnd, extentPct = 100 } = input;
+  const { active, employeeId, from, to, initialStart, initialEnd, extentPct = 100, ongoing = false } = input;
   const shifts = useAbsencePrefillShifts(employeeId, from, to, active);
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
@@ -45,11 +47,15 @@ export function useAbsenceTimeDraft(input: {
   const singleDay = !to || to === from;
   const timesOk = absenceTimesValid(start, end);
   const wholeShift = Boolean(firstShift) && start === shiftStart && end === shiftEnd;
-  const partNeedsTimes = singleDay && extentPct < 100 && wholeShift;
+  const partNeedsTimes = singleDay && !ongoing && extentPct < 100 && wholeShift;
+  const hours = singleDay ? absenceHoursFromTimes(start, end, firstShift, extentPct) : null;
+  // Klockslag som inte rör passet alls skulle ge 0 h men räknas som hela passet i löneunderlaget.
+  const outsideShift = singleDay && timesOk && Boolean(firstShift) && hours === null;
   const ready = !employeeId || !from || shifts.isSuccess || Boolean(savedStart && savedEnd);
   const error = !ready || !employeeId || !from ? null
     : !timesOk ? (firstShift ? "Fyll i både starttid och sluttid." : "Inget pass den dagen. Fyll i när frånvaron började och slutade.")
     : partNeedsTimes ? "Del av dag: ange de klockslag frånvaron faktiskt gällde."
+    : outsideShift ? `Tiderna ligger utanför passet ${absenceTimeText(firstShift?.start_time, firstShift?.end_time)}. Ange tid inom passet.`
     : null;
   const hint = firstShift
     ? `Förifyllt från passet ${absenceTimeText(firstShift.start_time, firstShift.end_time)}. Ändra vid del av dag.${singleDay ? "" : " Dagar med pass får passets tider."}`
@@ -60,12 +66,12 @@ export function useAbsenceTimeDraft(input: {
     end,
     setStart: (value: string) => { setTouched(true); setStart(value); },
     setEnd: (value: string) => { setTouched(true); setEnd(value); },
-    valid: ready && timesOk && !partNeedsTimes,
+    valid: ready && timesOk && !partNeedsTimes && !outsideShift,
     error,
     hint,
     firstShift,
     timeText: timesOk ? absenceTimeText(start, end) : null,
     /** Timmar för en enda dag enligt angivna tider och dagens pass, null utan pass. */
-    hours: singleDay ? absenceHoursFromTimes(start, end, firstShift, extentPct) : null,
+    hours,
   };
 }

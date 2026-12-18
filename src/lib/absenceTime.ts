@@ -104,3 +104,8 @@ export function absenceLineText(label: string, date: string, start: string | nul
 export function absenceNoteDetail(note: string | null | undefined): string {
   return (note ?? "").replace(/^.*?\d{4}-\d{2}-\d{2} (?:\d{2}:\d{2}–\d{2}:\d{2}|tid saknas)(?:, |$)/, "").trim();
 }
+
+/** Klockslagen som står i radens notering, till exempel för sjukperiod utan egen frånvarodag. Annars "tid saknas". */
+export function absenceNoteTime(note: string | null | undefined): string {
+  return (note ?? "").match(/\d{4}-\d{2}-\d{2} (\d{2}:\d{2}–\d{2}:\d{2})(?:,|$)/)?.[1] ?? ABSENCE_TIME_MISSING;
+}

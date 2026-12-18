@@ -6,7 +6,7 @@
  * och utbetalning. Perioden kan inte markeras granskad medan felkön har poster.
  */
 import { useAbsenceDayTimes } from "@/hooks/useAbsenceTimes";
-import { absenceNoteDetail, absenceTimeText } from "@/lib/absenceTime";
+import { absenceNoteDetail, absenceNoteTime, absenceTimeText } from "@/lib/absenceTime";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
@@ -570,7 +570,7 @@ export default function PayrollReview() {
         .sort((a, b) => a.line_date.localeCompare(b.line_date))
         .map((l) => {
           const day = l.source_type === "absence_request" ? absenceLineTimes.byRequestDay.get(`${l.source_ref}|${l.line_date}`) : undefined;
-          return `${l.line_type} ${l.line_date} ${absenceTimeText(day?.start_time, day?.end_time)}`;
+          return `${l.line_type} ${l.line_date} ${day ? absenceTimeText(day.start_time, day.end_time) : absenceNoteTime(l.note)}`;
         }).join("; ");
       row["Fast månadslön (kr)"] = fixedSalary.get(employeeId) ?? 0;
       row["Avdrag obetald frånvaro (kr)"] = Math.round(unpaidAbsenceDeduction(employeeLines));
@@ -628,7 +628,7 @@ export default function PayrollReview() {
           <IndustryButton variant="secondary" size="touch" onClick={() => void downloadPaxml()} disabled={!canExport || exportPayroll.isPending}>
             <Download className="h-4 w-4" /> PAXml 2.2
           </IndustryButton>
-          <IndustryButton variant="secondary" size="touch" onClick={downloadExcel} disabled={people.length === 0}>
+          <IndustryButton variant="secondary" size="touch" onClick={downloadExcel} disabled={people.length === 0 || absenceLineTimes.isLoading}>
             <FileSpreadsheet className="h-4 w-4" /> Excel
           </IndustryButton>
         </div>
@@ -982,7 +982,7 @@ export default function PayrollReview() {
                               {label}
                               {isAbsenceLine && (
                                 <span className="ind-mono block break-words text-muted-foreground">
-                                  {line.line_date} {line.source_type === "absence_request" && absenceLineTimes.isLoading ? "läser tider" : absenceTimeText(absenceDay?.start_time, absenceDay?.end_time)}
+                                  {line.line_date} {line.source_type === "absence_request" && absenceLineTimes.isLoading ? "läser tider" : absenceDay ? absenceTimeText(absenceDay.start_time, absenceDay.end_time) : absenceNoteTime(line.note)}
                                   {absenceDetail ? `, ${absenceDetail}` : ""}
                                 </span>
                               )}

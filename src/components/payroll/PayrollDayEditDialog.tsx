@@ -14,6 +14,8 @@ import { Label } from "@/components/ui/label";
 import { IndustryButton, IndustryInput } from "@/components/industry";
 import { useAbsenceTypes, useAdminRegisterAbsence } from "@/hooks/useAbsence";
 import { useDecideAttestations } from "@/hooks/useAttest";
+import { useAbsenceTimeDraft } from "@/hooks/useAbsenceTimeDraft";
+import { AbsenceTimeFields } from "@/components/schedule/AbsenceTimeFields";
 
 const WORK = "__arbete";
 
@@ -94,7 +96,9 @@ export function PayrollDayEditDialog({
   const type = types.find((t) => t.id === kind);
   const extentNum = Number(extent.replace(",", "."));
   const hoursNum = Number(hours.replace(",", "."));
+  const times = useAbsenceTimeDraft({ active: open && Boolean(type), employeeId, from, to, extentPct: extentNum > 0 ? extentNum : 100 });
   const valid =
+    (!type || times.valid) &&
     !!from && !!to && to >= from &&
     (!minDate || from >= minDate) && (!maxDate || to <= maxDate) &&
     Number.isFinite(hoursNum) && hoursNum >= 0 && hoursNum <= 24 &&
@@ -114,6 +118,8 @@ export function PayrollDayEditDialog({
           extentPct: extentNum,
           note: note || `Ändrad i Granska lön`,
           conflictAction: "keep",
+          startTime: times.start,
+          endTime: times.end,
         });
       }
       // Gruppera per dag: hela tiden på dagens första rad, övriga rader samma dag sätts till 0.
@@ -187,6 +193,9 @@ export function PayrollDayEditDialog({
               </SelectContent>
             </Select>
           </div>
+          {kind !== WORK && (
+            <AbsenceTimeFields idPrefix="payroll-day-absence" start={times.start} end={times.end} onStart={times.setStart} onEnd={times.setEnd} hint={times.hint} error={times.error} />
+          )}
           {kind !== WORK && (
             <div className="space-y-1">
               <Label>Omfattning (%)</Label>

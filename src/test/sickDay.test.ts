@@ -5,16 +5,9 @@ import {
   sickDayHoursText,
   sickDayPeriodPreview,
   sickDayPeriodText,
-  sickDayScheduledHours,
 } from "@/lib/sickDay";
 
 describe("sjukanmälan en dag", () => {
-  it("räknar sjuktimmar som dagens schemalagda timmar med rast avdragen", () => {
-    expect(sickDayScheduledHours([{ start_time: "08:00:00", end_time: "16:00:00", break_minutes: 30 }])).toBe(7.5);
-    expect(sickDayScheduledHours([{ start_time: "22:00", end_time: "06:00", break_minutes: 0 }])).toBe(8);
-    expect(sickDayScheduledHours([])).toBeNull();
-  });
-
   it("bekräftar med datum och timmar enligt schema, utan tankstreck", () => {
     const text = sickDayConfirmation("2026-12-18", 7.5);
     expect(text).toBe("Sjuk 18 december 2026: 7,5 h enligt schema");

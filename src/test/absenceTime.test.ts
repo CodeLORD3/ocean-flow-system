@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ABSENCE_TIME_MISSING, absenceNoteDetail, absenceDatesInRange, absenceHoursFromTimes, absenceLineText, absenceShiftFor,
+  ABSENCE_TIME_MISSING, absenceNoteDetail, absenceNoteTime, absenceDatesInRange, absenceHoursFromTimes, absenceLineText, absenceShiftFor,
   absenceTimeText, absenceTimesRequired, absenceTimesSummary, absenceTimesValid,
 } from "@/lib/absenceTime";
 
@@ -76,5 +76,8 @@ describe("klockslag på frånvaro", () => {
     expect(absenceNoteDetail("Sjuk 2026-12-09 08:00–16:30, 8 h enligt schemat")).toBe("8 h enligt schemat");
     expect(absenceNoteDetail("Semester 2026-12-09 tid saknas")).toBe("");
     expect(absenceNoteDetail("8 h enligt frånvarodagen")).toBe("8 h enligt frånvarodagen");
+    expect(absenceNoteTime("Sjuk 2026-12-09 08:00–16:30, 8 h enligt schemat")).toBe("08:00–16:30");
+    expect(absenceNoteTime("Sjuk 2026-12-09 tid saknas, Inget pass schemalagt – 0 h")).toBe("tid saknas");
+    expect(absenceNoteTime("8 h enligt schemat")).toBe("tid saknas");
   });
 });

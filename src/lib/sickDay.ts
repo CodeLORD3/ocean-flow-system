@@ -3,7 +3,6 @@
  * (admin_register_sick_day / admin_undo_sick_day); här finns bara texter och
  * förhandsvisning av samma regler. Inget räknas om i lön, attest eller schema.
  */
-export interface SickDayShift { start_time: string; end_time: string; break_minutes?: number | null }
 export interface SickDayPeriod { first_day: string; last_day: string | null }
 export interface SickDayRequest {
   id: string;
@@ -18,18 +17,6 @@ export interface SickDayRequest {
 export const SICK_REINJURY_WINDOW_DAYS = 5;
 
 const dayNumber = (day: string) => Math.round(Date.parse(`${day}T12:00:00Z`) / 86_400_000);
-
-/** Timmar för dagens första pass, rast avdragen. Samma räkning som löneunderlagets schematimmar. */
-export function sickDayScheduledHours(shifts: readonly SickDayShift[]): number | null {
-  const first = [...shifts].sort((a, b) => a.start_time.localeCompare(b.start_time))[0];
-  if (!first) return null;
-  const [sh, sm] = first.start_time.split(":").map(Number);
-  const [eh, em] = first.end_time.split(":").map(Number);
-  let minutes = eh * 60 + em - (sh * 60 + sm);
-  if (minutes <= 0) minutes += 24 * 60;
-  minutes -= Number(first.break_minutes ?? 0);
-  return minutes > 0 ? Math.round((minutes / 60) * 100) / 100 : null;
-}
 
 export function sickDayDateText(day: string): string {
   return new Intl.DateTimeFormat("sv-SE", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
