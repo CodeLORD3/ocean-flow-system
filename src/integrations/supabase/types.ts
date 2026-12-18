@@ -27898,6 +27898,22 @@ export type Database = {
         Returns: undefined
       }
       _pc_undo: { Args: { p_actor: string; p_run: string }; Returns: Json }
+      _sick_day_period_add: {
+        Args: { _day: string; _employee_id: string }
+        Returns: Record<string, unknown>
+      }
+      _sick_day_period_remove: {
+        Args: { _day: string; _employee_id: string }
+        Returns: undefined
+      }
+      _sick_karens_recompute: {
+        Args: { _day: string; _employee_id: string }
+        Returns: undefined
+      }
+      _sick_reinjury_window: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       absence_conflicts: {
         Args: { _request_id: string }
         Returns: {
