@@ -44,8 +44,8 @@ export function sickDayHoursText(hours: number | string | null | undefined): str
 }
 
 /** Bekräftelsen efter Spara, till exempel "Sjuk 18 december 2026: 8 h enligt schema". */
-export function sickDayConfirmation(day: string, hours: number | string | null | undefined): string {
-  return `Sjuk ${sickDayDateText(day)}: ${sickDayHoursText(hours)}`;
+export function sickDayConfirmation(day: string, hours: number | string | null | undefined, timeText?: string | null): string {
+  return `Sjuk ${sickDayDateText(day)}${timeText ? ` ${timeText}` : ""}: ${sickDayHoursText(hours)}`;
 }
 
 export type SickDayPeriodPreview =

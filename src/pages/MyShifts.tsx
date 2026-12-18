@@ -51,6 +51,10 @@ import { useOwnAbsenceMarks } from "@/hooks/useOwnAbsence";
 import { OwnAbsenceLabels } from "@/components/staff/OwnAbsenceLabels";
 import { OwnAbsenceSummary } from "@/components/staff/OwnAbsenceSummary";
 import { shiftStruckByAbsence } from "@/lib/ownAbsence";
+import { useAbsenceTimeDraft } from "@/hooks/useAbsenceTimeDraft";
+import { useAbsenceDayTimes } from "@/hooks/useAbsenceTimes";
+import { AbsenceTimeFields } from "@/components/schedule/AbsenceTimeFields";
+import { absenceTimesSummary } from "@/lib/absenceTime";
 import {
   DAY_NAMES,
   dateKey,
@@ -205,6 +209,12 @@ export default function MyShifts() {
     ? scheduledWorkDays * (Number(absenceDraft.extentPct) / 100)
     : 0;
   const balanceAfterRequest = remainingVacation === null ? null : remainingVacation - requestedVacationDays;
+  const absenceTimes = useAbsenceTimeDraft({
+    active: absenceOpen, employeeId: myId, from: absenceDraft.startDate, to: absenceDraft.endDate || null,
+    extentPct: Number(absenceDraft.extentPct) > 0 ? Number(absenceDraft.extentPct) : 100,
+  });
+  const shownAbsenceRequests = absenceRequests.slice(0, 8);
+  const absenceDayTimes = useAbsenceDayTimes(shownAbsenceRequests.map((request) => request.id));
 
   useEffect(() => {
     if (sickUndoUntil === null) return;
@@ -578,12 +588,12 @@ export default function MyShifts() {
            </IndustryRow>
          )}
          {myId && <OwnAbsenceSummary anchor={anchor} />}
-         {absenceRequests.slice(0, 8).map((request) => (
+         {shownAbsenceRequests.map((request) => (
            <IndustryRow key={request.id} edge={request.status === "rejected" ? "alert" : request.status === "pending" ? "accent-2" : "accent"}>
              <div className="flex flex-wrap items-start justify-between gap-2">
                <div>
                  <p className="text-sm font-medium">{absenceTypeById.get(request.absence_type_id)?.name ?? "Frånvaro"}</p>
-                 <p className="ind-muted text-xs">{request.start_date}{request.end_date ? ` – ${request.end_date}` : ""} · {request.extent_pct}%</p>
+                 <p className="ind-muted break-words text-xs">{request.start_date}{request.end_date ? ` – ${request.end_date}` : ""} · {absenceDayTimes.isLoading ? "läser tider" : absenceTimesSummary(absenceDayTimes.byRequest.get(request.id) ?? [])} · {request.extent_pct}%</p>
                  {request.note && <p className="ind-muted mt-1 text-xs">{request.note}</p>}
                </div>
                <StatusLabel tone={request.status === "rejected" ? "alert" : request.status === "pending" ? "progress" : "ok"}>
@@ -747,6 +757,7 @@ export default function MyShifts() {
                 <div><Label className="ind-label">Från</Label><IndustryInput type="date" value={absenceDraft.startDate} onChange={(e) => setAbsenceDraft({ ...absenceDraft, startDate: e.target.value })} /></div>
                 <div><Label className="ind-label">Till</Label><IndustryInput type="date" min={absenceDraft.startDate} value={absenceDraft.endDate} onChange={(e) => setAbsenceDraft({ ...absenceDraft, endDate: e.target.value })} /></div>
               </div>
+               <AbsenceTimeFields idPrefix="own-absence" start={absenceTimes.start} end={absenceTimes.end} onStart={absenceTimes.setStart} onEnd={absenceTimes.setEnd} hint={absenceTimes.hint} error={absenceTimes.error} />
                <IndustryRow edge="accent-2" className="text-sm"><span className="ind-mono">{calendarDays} kalenderdagar</span><span className="ind-muted">·</span><span className="ind-mono">{scheduledWorkDays} arbetsdagar enligt publicerat schema</span></IndustryRow>
                {scheduledAbsenceShifts.length > 0 && (
                  <IndustryRow edge="alert" className="items-start text-sm">
@@ -787,9 +798,9 @@ export default function MyShifts() {
               <IndustryButton
                 variant="primary"
                 corners
-                disabled={!myId || !absenceDraft.absenceTypeId || !absenceDraft.startDate || (absenceDraft.endDate !== "" && absenceDraft.endDate < absenceDraft.startDate) || createAbsenceRequest.isPending}
+                disabled={!myId || !absenceDraft.absenceTypeId || !absenceDraft.startDate || (absenceDraft.endDate !== "" && absenceDraft.endDate < absenceDraft.startDate) || !absenceTimes.valid || createAbsenceRequest.isPending}
                 onClick={async () => {
-                  if (!myId || !absenceDraft.absenceTypeId) return;
+                  if (!myId || !absenceDraft.absenceTypeId || !absenceTimes.valid) return;
                   try {
                      await createAbsenceRequest.mutateAsync({
                        employee_id: myId,
@@ -799,6 +810,8 @@ export default function MyShifts() {
                        extent_pct: Number(absenceDraft.extentPct),
                        basis: absenceDraft.basis,
                        note: absenceDraft.note.trim() || undefined,
+                       start_time: absenceTimes.start,
+                       end_time: absenceTimes.end,
                        store_id: storeId,
                        legal_entity_id: myEmployment?.legal_entity_id ?? null,
                      });

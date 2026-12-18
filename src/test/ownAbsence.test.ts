@@ -52,9 +52,16 @@ describe("Egen frånvaro i det egna schemat", () => {
   });
   it("halvdag visas som del av dag och stryker inte passet", () => {
     const mark = build([request({ type: "vab", extent_pct: 50, basis: "halvdag" })]).get("2026-12-10")![0];
-    expect(ownAbsenceText(mark)).toBe("VAB · Halvdag");
+    expect(ownAbsenceText(mark)).toBe("VAB · Halvdag · tid saknas");
     expect(mark.strikesShift).toBe(false);
-    expect(ownAbsenceText(build([request({ extent_pct: 25, basis: "egen" })]).get("2026-12-10")![0])).toBe("Sjuk · Del av dag 25 %");
+    expect(ownAbsenceText(build([request({ extent_pct: 25, basis: "egen" })]).get("2026-12-10")![0])).toBe("Sjuk · Del av dag 25 % · tid saknas");
+  });
+  it("visar dagens klockslag, och tid saknas när inget är registrerat", () => {
+    const day = { request_id: "r1", employee_id: ME, date: "2026-12-10", extent_pct: 100, hours: 8, shift_id: "s1", start_time: "08:00:00", end_time: "16:30:00" };
+    const mark = build([request({})], [day]).get("2026-12-10")![0];
+    expect(mark.time).toBe("08:00–16:30");
+    expect(ownAbsenceText(mark)).toBe("Sjuk · 08:00–16:30");
+    expect(build([request({})], [{ ...day, start_time: null, end_time: null }]).get("2026-12-10")![0].time).toBe("tid saknas");
   });
   it("väntande och nekad visar status utan att stryka passet", () => {
     const pending = build([request({ type: "semester", status: "pending" })]).get("2026-12-10")!;

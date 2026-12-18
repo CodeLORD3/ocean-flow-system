@@ -33,6 +33,8 @@ export interface AbsenceRequest {
   decided_at: string | null;
   decision_note: string | null;
   created_by?: string | null;
+  start_time?: string | null;
+  end_time?: string | null;
 }
 
 export interface VacationBalance {
@@ -76,7 +78,7 @@ export function useAbsenceRequests(employeeId?: string | null, storeId?: string 
     queryFn: async () => {
       let query = supabase
         .from("absence_requests")
-        .select("id, employee_id, absence_type_id, start_date, end_date, date_from, date_to, extent_pct, basis, note, reason, status, store_id, legal_entity_id, days_count, created_at, decided_at, decision_note, created_by")
+        .select("id, employee_id, absence_type_id, start_date, end_date, date_from, date_to, extent_pct, basis, note, reason, status, store_id, legal_entity_id, days_count, created_at, decided_at, decision_note, created_by, start_time, end_time")
         .order("start_date", { ascending: false })
         .limit(200);
       if (employeeId) query = query.eq("employee_id", employeeId);
@@ -117,12 +119,14 @@ export function useCreateAbsenceRequest() {
       basis?: "enligt_schema" | "halvdag" | "egen";
       store_id?: string | null;
       legal_entity_id?: string | null;
+      start_time?: string | null;
+      end_time?: string | null;
     }) => {
       const { data: userData } = await supabase.auth.getUser();
       const { data, error } = await supabase
         .from("absence_requests")
         .insert({ ...input, created_by: userData.user?.id ?? null })
-        .select("id, employee_id, absence_type_id, start_date, end_date, date_from, date_to, extent_pct, basis, note, reason, status, store_id, legal_entity_id, days_count, created_at, decided_at, decision_note")
+        .select("id, employee_id, absence_type_id, start_date, end_date, date_from, date_to, extent_pct, basis, note, reason, status, store_id, legal_entity_id, days_count, created_at, decided_at, decision_note, start_time, end_time")
         .single();
       if (error) throw error;
       return data as AbsenceRequest;
@@ -237,7 +241,7 @@ export function useEndSickPeriod() {
 }
 
 const REQUEST_COLS =
-  "id, employee_id, absence_type_id, start_date, end_date, date_from, date_to, extent_pct, basis, note, reason, status, store_id, legal_entity_id, days_count, created_at, decided_at, decision_note, created_by";
+  "id, employee_id, absence_type_id, start_date, end_date, date_from, date_to, extent_pct, basis, note, reason, status, store_id, legal_entity_id, days_count, created_at, decided_at, decision_note, created_by, start_time, end_time";
 
 /** All frånvaro som överlappar perioden — ingen radgräns som kan tappa poster. */
 export function useAbsenceRequestsInRange(from: string, to: string) {
@@ -309,6 +313,8 @@ export const useAdminRegisterAbsence = () =>
       extentPct: number;
       note?: string;
       conflictAction: "keep" | "open_shift" | "cancel_shift";
+      startTime?: string | null;
+      endTime?: string | null;
     }) =>
       callRpc("admin_register_absence", {
         _employee_id: i.employeeId,
@@ -318,17 +324,21 @@ export const useAdminRegisterAbsence = () =>
         _extent_pct: i.extentPct,
         _note: i.note ?? null,
         _conflict_action: i.conflictAction,
+        _start_time: i.startTime || null,
+        _end_time: i.endTime || null,
       }),
   );
 
 export const useAdminUpdateAbsence = () =>
-  useAdminAbsenceMutation((i: { id: string; startDate: string; endDate: string | null; extentPct: number; note?: string }) =>
+  useAdminAbsenceMutation((i: { id: string; startDate: string; endDate: string | null; extentPct: number; note?: string; startTime?: string | null; endTime?: string | null }) =>
     callRpc("admin_update_absence", {
       _request_id: i.id,
       _start_date: i.startDate,
       _end_date: i.endDate,
       _extent_pct: i.extentPct,
       _note: i.note ?? null,
+      _start_time: i.startTime || null,
+      _end_time: i.endTime || null,
     }),
   );
 
@@ -344,8 +354,8 @@ export const useAdminEndSickAbsence = () =>
 
 /** Adminnivå: sjukanmäl en person EN dag (start = slut). Ingen friskanmälan behövs. */
 export const useAdminRegisterSickDay = () =>
-  useAdminAbsenceMutation((i: { employeeId: string; day: string; note?: string }) =>
-    callRpc("admin_register_sick_day", { _employee_id: i.employeeId, _day: i.day, _note: i.note ?? null }),
+  useAdminAbsenceMutation((i: { employeeId: string; day: string; note?: string; startTime: string; endTime: string }) =>
+    callRpc("admin_register_sick_day", { _employee_id: i.employeeId, _day: i.day, _note: i.note ?? null, _start_time: i.startTime, _end_time: i.endTime }),
   );
 
 /** Adminnivå: ångra en sjukanmälan för en enda dag. */

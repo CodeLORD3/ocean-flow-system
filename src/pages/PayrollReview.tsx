@@ -5,6 +5,8 @@
  * Kronorna i vyn är preliminära KPI-värden; Fortnox Lön avgör bruttolön, skatt
  * och utbetalning. Perioden kan inte markeras granskad medan felkön har poster.
  */
+import { useAbsenceDayTimes } from "@/hooks/useAbsenceTimes";
+import { absenceNoteDetail, absenceTimeText } from "@/lib/absenceTime";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
@@ -83,6 +85,11 @@ export default function PayrollReview() {
   const retroAttest = useRetroAttest(activeEntity || undefined);
   const retroPending = retroPendingCount(retroAttest.data?.rows ?? []);
   const exportLog = usePayrollExportLog(periodRow?.id ?? null);
+  const absenceRequestIds = useMemo(
+    () => [...new Set((lines.data ?? []).filter((l) => l.source_type === "absence_request" && l.source_ref).map((l) => l.source_ref as string))],
+    [lines.data],
+  );
+  const absenceLineTimes = useAbsenceDayTimes(absenceRequestIds);
   const compute = useComputePayroll();
   const exportPayroll = useExportPayroll();
   const setStatus = useSetPeriodStatus();
@@ -559,6 +566,12 @@ export default function PayrollReview() {
       row.Mertid = sum((l) => l.line_type === "MER");
       row.Frånvarodagar = employeeLines.filter((l) => isAbsence(l.line_type)).length;
       row.Frånvarotimmar = sum((l) => isAbsence(l.line_type));
+      row["Frånvaro, datum och klockslag"] = employeeLines.filter((l) => isAbsence(l.line_type))
+        .sort((a, b) => a.line_date.localeCompare(b.line_date))
+        .map((l) => {
+          const day = l.source_type === "absence_request" ? absenceLineTimes.byRequestDay.get(`${l.source_ref}|${l.line_date}`) : undefined;
+          return `${l.line_type} ${l.line_date} ${absenceTimeText(day?.start_time, day?.end_time)}`;
+        }).join("; ");
       row["Fast månadslön (kr)"] = fixedSalary.get(employeeId) ?? 0;
       row["Avdrag obetald frånvaro (kr)"] = Math.round(unpaidAbsenceDeduction(employeeLines));
       row["Efterjusteringar (kr)"] = employeeLines.filter((l) => l.source_type === "payroll_retro").reduce((sum, l) => sum + Number(l.quantity ?? 0) * Number(l.unit_amount ?? 0), 0);
@@ -951,6 +964,9 @@ export default function PayrollReview() {
                               ? (line.note?.match(/OB \d+ %/)?.[0] ?? "OB-tillägg")
                               : line.line_type;
                         const isTimeLine = line.line_type === "ARB" || line.line_type === "TID";
+                        const isAbsenceLine = line.source_type === "absence_request" || line.source_type === "sick_period";
+                        const absenceDay = line.source_type === "absence_request" ? absenceLineTimes.byRequestDay.get(`${line.source_ref}|${line.line_date}`) : undefined;
+                        const absenceDetail = absenceNoteDetail(line.note);
                         const dayPunches = isTimeLine
                           ? (clockedByDay.get(`${employeeId}|${line.line_date}`) ?? []).filter(
                               (d) => d.first_in && (!line.store_id || !d.store_id || d.store_id === line.store_id),
@@ -964,6 +980,12 @@ export default function PayrollReview() {
                             </span>
                             <span className="min-w-[7rem] flex-1">
                               {label}
+                              {isAbsenceLine && (
+                                <span className="ind-mono block break-words text-muted-foreground">
+                                  {line.line_date} {line.source_type === "absence_request" && absenceLineTimes.isLoading ? "läser tider" : absenceTimeText(absenceDay?.start_time, absenceDay?.end_time)}
+                                  {absenceDetail ? `, ${absenceDetail}` : ""}
+                                </span>
+                              )}
                               {isTimeLine && (
                                 <span className="ind-mono block text-muted-foreground">
                                   <span className="block">Schema {scheduleText(employeeId, line.line_date)}</span>

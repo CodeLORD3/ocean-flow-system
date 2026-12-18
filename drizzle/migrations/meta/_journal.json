@@ -1037,6 +1037,13 @@
       "when": 1797582031718,
       "tag": "0147_admin_sick_day_period_safety",
       "breakpoints": true
+    },
+    {
+      "idx": 148,
+      "version": "7",
+      "when": 1797583320987,
+      "tag": "0148_absence_times",
+      "breakpoints": true
     }
   ]
 }

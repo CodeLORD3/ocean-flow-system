@@ -4,6 +4,8 @@
  * för lön, attest eller schema räknas här, och bara den egna personens rader
  * släpps igenom även om anroparen skulle ha läsrätt till fler.
  */
+import { absenceTimeText } from "@/lib/absenceTime";
+
 export interface OwnAbsenceRequestRow {
   id: string;
   employee_id: string;
@@ -15,6 +17,8 @@ export interface OwnAbsenceRequestRow {
   extent_pct: number | string | null;
   basis?: string | null;
   status: string;
+  start_time?: string | null;
+  end_time?: string | null;
 }
 export interface OwnAbsenceDayRow {
   request_id: string;
@@ -23,6 +27,8 @@ export interface OwnAbsenceDayRow {
   extent_pct: number | string | null;
   hours: number | string | null;
   shift_id: string | null;
+  start_time?: string | null;
+  end_time?: string | null;
 }
 export interface OwnAbsenceTypeRow { id: string; code: string; name: string; is_sick: boolean }
 
@@ -39,6 +45,8 @@ export interface OwnAbsenceMark {
   tone: "ok" | "progress" | "alert";
   /** Del av dag, null vid hel dag. */
   part: string | null;
+  /** Dagens klockslag, till exempel "08:00–16:30", eller "tid saknas". */
+  time: string;
   /** Godkänd frånvaro hela dagen: passet visas överstruket. */
   strikesShift: boolean;
 }
@@ -83,6 +91,8 @@ interface ExpandedAbsenceDay {
   date: string;
   pct: number;
   hours: number | null;
+  startTime: string | null;
+  endTime: string | null;
 }
 
 /**
@@ -99,7 +109,7 @@ function expandAbsenceDays(input: OwnAbsenceData & { employeeIds: string[] | nul
     daysByRequest.set(day.request_id, [...(daysByRequest.get(day.request_id) ?? []), day]);
   }
   const result: ExpandedAbsenceDay[] = [];
-  const push = (request: OwnAbsenceRequestRow, status: OwnAbsenceStatus, date: string, pctRaw: number | string | null, hoursRaw: number | string | null) => {
+  const push = (request: OwnAbsenceRequestRow, status: OwnAbsenceStatus, date: string, pctRaw: number | string | null, hoursRaw: number | string | null, startTime: string | null = null, endTime: string | null = null) => {
     if (date < input.from || date > input.to) return;
     const parsed = Number(pctRaw ?? 100);
     const hours = hoursRaw === null || hoursRaw === undefined || hoursRaw === "" ? null : Number(hoursRaw);
@@ -107,6 +117,7 @@ function expandAbsenceDays(input: OwnAbsenceData & { employeeIds: string[] | nul
       request, status, date, type: typeById.get(request.absence_type_id),
       pct: Number.isFinite(parsed) && parsed > 0 ? parsed : 100,
       hours: hours !== null && Number.isFinite(hours) ? hours : null,
+      startTime, endTime,
     });
   };
   for (const request of input.requests) {
@@ -116,7 +127,7 @@ function expandAbsenceDays(input: OwnAbsenceData & { employeeIds: string[] | nul
     const dayRows = daysByRequest.get(request.id)?.filter((day) => day.employee_id === request.employee_id);
     if (dayRows?.length) {
       // Dagraderna är det som faktiskt registrerats och går före datumintervallet.
-      for (const day of dayRows) push(request, status, day.date, day.extent_pct ?? request.extent_pct, day.hours);
+      for (const day of dayRows) push(request, status, day.date, day.extent_pct ?? request.extent_pct, day.hours, day.start_time ?? null, day.end_time ?? null);
       continue;
     }
     const start = request.date_from ?? request.start_date;
@@ -134,7 +145,7 @@ export function ownAbsenceByDate(input: OwnAbsenceData & {
   employeeIds: string[]; from: string; to: string; today: string;
 }): Map<string, OwnAbsenceMark[]> {
   const result = new Map<string, OwnAbsenceMark[]>();
-  for (const { request, status, type, date, pct } of expandAbsenceDays(input)) {
+  for (const { request, status, type, date, pct, startTime, endTime } of expandAbsenceDays(input)) {
     result.set(date, [...(result.get(date) ?? []), {
       key: `${request.id}:${date}`,
       requestId: request.id,
@@ -145,6 +156,7 @@ export function ownAbsenceByDate(input: OwnAbsenceData & {
       statusLabel: STATUS[status].label,
       tone: STATUS[status].tone,
       part: partLabel(pct, request.basis),
+      time: absenceTimeText(startTime, endTime),
       strikesShift: status === "approved" && pct >= 100,
     }]);
   }
@@ -153,7 +165,7 @@ export function ownAbsenceByDate(input: OwnAbsenceData & {
 }
 
 export const shiftStruckByAbsence = (marks: OwnAbsenceMark[] | undefined) => Boolean(marks?.some((mark) => mark.strikesShift));
-export const ownAbsenceText = (mark: OwnAbsenceMark) => (mark.part ? `${mark.label} · ${mark.part}` : mark.label);
+export const ownAbsenceText = (mark: OwnAbsenceMark) => `${mark.part ? `${mark.label} · ${mark.part}` : mark.label} · ${mark.time}`;
 
 /** Egna avbokade pass visas bara på dagar med godkänd egen frånvaro. */
 export function cancelledShiftsOnAbsenceDays<T extends { date: string; start_time: string }>(shifts: T[], marks: Map<string, OwnAbsenceMark[]>) {

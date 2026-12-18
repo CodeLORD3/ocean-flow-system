@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { absenceTimeText } from "@/lib/absenceTime";
 import { CalendarDays, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -18,7 +19,7 @@ const dayLabel = (d: string) => new Intl.DateTimeFormat("sv-SE", { weekday: "sho
 const stockholmDay = (iso: string) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm" }).format(new Date(iso));
 
 interface Attest { id: string; date: string; employee_id: string; store_id: string | null; status: string; approved_minutes: number | null; computed: Record<string, unknown> | null }
-interface AbsenceDay { date: string; extent_pct: number | null; hours: number | null; absence_requests: { status: string | null; absence_types: { name: string | null } | null } | null }
+interface AbsenceDay { date: string; extent_pct: number | null; hours: number | null; start_time: string | null; end_time: string | null; absence_requests: { status: string | null; absence_types: { name: string | null } | null } | null }
 interface Workday { arbetsdag: string; ob50_minutes: number; ob70_minutes: number; ob100_minutes: number; mertid_minutes: number }
 
 const STATUS_KEY: Record<string, { label: string; tone: "ok" | "alert" | "neutral" }> = {
@@ -65,7 +66,7 @@ export default function MyTime() {
       const [att, entries, absence, stores, ob] = await Promise.all([
         supabase.from("attestations").select("id,date,employee_id,store_id,status,approved_minutes,computed").in("employee_id", employeeIds).gte("date", from).lte("date", to).range(0, 999),
         supabase.from("time_entries").select("*").in("employee_id", employeeIds).gte("occurred_at", `${from}T00:00:00+02:00`).lte("occurred_at", `${to}T23:59:59+02:00`).order("occurred_at").range(0, 999),
-        supabase.from("absence_days").select("date,extent_pct,hours,absence_requests(status,absence_types(name))").in("employee_id", employeeIds).gte("date", from).lte("date", to),
+        supabase.from("absence_days").select("date,extent_pct,hours,start_time,end_time,absence_requests(status,absence_types(name))").in("employee_id", employeeIds).gte("date", from).lte("date", to),
         supabase.from("stores").select("id,name"),
         Promise.all(employeeIds.map(async (id) => {
           const { data } = await callWorktimeRpc("berakna_arbetstid", { _employee_id: id, _from: from, _to: to });
@@ -160,7 +161,7 @@ export default function MyTime() {
         const storeId = r.attest?.store_id ?? r.entries[0]?.store_id ?? null;
         const sk = r.attest ? STATUS_KEY[r.attest.status] : null;
         const status = sk ? { ...sk, label: t(sk.label) } : null;
-        const absenceName = r.absence.map((a) => `${a.absence_requests?.absence_types?.name ?? t("absence")}${a.extent_pct && a.extent_pct < 100 ? ` ${a.extent_pct} %` : ""}`).join(", ");
+        const absenceName = r.absence.map((a) => `${a.absence_requests?.absence_types?.name ?? t("absence")}${a.extent_pct && a.extent_pct < 100 ? ` ${a.extent_pct} %` : ""} ${absenceTimeText(a.start_time, a.end_time)}`).join(", ");
         return <IndustryRow key={r.date} edge={r.attest?.status === "flagged" ? "alert" : r.absence.length ? "neutral" : "accent"} className="flex-wrap gap-x-4 gap-y-1 max-md:items-start max-md:gap-y-2 max-md:p-3">
           <span className="w-28 font-medium capitalize max-md:w-full">{dayLabel(r.date)}</span>
           {firstIn || lastOut ? <span className="ind-mono">{hhmm(firstIn)}–{lastOut ? hhmm(lastOut) : t("missing")}</span> : null}

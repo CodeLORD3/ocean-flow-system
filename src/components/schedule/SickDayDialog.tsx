@@ -17,6 +17,8 @@ import { IndustryButton, IndustryInput, IndustryRow, StatusLabel } from "@/compo
 import { useEmployees } from "@/hooks/useEmployees";
 import { absenceKeys, useAbsenceTypes, useAdminRegisterSickDay, useAdminUndoSickDay } from "@/hooks/useAbsence";
 import { dateKey } from "@/lib/schedule";
+import { useAbsenceTimeDraft } from "@/hooks/useAbsenceTimeDraft";
+import { AbsenceTimeFields } from "@/components/schedule/AbsenceTimeFields";
 import {
   sickDayConfirmation,
   sickDayDateText,
@@ -24,10 +26,8 @@ import {
   sickDayHoursText,
   sickDayPeriodPreview,
   sickDayPeriodText,
-  sickDayScheduledHours,
   type SickDayPeriod,
   type SickDayRequest,
-  type SickDayShift,
 } from "@/lib/sickDay";
 
 export function SickDayDialog({
@@ -66,14 +66,7 @@ export function SickDayDialog({
     queryKey: [...absenceKeys.all, "sick-day", personId, day],
     enabled: open && Boolean(personId && day),
     queryFn: async () => {
-      const [shifts, periods, requests] = await Promise.all([
-        supabase
-          .from("shifts")
-          .select("start_time, end_time, break_minutes")
-          .eq("employee_id", personId)
-          .eq("date", day)
-          .eq("status", "published")
-          .order("start_time"),
+      const [periods, requests] = await Promise.all([
         supabase
           .from("sick_periods")
           .select("first_day, last_day")
@@ -89,10 +82,9 @@ export function SickDayDialog({
           .or(`end_date.gte.${day},end_date.is.null`)
           .order("start_date"),
       ]);
-      const error = shifts.error ?? periods.error ?? requests.error;
+      const error = periods.error ?? requests.error;
       if (error) throw error;
       return {
-        shifts: (shifts.data ?? []) as SickDayShift[],
         periods: (periods.data ?? []) as SickDayPeriod[],
         requests: (requests.data ?? []) as SickDayRequest[],
       };
@@ -101,10 +93,11 @@ export function SickDayDialog({
 
   const existing = basis.data ? sickDayExisting(basis.data.requests, sickTypeIds, personId, day) : null;
   const preview = basis.data ? sickDayPeriodPreview(basis.data.periods, day) : null;
-  const hours = basis.data ? sickDayScheduledHours(basis.data.shifts) : null;
+  const times = useAbsenceTimeDraft({ active: open, employeeId: personId || null, from: day });
+  const hours = times.hours;
   const busy = register.isPending || undo.isPending;
   const blocked = Boolean(existing) || preview?.kind === "open";
-  const canSave = Boolean(personId && day) && basis.isSuccess && !blocked && !busy;
+  const canSave = Boolean(personId && day) && basis.isSuccess && times.valid && !blocked && !busy;
 
   const undoDay = async (id: string, undoneDay: string) => {
     try {
@@ -118,9 +111,9 @@ export function SickDayDialog({
   const save = async () => {
     if (!canSave) return;
     try {
-      const result = await register.mutateAsync({ employeeId: personId, day, note: note.trim() || undefined });
+      const result = await register.mutateAsync({ employeeId: personId, day, note: note.trim() || undefined, startTime: times.start, endTime: times.end });
       const id = String(result.id);
-      toast.success(`${personName}: ${sickDayConfirmation(day, result.hours as number | null)}`, {
+      toast.success(`${personName}: ${sickDayConfirmation(day, result.hours as number | null, times.timeText)}`, {
         duration: 10_000,
         action: { label: "Ångra", onClick: () => void undoDay(id, day) },
       });
@@ -176,6 +169,9 @@ export function SickDayDialog({
             <Label htmlFor="sick-day-date">Datum</Label>
             <IndustryInput id="sick-day-date" type="date" className="h-11" value={day} onChange={(e) => setDay(e.target.value)} />
           </div>
+          {!existing && (
+            <AbsenceTimeFields idPrefix="sick-day" start={times.start} end={times.end} onStart={times.setStart} onEnd={times.setEnd} hint={times.hint} error={times.error} />
+          )}
           <div className="space-y-1">
             <Label htmlFor="sick-day-note">Anteckning (valfri)</Label>
             <IndustryInput id="sick-day-note" className="h-11" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
@@ -205,7 +201,7 @@ export function SickDayDialog({
           )}
           {!existing && preview && basis.data && (
             <IndustryRow edge={preview.kind === "open" ? "alert" : "neutral"} className="block space-y-1">
-              <p className="ind-strong text-sm">{sickDayConfirmation(day, hours)}</p>
+              <p className="ind-strong text-sm">{sickDayConfirmation(day, hours, times.timeText)}</p>
               <p className="ind-muted text-sm">{sickDayPeriodText(preview)}</p>
             </IndustryRow>
           )}

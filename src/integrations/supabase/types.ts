@@ -164,12 +164,14 @@ export type Database = {
           created_at: string
           date: string
           employee_id: string
+          end_time: string | null
           extent_pct: number
           hours: number | null
           id: string
           is_overridden: boolean
           request_id: string
           shift_id: string | null
+          start_time: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -177,24 +179,28 @@ export type Database = {
           created_at?: string
           date: string
           employee_id: string
+          end_time?: string | null
           extent_pct?: number
           hours?: number | null
           id?: string
           is_overridden?: boolean
           request_id: string
           shift_id?: string | null
+          start_time?: string | null
           updated_at?: string
         }
         Update: {
           created_at?: string
           date?: string
           employee_id?: string
+          end_time?: string | null
           extent_pct?: number
           hours?: number | null
           id?: string
           is_overridden?: boolean
           request_id?: string
           shift_id?: string | null
+          start_time?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -322,12 +328,14 @@ export type Database = {
           decision_note: string | null
           employee_id: string
           end_date: string | null
+          end_time: string | null
           extent_pct: number
           id: string
           legal_entity_id: string | null
           note: string | null
           reason: string | null
           start_date: string
+          start_time: string | null
           status: string
           store_id: string | null
           updated_at: string
@@ -348,12 +356,14 @@ export type Database = {
           decision_note?: string | null
           employee_id: string
           end_date?: string | null
+          end_time?: string | null
           extent_pct?: number
           id?: string
           legal_entity_id?: string | null
           note?: string | null
           reason?: string | null
           start_date: string
+          start_time?: string | null
           status?: string
           store_id?: string | null
           updated_at?: string
@@ -373,12 +383,14 @@ export type Database = {
           decision_note?: string | null
           employee_id?: string
           end_date?: string | null
+          end_time?: string | null
           extent_pct?: number
           id?: string
           legal_entity_id?: string | null
           note?: string | null
           reason?: string | null
           start_date?: string
+          start_time?: string | null
           status?: string
           store_id?: string | null
           updated_at?: string
@@ -27856,6 +27868,16 @@ export type Database = {
       }
     }
     Functions: {
+      _absence_time_hours: {
+        Args: {
+          _break_minutes: number
+          _et: string
+          _shift_end: string
+          _shift_start: string
+          _st: string
+        }
+        Returns: number
+      }
       _actor_name: { Args: Record<PropertyKey, never>; Returns: string }
       _dagslage: { Args: { _day: string }; Returns: Json }
       _feed_admin_check: {
@@ -27970,18 +27992,28 @@ export type Database = {
           _conflict_action?: string
           _employee_id: string
           _end_date?: string
+          _end_time?: string
           _extent_pct?: number
           _note?: string
           _start_date: string
+          _start_time?: string
         }
         Returns: Json
       }
       admin_register_sick_day: {
-        Args: { _day: string; _employee_id: string; _note?: string }
+        Args: {
+          _day: string
+          _employee_id: string
+          _end_time?: string
+          _note?: string
+          _start_time?: string
+        }
         Returns: Json
       }
       admin_schedule_absence: {
         Args: {
+          _absence_end_time?: string
+          _absence_start_time?: string
           _absence_type_id?: string
           _conflict_action?: string
           _employee_id: string
@@ -28001,10 +28033,12 @@ export type Database = {
       admin_update_absence: {
         Args: {
           _end_date: string
+          _end_time?: string
           _extent_pct: number
           _note?: string
           _request_id: string
           _start_date: string
+          _start_time?: string
         }
         Returns: Json
       }

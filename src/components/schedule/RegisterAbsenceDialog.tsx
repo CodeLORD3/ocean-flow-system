@@ -24,6 +24,8 @@ import {
   type AbsenceRequest,
 } from "@/hooks/useAbsence";
 import { dateKey } from "@/lib/schedule";
+import { useAbsenceTimeDraft } from "@/hooks/useAbsenceTimeDraft";
+import { AbsenceTimeFields } from "@/components/schedule/AbsenceTimeFields";
 
 const QUICK = [
   { label: "Semester", match: ["semester"] },
@@ -123,14 +125,18 @@ export function RegisterAbsenceDialog({
   });
 
   const extentNum = Number(extent.replace(",", "."));
-  const valid = personId && typeId && from && (!to || to >= from) && extentNum > 0 && extentNum <= 100;
+  const times = useAbsenceTimeDraft({
+    active: open, employeeId: personId || null, from, to: endForSave,
+    initialStart: request?.start_time, initialEnd: request?.end_time, extentPct: extentNum > 0 ? extentNum : 100,
+  });
+  const valid = personId && typeId && from && (!to || to >= from) && extentNum > 0 && extentNum <= 100 && times.valid;
   const busy = register.isPending || update.isPending || cancel.isPending || endSick.isPending;
 
   const save = async () => {
     if (!valid) return;
     try {
       if (request) {
-        await update.mutateAsync({ id: request.id, startDate: from, endDate: endForSave, extentPct: extentNum, note });
+        await update.mutateAsync({ id: request.id, startDate: from, endDate: endForSave, extentPct: extentNum, note, startTime: times.start, endTime: times.end });
         toast.success("Frånvaron ändrad");
       } else {
         await register.mutateAsync({
@@ -141,6 +147,8 @@ export function RegisterAbsenceDialog({
           extentPct: extentNum,
           note,
           conflictAction,
+          startTime: times.start,
+          endTime: times.end,
         });
         toast.success(`${type?.name ?? "Frånvaro"} registrerad för ${personName}`);
       }
@@ -266,6 +274,7 @@ export function RegisterAbsenceDialog({
               <p className="ind-muted text-xs">{type?.is_sick ? "Tomt = pågående" : "Tomt = en dag"}</p>
             </div>
           </div>
+          <AbsenceTimeFields idPrefix="register-absence" start={times.start} end={times.end} onStart={times.setStart} onEnd={times.setEnd} hint={times.hint} error={times.error} />
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label>Omfattning (%)</Label>

@@ -359,23 +359,29 @@ Deno.serve(async (req) => {
     .lte("start_date", to)
     .gte("end_date", from)
     .in("employee_id", employeeIds);
-  const { data: absenceTypes = [] } = await db.from("absence_types").select("id, code, is_sick");
+  const { data: absenceTypes = [] } = await db.from("absence_types").select("id, code, name, is_sick");
   // Timmar per frånvarodag (absence_days.hours) — sidvis, databasen ger högst 1000 rader per anrop.
   const absenceHours = new Map<string, number>();
+  // Klockslag per frånvarodag (start_time/end_time). Saknas de skrivs "tid saknas", inga tider hittas på.
+  const absenceTimes = new Map<string, string>();
+  const clock = (t: string | null | undefined) => (t ? String(t).slice(0, 5) : "");
+  const timeText = (start: string | null | undefined, end: string | null | undefined) =>
+    clock(start) && clock(end) ? `${clock(start)}–${clock(end)}` : "tid saknas";
   const absenceIds = (absences as { id: string }[]).map((a) => a.id);
   for (let i = 0; i < absenceIds.length; i += 200) {
     const ids = absenceIds.slice(i, i + 200);
     for (let offset = 0; ; offset += 1000) {
       const { data: dayRows, error: dayErr } = await db
         .from("absence_days")
-        .select("request_id, date, hours")
+        .select("request_id, date, hours, start_time, end_time")
         .in("request_id", ids)
         .gte("date", from)
         .lte("date", to)
         .order("date")
         .range(offset, offset + 999);
       if (dayErr) return json({ error: dayErr.message }, 500);
-      for (const d of (dayRows ?? []) as { request_id: string; date: string; hours: number | null }[]) {
+      for (const d of (dayRows ?? []) as { request_id: string; date: string; hours: number | null; start_time: string | null; end_time: string | null }[]) {
+        absenceTimes.set(`${d.request_id}|${d.date}`, timeText(d.start_time, d.end_time));
         if (d.hours != null && Number(d.hours) > 0) absenceHours.set(`${d.request_id}|${d.date}`, Number(d.hours));
       }
       if ((dayRows ?? []).length < 1000) break;
@@ -386,6 +392,7 @@ Deno.serve(async (req) => {
     semester: "SEM", sjuk: "SJK", vab: "VAB", komp: "KOM", tjanstledig: "TJL", foraldraledig: "FPE",
     permission: "PEM", arbetsskada: "ASK", havandeskapspenning: "HAV", narstaendevard: "NAR", utbildning: "UTB",
   };
+  const absenceName = new Map((absenceTypes as { id: string; name: string | null }[]).map((t) => [t.id, t.name?.trim() || "Frånvaro"]));
   const absenceCode = new Map(
     (absenceTypes as { id: string; code: string }[]).map((t) => [t.id, ABSENCE_TO_WAGE[t.code] ?? t.code.toUpperCase()]),
   );
@@ -558,6 +565,11 @@ Deno.serve(async (req) => {
     minutes -= Number(s.break_minutes ?? 0);
     return minutes > 0 ? minutes / 60 : null;
   };
+  // Sjukperiod utan egen frånvarodag: dagens publicerade pass ger klockslagen, annars "tid saknas".
+  const sickShiftTime = (employeeId: string, day: string) => {
+    const s = shiftByKey.get(`${employeeId}|${day}`);
+    return timeText(s?.start_time, s?.end_time);
+  };
   const absenceHoursFor = (emp: Employment, employeeId: string, requestId: string | null, day: string, extentPct: number) => {
     const stored = requestId ? absenceHours.get(`${requestId}|${day}`) : undefined;
     if (stored) return { hours: round2(stored), source: "frånvarodagen" };
@@ -577,6 +589,7 @@ Deno.serve(async (req) => {
     const emp = employmentByEmployee.get(req.employee_id);
     if (!emp) continue;
     const code = absenceCode.get(req.absence_type_id) ?? "TJL";
+    const typeLabel = absenceName.get(req.absence_type_id) ?? "Frånvaro";
     if (mapped.size && !mapped.has(code)) issues.push({ kind: "missing_wage_code", detail: code, employee_id: req.employee_id });
     const start = req.start_date > from ? req.start_date : from;
     const end = req.end_date < to ? req.end_date : to;
@@ -596,9 +609,9 @@ Deno.serve(async (req) => {
         line_type: code, line_date: day, quantity: h.hours, extent_pct: extent,
         unit_amount: unpaid ? -round2(hourlyBase(emp, day)) : null,
         cost_center: emp.cost_center ?? null, source_ref: req.id, source_type: "absence_request",
-        note: unpaid
+        note: `${typeLabel} ${day} ${absenceTimes.get(`${req.id}|${day}`) ?? "tid saknas"}, ` + (unpaid
           ? `Obetald frånvaro ${h.hours} h – avdrag på månadslönen`
-          : (h.hours > 0 ? `${h.hours} h enligt ${h.source}` : "Inget pass schemalagt – 0 h"),
+          : (h.hours > 0 ? `${h.hours} h enligt ${h.source}` : "Inget pass schemalagt – 0 h")),
       });
     }
   }
@@ -620,7 +633,7 @@ Deno.serve(async (req) => {
         store_id: emp.store_id, employee_id: sick.employee_id, employment_id: emp.id,
         line_type: "SJK", line_date: day, quantity: h.hours, extent_pct: 100,
         cost_center: emp.cost_center ?? null, source_ref: sick.id, source_type: "sick_period",
-        note: sick.karens_applied && day === sick.first_day ? "Karensavdrag hanteras i Fortnox" : (h.hours > 0 ? `${h.hours} h enligt ${h.source}` : "Inget pass schemalagt – 0 h"),
+        note: `Sjuk ${day} ${sickShiftTime(sick.employee_id, day)}, ` + (sick.karens_applied && day === sick.first_day ? "Karensavdrag hanteras i Fortnox" : (h.hours > 0 ? `${h.hours} h enligt ${h.source}` : "Inget pass schemalagt – 0 h")),
       });
     }
   }

@@ -11,6 +11,8 @@ import {
   OWN_ABSENCE_FALLBACK_LABEL, summaryHasAbsence,
 } from "@/lib/ownAbsence";
 
+import { absenceTimesSummary } from "@/lib/absenceTime";
+
 const ALL = "alla";
 const swedishDate = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString("sv-SE", { day: "numeric", month: "long", year: "numeric" });
 
@@ -26,6 +28,11 @@ export function AbsenceAdminOverview() {
   const { data: employees = [] } = useEmployees(true);
   const nameOf = useMemo(() => new Map(employees.map((employee) => [employee.id, `${employee.first_name ?? ""} ${employee.last_name ?? ""}`.trim()])), [employees]);
   const compByEmployee = useMemo(() => new Map((data?.comp ?? []).map((row) => [row.employee_id, Number(row.balance_minutes ?? 0)])), [data]);
+  const daysByRequest = useMemo(() => {
+    const map = new Map<string, NonNullable<typeof data>["absence"]["days"]>();
+    for (const day of data?.absence.days ?? []) map.set(day.request_id, [...(map.get(day.request_id) ?? []), day]);
+    return map;
+  }, [data]);
   const typeName = useMemo(() => new Map((data?.absence.types ?? []).map((type) => [type.id, type.name])), [data]);
 
   const people = useMemo(() => {
@@ -84,6 +91,7 @@ export function AbsenceAdminOverview() {
                 <div className="min-w-0">
                   <p className="break-words text-sm font-medium">{typeName.get(request.absence_type_id) ?? OWN_ABSENCE_FALLBACK_LABEL}{part ? ` · ${part}` : ""}</p>
                   <p className="ind-muted text-xs">{swedishDate(request.start_date)}{request.end_date && request.end_date !== request.start_date ? ` till ${swedishDate(request.end_date)}` : !request.end_date ? " och tills vidare" : ""}</p>
+                  <p className="ind-muted ind-mono break-words text-xs">Klockslag: {absenceTimesSummary(daysByRequest.get(request.id) ?? [])}</p>
                 </div>
                 {status && <StatusLabel tone={status.tone}>{status.label}</StatusLabel>}
               </div>

@@ -16,7 +16,7 @@ export async function readAbsenceRows(employeeIds: string[] | null, from: string
   const requests: OwnAbsenceRequestRow[] = [];
   for (let offset = 0; ; offset += PAGE) {
     let query = supabase.from("absence_requests")
-      .select("id, employee_id, absence_type_id, start_date, end_date, date_from, date_to, extent_pct, basis, status");
+      .select("id, employee_id, absence_type_id, start_date, end_date, date_from, date_to, extent_pct, basis, status, start_time, end_time");
     if (employeeIds) query = query.in("employee_id", employeeIds);
     const { data, error } = await query.neq("status", "cancelled")
       .lte("start_date", to).or(`end_date.gte.${from},end_date.is.null`)
@@ -31,7 +31,7 @@ export async function readAbsenceRows(employeeIds: string[] | null, from: string
   const requestIds = requests.map((request) => request.id);
   for (let start = 0; start < requestIds.length; start += CHUNK) {
     for (let offset = 0; ; offset += PAGE) {
-      let query = supabase.from("absence_days").select("request_id, employee_id, date, extent_pct, hours, shift_id");
+      let query = supabase.from("absence_days").select("request_id, employee_id, date, extent_pct, hours, shift_id, start_time, end_time");
       if (employeeIds) query = query.in("employee_id", employeeIds);
       const { data, error } = await query.in("request_id", requestIds.slice(start, start + CHUNK))
         .order("date").order("id")

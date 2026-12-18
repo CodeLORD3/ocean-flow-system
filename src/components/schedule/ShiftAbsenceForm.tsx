@@ -12,6 +12,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { IndustryButton, IndustryInput } from "@/components/industry";
 import { useAbsenceTypes, absenceKeys } from "@/hooks/useAbsence";
+import { useAbsenceTimeDraft } from "@/hooks/useAbsenceTimeDraft";
+import { AbsenceTimeFields } from "@/components/schedule/AbsenceTimeFields";
 
 export type ShiftAbsenceMode = "unavail" | "semester" | "vab" | "komp";
 export const SHIFT_ABSENCE_OPTIONS: { value: `__${ShiftAbsenceMode}`; mode: ShiftAbsenceMode; label: string }[] = [
@@ -81,9 +83,10 @@ export function ShiftAbsenceForm({
   });
 
   const extentNum = Number(extent.replace(",", "."));
+  const times = useAbsenceTimeDraft({ active: !isUnavail, employeeId, from: fromDate, to: endDate, extentPct: extentNum > 0 ? extentNum : 100 });
   const valid =
     Boolean(employeeId) && Boolean(fromDate) && (!to || to >= from) &&
-    (isUnavail ? wholeDay || fromTime < toTime : Boolean(type) && extentNum > 0 && extentNum <= 100) &&
+    (isUnavail ? wholeDay || fromTime < toTime : Boolean(type) && extentNum > 0 && extentNum <= 100 && times.valid) &&
     (!isExisting || Boolean(shiftAction));
 
   const save = async () => {
@@ -103,6 +106,8 @@ export function ShiftAbsenceForm({
         _conflict_action: conflict,
         _shift_id: shiftId ?? null,
         _shift_action: shiftAction || null,
+        _absence_start_time: isUnavail ? null : times.start,
+        _absence_end_time: isUnavail ? null : times.end,
       } as never);
       if (error) throw error;
       const r = (data ?? {}) as { ok?: boolean; error?: string };
@@ -162,9 +167,12 @@ export function ShiftAbsenceForm({
           )}
         </div>
       ) : (
-        <div>
-          <Label className="ind-label">Omfattning (%)</Label>
-          <IndustryInput inputMode="decimal" value={extent} onChange={(e) => setExtent(e.target.value)} />
+        <div className="space-y-3">
+          <AbsenceTimeFields idPrefix="shift-absence" start={times.start} end={times.end} onStart={times.setStart} onEnd={times.setEnd} hint={times.hint} error={times.error} />
+          <div>
+            <Label className="ind-label">Omfattning (%)</Label>
+            <IndustryInput inputMode="decimal" value={extent} onChange={(e) => setExtent(e.target.value)} />
+          </div>
         </div>
       )}
 

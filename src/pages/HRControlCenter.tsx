@@ -20,6 +20,8 @@ import { useStaffAuth } from "@/contexts/StaffAuthContext";
 import { staffLevelOf } from "@/lib/staffModuleAccess";
 import { RegisterAbsenceDialog } from "@/components/schedule/RegisterAbsenceDialog";
 import { SickDayDialog } from "@/components/schedule/SickDayDialog";
+import { useAbsenceDayTimes } from "@/hooks/useAbsenceTimes";
+import { absenceTimesSummary } from "@/lib/absenceTime";
 
 const swedishDate = (value: string) => new Intl.DateTimeFormat("sv-SE", { day: "numeric", month: "short" }).format(new Date(`${value}T12:00:00`));
 const monthKey = (value: string) => value.slice(0, 7);
@@ -83,6 +85,8 @@ export default function HRControlCenter() {
   const storeName = useMemo(() => new Map(stores.map((store) => [store.id, store.name])), [stores]);
   const typeName = useMemo(() => new Map(absenceTypes.data?.map((type) => [type.id, type.name]) ?? []), [absenceTypes.data]);
   const pending = (absenceRequests.data ?? []).filter((request) => request.status === "pending");
+  const pendingTimes = useAbsenceDayTimes(pending.map((request) => request.id));
+  const requestTimes = (id: string) => (pendingTimes.isLoading ? "läser tider" : absenceTimesSummary(pendingTimes.byRequest.get(id) ?? []));
 
   const activeStaffByStore = useMemo(() => {
     const result = new Map<string, number>();
@@ -214,7 +218,7 @@ export default function HRControlCenter() {
               <div className="flex flex-wrap items-center justify-between gap-2"><SectionLabel>Äldst först · idag och imorgon överst</SectionLabel><div className="flex flex-wrap items-center gap-2">{isHrAdmin && <IndustryButton variant="secondary" size="touch" onClick={() => setRegisterOpen(true)}>Registrera frånvaro</IndustryButton>}{isHrAdmin && <IndustryButton variant="secondary" size="touch" onClick={() => setSickDayOpen(true)}>Sjukanmäl dag</IndustryButton>}<StatusLabel tone={pending.length ? "progress" : "ok"}>{pending.length} väntar</StatusLabel></div></div>
               {isHrAdmin && <RegisterAbsenceDialog open={registerOpen} onOpenChange={setRegisterOpen} />}
               {isHrAdmin && <SickDayDialog open={sickDayOpen} onOpenChange={setSickDayOpen} />}
-               {absenceRequests.isLoading ? <p className="ind-muted text-sm">Läser frånvaro…</p> : pending.length === 0 ? <IndustryRow edge="neutral"><p className="ind-muted text-sm">Inga ansökningar att behandla.</p></IndustryRow> : [...pending].sort((a, b) => { const today = dateKey(new Date()); const aSoon = a.start_date <= today ? 0 : a.start_date === dateKey(new Date(Date.now() + 86_400_000)) ? 1 : 2; const bSoon = b.start_date <= today ? 0 : b.start_date === dateKey(new Date(Date.now() + 86_400_000)) ? 1 : 2; return aSoon - bSoon || a.created_at.localeCompare(b.created_at); }).map((request) => <IndustryRow key={request.id} edge="accent-2" className="flex-wrap gap-3"><div className="min-w-[220px] flex-1"><p className="font-medium">{employeeName.get(request.employee_id) ?? "Okänd medarbetare"}</p><p className="ind-muted text-sm">{typeName.get(request.absence_type_id) ?? "Frånvaro"} · {swedishDate(request.start_date)}{request.end_date ? ` – ${swedishDate(request.end_date)}` : ""} · {request.extent_pct}%</p>{request.note && <p className="ind-muted mt-1 text-xs">{request.note}</p>}</div><div className="flex flex-wrap gap-2"><IndustryButton variant="primary" size="touch" onClick={() => { setRejectReason(""); setConflictAction("open_shift"); setAbsenceReviewId(request.id); }} disabled={decideAbsence.isPending}><Check className="h-4 w-4" /> Granska & besluta</IndustryButton></div></IndustryRow>)}
+               {absenceRequests.isLoading ? <p className="ind-muted text-sm">Läser frånvaro…</p> : pending.length === 0 ? <IndustryRow edge="neutral"><p className="ind-muted text-sm">Inga ansökningar att behandla.</p></IndustryRow> : [...pending].sort((a, b) => { const today = dateKey(new Date()); const aSoon = a.start_date <= today ? 0 : a.start_date === dateKey(new Date(Date.now() + 86_400_000)) ? 1 : 2; const bSoon = b.start_date <= today ? 0 : b.start_date === dateKey(new Date(Date.now() + 86_400_000)) ? 1 : 2; return aSoon - bSoon || a.created_at.localeCompare(b.created_at); }).map((request) => <IndustryRow key={request.id} edge="accent-2" className="flex-wrap gap-3"><div className="min-w-[220px] flex-1"><p className="font-medium">{employeeName.get(request.employee_id) ?? "Okänd medarbetare"}</p><p className="ind-muted text-sm">{typeName.get(request.absence_type_id) ?? "Frånvaro"} · {swedishDate(request.start_date)}{request.end_date ? ` – ${swedishDate(request.end_date)}` : ""} · {requestTimes(request.id)} · {request.extent_pct}%</p>{request.note && <p className="ind-muted mt-1 text-xs">{request.note}</p>}</div><div className="flex flex-wrap gap-2"><IndustryButton variant="primary" size="touch" onClick={() => { setRejectReason(""); setConflictAction("open_shift"); setAbsenceReviewId(request.id); }} disabled={decideAbsence.isPending}><Check className="h-4 w-4" /> Granska & besluta</IndustryButton></div></IndustryRow>)}
             </section>
             <SideQueue label="Beslutsstöd" empty="Välj en ansökan för att se krockar och konsekvenser.">
               <p className="ind-muted text-sm">Frånvaro visas utan hälsodetaljer i listor och notiser. Krockar granskas innan beslut.</p>
@@ -248,7 +252,7 @@ export default function HRControlCenter() {
             <div className="space-y-4">
               <div className="ind-note--warn">
                 <p className="font-medium">{employeeName.get(selectedRequest.employee_id) ?? "Okänd medarbetare"}</p>
-                <p>{typeName.get(selectedRequest.absence_type_id) ?? "Frånvaro"} · {swedishDate(selectedRequest.start_date)}{selectedRequest.end_date ? ` – ${swedishDate(selectedRequest.end_date)}` : ""} · {selectedRequest.extent_pct} %</p>
+                <p>{typeName.get(selectedRequest.absence_type_id) ?? "Frånvaro"} · {swedishDate(selectedRequest.start_date)}{selectedRequest.end_date ? ` – ${swedishDate(selectedRequest.end_date)}` : ""} · {requestTimes(selectedRequest.id)} · {selectedRequest.extent_pct} %</p>
               </div>
               <div>
                 <SectionLabel>Pass som påverkas</SectionLabel>
