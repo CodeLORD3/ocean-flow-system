@@ -60,7 +60,7 @@ const dec = new Intl.NumberFormat("sv-SE", { minimumFractionDigits: 1, maximumFr
 const money = new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 0 });
 
 const isObCode = (type: string) => /^OB\d$/.test(type);
-const isAbsence = (type: string) => ["SJK", "SEM", "VAB", "KOM", "TJL", "FPE", "PEM", "ASK", "HAV", "NAR", "UTB"].includes(type);
+const isAbsence = (type: string) => ["SJK", "SJK_FK", "SEM", "VAB", "KOM", "TJL", "FPE", "PEM", "ASK", "HAV", "NAR", "UTB"].includes(type);
 const isAmountLine = (type: string) => type.startsWith("FORMAN") || type.startsWith("AVDRAG") || type.startsWith("ERSATTNING");
 const obPct = (line: PayrollLine) => Number(line.note?.match(/OB (\d+) %/)?.[1] ?? 0);
 
@@ -474,7 +474,7 @@ export default function PayrollReview() {
     },
     { sum: 0, count: 0 },
   );
-  const blockingIssues = issues.filter((i) => i.kind !== "wellness_over_limit" && i.kind !== "pending_deviation");
+  const blockingIssues = issues.filter((i) => i.kind !== "wellness_over_limit" && i.kind !== "pending_deviation" && i.kind !== "sick_day_unattested");
   // Väntande avvikelser visas per person — i felkön bara som en summa.
   const listedIssues = issues.filter((i) => i.kind !== "pending_deviation");
   const canReview = periodRow && rows.length > 0 && blockingIssues.length === 0 && unlockedStores.length === 0;

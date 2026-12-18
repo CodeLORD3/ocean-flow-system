@@ -6283,6 +6283,39 @@ export type Database = {
           },
         ]
       }
+      employee_sick_protection: {
+        Row: {
+          employee_id: string
+          kind: string
+          note: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          employee_id: string
+          kind: string
+          note?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          employee_id?: string
+          kind?: string
+          note?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "employee_sick_protection_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: true
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       employees: {
         Row: {
           address_street: string | null
@@ -19573,6 +19606,90 @@ export type Database = {
           },
         ]
       }
+      sick_day_attest_log: {
+        Row: {
+          day: string
+          decided_at: string
+          decided_by: string
+          decided_by_name: string | null
+          employee_id: string
+          id: string
+          note: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          decided_at?: string
+          decided_by: string
+          decided_by_name?: string | null
+          employee_id: string
+          id?: string
+          note?: string | null
+          status: string
+        }
+        Update: {
+          day?: string
+          decided_at?: string
+          decided_by?: string
+          decided_by_name?: string | null
+          employee_id?: string
+          id?: string
+          note?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sick_day_attest_log_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sick_day_attests: {
+        Row: {
+          day: string
+          decided_at: string
+          decided_by: string
+          decided_by_name: string | null
+          employee_id: string
+          id: string
+          note: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          decided_at?: string
+          decided_by: string
+          decided_by_name?: string | null
+          employee_id: string
+          id?: string
+          note?: string | null
+          status: string
+        }
+        Update: {
+          day?: string
+          decided_at?: string
+          decided_by?: string
+          decided_by_name?: string | null
+          employee_id?: string
+          id?: string
+          note?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sick_day_attests_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sick_periods: {
         Row: {
           created_at: string
@@ -19582,6 +19699,8 @@ export type Database = {
           id: string
           karens_applied: boolean
           last_day: string | null
+          medical_cert_received_at: string | null
+          medical_cert_received_by: string | null
           note: string | null
           reopened_count: number
           updated_at: string
@@ -19595,6 +19714,8 @@ export type Database = {
           id?: string
           karens_applied?: boolean
           last_day?: string | null
+          medical_cert_received_at?: string | null
+          medical_cert_received_by?: string | null
           note?: string | null
           reopened_count?: number
           updated_at?: string
@@ -19607,6 +19728,8 @@ export type Database = {
           id?: string
           karens_applied?: boolean
           last_day?: string | null
+          medical_cert_received_at?: string | null
+          medical_cert_received_by?: string | null
           note?: string | null
           reopened_count?: number
           updated_at?: string
@@ -27928,6 +28051,14 @@ export type Database = {
         Args: { _day: string; _employee_id: string }
         Returns: undefined
       }
+      _sick_employee_swedish: {
+        Args: { _employee_id: string }
+        Returns: boolean
+      }
+      _sick_karens_allowed: {
+        Args: { _employee_id: string; _first_day: string; _skip: string }
+        Returns: boolean
+      }
       _sick_karens_recompute: {
         Args: { _day: string; _employee_id: string }
         Returns: undefined
@@ -28372,6 +28503,15 @@ export type Database = {
       }
       decide_payroll_retro: {
         Args: { _comment?: string; _decision: string; _id: string }
+        Returns: Json
+      }
+      decide_sick_day: {
+        Args: {
+          _approve: boolean
+          _day: string
+          _employee_id: string
+          _note?: string
+        }
         Returns: Json
       }
       employee_is_self: { Args: { _employee_id: string }; Returns: boolean }
@@ -29448,6 +29588,14 @@ export type Database = {
         Args: { _employee_id: string; _pnr: string }
         Returns: undefined
       }
+      set_sick_medical_cert: {
+        Args: { _period_id: string; _received: boolean }
+        Returns: Json
+      }
+      set_sick_protection: {
+        Args: { _employee_id: string; _kind: string; _note?: string }
+        Returns: Json
+      }
       set_staff_lang: {
         Args: { _lang: string; _staff_id: string }
         Returns: undefined
@@ -29495,6 +29643,7 @@ export type Database = {
         }[]
       }
       shopify_match_key: { Args: { v: string }; Returns: string }
+      sick_attest_data: { Args: { _from: string }; Returns: Json }
       sick_karens_count_12m: { Args: { _employee_id: string }; Returns: number }
       sign_store_cleaning: { Args: { _store_id: string }; Returns: Json }
       skapa_telefonnyckel: { Args: Record<PropertyKey, never>; Returns: string }

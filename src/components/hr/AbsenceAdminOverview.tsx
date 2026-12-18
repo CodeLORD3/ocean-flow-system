@@ -12,6 +12,7 @@ import {
 } from "@/lib/ownAbsence";
 
 import { absenceTimesSummary } from "@/lib/absenceTime";
+import { SickPeriodSummary } from "@/components/hr/SickPeriodSummary";
 
 const ALL = "alla";
 const swedishDate = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString("sv-SE", { day: "numeric", month: "long", year: "numeric" });
@@ -81,6 +82,7 @@ export function AbsenceAdminOverview() {
           <IndustryButton variant="ghost" size="touch" onClick={() => setPersonId(ALL)}>Till översikten</IndustryButton>
         </div>
         <div className="max-w-xl"><AbsenceSummaryCard summary={selected.summary} compBalanceMinutes={selected.comp} monthLabel={monthLabel} year={year} /></div>
+        <SickPeriodSummary employeeId={selected.id} year={year} />
         <SectionLabel>Frånvaro {year}</SectionLabel>
         {selectedRequests.length === 0 ? <IndustryRow edge="neutral"><p className="ind-muted text-sm">Ingen frånvaro registrerad {year}.</p></IndustryRow> :
           selectedRequests.map((request) => {

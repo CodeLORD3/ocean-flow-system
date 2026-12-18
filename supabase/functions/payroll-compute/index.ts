@@ -23,6 +23,7 @@ import { fixedSalaryForPeriod, hourlyBaseOn, wageOn, type DatedWage } from "../_
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
 import { svenskaDagar } from "../_shared/clockDate.ts";
+import { buildSickChains, sickAttestStatus, sickDayInfo, sickPayrollLine, type SickPeriodRow } from "../_shared/sickPay.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -398,9 +399,47 @@ Deno.serve(async (req) => {
   );
   const { data: sickPeriods = [] } = await db
     .from("sick_periods")
-    .select("id, employee_id, first_day, last_day, karens_applied")
+    .select("id, employee_id, first_day, last_day, karens_applied, medical_cert_received_at")
     .lte("first_day", to)
     .in("employee_id", employeeIds);
+  // Sjuklönelagen gäller svenska bolag: bara attesterade sjukdagar tas med, dag 15 och framåt går till Försäkringskassan.
+  const { data: sickEntity } = await db.from("legal_entities").select("country").eq("legal_entity_id", legalEntityId).maybeSingle();
+  const swedishSick = (sickEntity as { country?: string } | null)?.country === "SE";
+  const sickChains = swedishSick ? buildSickChains(sickPeriods as SickPeriodRow[], to) : [];
+  const sickDecisions = new Map<string, string>();
+  if (swedishSick) {
+    for (let offset = 0; ; offset += 1000) {
+      const { data: rows, error: sickErr } = await db
+        .from("sick_day_attests")
+        .select("employee_id, day, status")
+        .gte("day", from)
+        .lte("day", to)
+        .in("employee_id", employeeIds)
+        .order("day")
+        .order("employee_id")
+        .range(offset, offset + 999);
+      if (sickErr) return json({ error: sickErr.message }, 500);
+      for (const r of (rows ?? []) as { employee_id: string; day: string; status: string }[]) sickDecisions.set(`${r.employee_id}|${r.day}`, r.status);
+      if ((rows ?? []).length < 1000) break;
+    }
+  }
+  const sickFlagged = new Set<string>();
+  const sickLine = (employeeId: string, day: string) => {
+    if (!swedishSick) return { include: true, lineType: "SJK", detail: "" };
+    const decision = sickDecisions.get(`${employeeId}|${day}`);
+    const line = sickPayrollLine(sickDayInfo(sickChains, employeeId, day), decision, day);
+    const flag = `${employeeId}|${day}`;
+    if (!line.include && sickAttestStatus(decision, day) === "pending" && !sickFlagged.has(flag)) {
+      sickFlagged.add(flag);
+      issues.push({ kind: "sick_day_unattested", detail: `Sjukdag ${day} är inte attesterad och är inte med i underlaget`, employee_id: employeeId });
+    }
+    const codeFlag = `${employeeId}|${line.lineType}`;
+    if (line.include && line.lineType !== "SJK" && mapped.size && !mapped.has(line.lineType) && !sickFlagged.has(codeFlag)) {
+      sickFlagged.add(codeFlag);
+      issues.push({ kind: "missing_wage_code", detail: line.lineType, employee_id: employeeId });
+    }
+    return line;
+  };
 
   // Förmåner och avdrag
   const { data: benefits = [] } = await db
@@ -600,18 +639,20 @@ Deno.serve(async (req) => {
       const h = absenceHoursFor(emp, req.employee_id, req.id, day, extent);
       if (!h) continue;
       absenceLineKeys.add(key);
+      const sick = code === "SJK" ? sickLine(req.employee_id, day) : null;
+      if (sick && !sick.include) continue;
       // Obetald frånvaro (TJL) på månadslön dras av med samma timbas som övriga kronor
       // (unit_amount negativt). Fortnox Lön räknar det slutliga avdraget.
       const monthlyDay = wageOn(emp, wagesByEmployment.get(emp.id), day).pay_type === "monthly";
       const unpaid = code === "TJL" && monthlyDay;
       push({
         store_id: req.store_id ?? emp.store_id, employee_id: req.employee_id, employment_id: emp.id,
-        line_type: code, line_date: day, quantity: h.hours, extent_pct: extent,
+        line_type: sick?.lineType ?? code, line_date: day, quantity: h.hours, extent_pct: extent,
         unit_amount: unpaid ? -round2(hourlyBase(emp, day)) : null,
         cost_center: emp.cost_center ?? null, source_ref: req.id, source_type: "absence_request",
         note: `${typeLabel} ${day} ${absenceTimes.get(`${req.id}|${day}`) ?? "tid saknas"}, ` + (unpaid
           ? `Obetald frånvaro ${h.hours} h – avdrag på månadslönen`
-          : (h.hours > 0 ? `${h.hours} h enligt ${h.source}` : "Inget pass schemalagt – 0 h")),
+          : (h.hours > 0 ? `${h.hours} h enligt ${h.source}` : "Inget pass schemalagt – 0 h")) + (sick?.detail ? `, ${sick.detail}` : ""),
       });
     }
   }
@@ -629,11 +670,15 @@ Deno.serve(async (req) => {
       const h = absenceHoursFor(emp, sick.employee_id, null, day, 100);
       if (!h) continue;
       absenceLineKeys.add(key);
+      const law = sickLine(sick.employee_id, day);
+      if (!law.include) continue;
       push({
         store_id: emp.store_id, employee_id: sick.employee_id, employment_id: emp.id,
-        line_type: "SJK", line_date: day, quantity: h.hours, extent_pct: 100,
+        line_type: law.lineType, line_date: day, quantity: h.hours, extent_pct: 100,
         cost_center: emp.cost_center ?? null, source_ref: sick.id, source_type: "sick_period",
-        note: `Sjuk ${day} ${sickShiftTime(sick.employee_id, day)}, ` + (sick.karens_applied && day === sick.first_day ? "Karensavdrag hanteras i Fortnox" : (h.hours > 0 ? `${h.hours} h enligt ${h.source}` : "Inget pass schemalagt – 0 h")),
+        note: `Sjuk ${day} ${sickShiftTime(sick.employee_id, day)}, ` + (swedishSick
+          ? (h.hours > 0 ? `${h.hours} h enligt ${h.source}` : "Inget pass schemalagt – 0 h") + (law.detail ? `, ${law.detail}` : "")
+          : (sick.karens_applied && day === sick.first_day ? "Karensavdrag hanteras i Fortnox" : (h.hours > 0 ? `${h.hours} h enligt ${h.source}` : "Inget pass schemalagt – 0 h"))),
       });
     }
   }

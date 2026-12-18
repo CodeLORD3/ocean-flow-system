@@ -26,6 +26,7 @@ import { useStores } from "@/hooks/useStores";
 import { useEmployees } from "@/hooks/useEmployees";
 import { PkReviewPanel } from "@/components/staff/PkReviewPanel";
 import { RetroAttestList } from "@/components/payroll/RetroAttestList";
+import { SickDayAttestList } from "@/components/hr/SickDayAttestList";
 import { DeviationParts } from "@/components/payroll/DeviationParts";
 import { partsOf } from "@/lib/attestParts";
 import {
@@ -337,6 +338,7 @@ export default function Attestations() {
     <IndustryFrame className="ind-page space-y-6 p-4 md:p-6">
       <PkReviewPanel />
       <RetroAttestList />
+      <SickDayAttestList />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <SectionLabel>Attest</SectionLabel>
