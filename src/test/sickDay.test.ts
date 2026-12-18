@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  shiftSickAction,
+  shiftSickConfirmation,
+  shiftFieldsChanged,
   sickDayConfirmation,
   sickDayExisting,
   sickDayHoursText,
@@ -54,5 +57,26 @@ describe("sjukanmälan en dag", () => {
     expect(sickDayExisting([one], sick, "e2", "2026-12-18")).toBeNull();
     expect(sickDayExisting([{ ...one, status: "cancelled" }], sick, "e1", "2026-12-18")).toBeNull();
     expect(sickDayExisting([{ ...one, absence_type_id: "semester" }], sick, "e1", "2026-12-18")).toBeNull();
+  });
+
+  it("passdialogen: Sjuk registrerar, annan skifttyp ångrar bara endagsanmälan", () => {
+    expect(shiftSickAction(true, null)).toBe("register");
+    expect(shiftSickAction(true, { undoable: true })).toBe("already");
+    expect(shiftSickAction(false, { undoable: true })).toBe("undo");
+    expect(shiftSickAction(false, { undoable: false })).toBe("locked");
+    expect(shiftSickAction(false, null)).toBe("none");
+  });
+
+  it("passdialogen: bekräftar med datum, klockslag och timmar", () => {
+    expect(shiftSickConfirmation("2026-12-18", "08:00–16:30", 8)).toBe("Sjuk 18 december 2026 08:00–16:30, 8 h");
+    expect(shiftSickConfirmation("2026-12-18", "08:00–12:00", "3.75")).toBe("Sjuk 18 december 2026 08:00–12:00, 3,75 h");
+    expect(shiftSickConfirmation("2026-12-18", "08:00–12:00", null)).toBe("Sjuk 18 december 2026 08:00–12:00, inget pass schemalagt");
+  });
+
+  it("passdialogen: orört pass sparas inte om när sjukvalet ångras", () => {
+    const shift = { date: "2026-12-18", start_time: "08:00:00", end_time: "16:30:00", break_minutes: 30, shift_type_id: "a", employee_id: "e", note: null };
+    expect(shiftFieldsChanged(shift, { ...shift, start_time: "08:00", note: "" })).toBe(false);
+    expect(shiftFieldsChanged(shift, { ...shift, shift_type_id: "b" })).toBe(true);
+    expect(shiftFieldsChanged(shift, { ...shift, end_time: "15:00" })).toBe(true);
   });
 });

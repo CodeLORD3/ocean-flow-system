@@ -103,6 +103,9 @@ import { useStaffAuth } from "@/contexts/StaffAuthContext";
 import { staffLevelOf } from "@/lib/staffModuleAccess";
 import { RegisterAbsenceDialog } from "@/components/schedule/RegisterAbsenceDialog";
 import { SickDayDialog } from "@/components/schedule/SickDayDialog";
+import { SHIFT_SICK_VALUE, shiftSickAction, shiftSickConfirmation, shiftFieldsChanged, sickDayExisting, sickDayDateText, type SickDayRequest } from "@/lib/sickDay";
+import { absenceHoursFromTimes, absenceShiftFor, absenceTimeText, absenceTimesValid } from "@/lib/absenceTime";
+import { useAdminRegisterSickDay, useAdminUndoSickDay } from "@/hooks/useAbsence";
 import { UnavailableDialog } from "@/components/schedule/UnavailableDialog";
 import { ScheduleMark, ScheduleMarkLegend, absenceMarkData, unavailableMarkData } from "@/components/schedule/ScheduleMark";
 import { useActorNames } from "@/hooks/useActorNames";
@@ -138,6 +141,9 @@ export default function SchedulePlanner() {
   const [editing, setEditing] = useState<Partial<Shift> | null>(null);
   const [absMode, setAbsMode] = useState<ShiftAbsenceMode | null>(null);
   useEffect(() => { setAbsMode(null); }, [editing?.id, editing === null]);
+  /** "Sjuk" vald under Skifttyp: null = orört, då gäller om passets dag redan är sjukanmäld. */
+  const [sickChoice, setSickChoice] = useState<boolean | null>(null);
+  useEffect(() => { setSickChoice(null); }, [editing?.id, editing === null]);
   const [suggestFor, setSuggestFor] = useState<Shift | null>(null);
   const [historyFor, setHistoryFor] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
@@ -222,6 +228,57 @@ export default function SchedulePlanner() {
     [employees],
   );
   const pendingAbsenceRequests = pendingAll.filter((request) => !storeId || request.store_id === storeId);
+
+  const registerSickDay = useAdminRegisterSickDay();
+  const undoSickDay = useAdminUndoSickDay();
+  const sickTypeIds = useMemo(() => new Set(absenceTypes.filter((t) => t.is_sick).map((t) => t.id)), [absenceTypes]);
+  /** Befintlig sjukanmälan på det redigerade passets person och dag (bara sparade pass). */
+  const editingSick =
+    isHrAdmin && editing?.id && editing.employee_id && editing.date
+      ? sickDayExisting(absenceRequests as unknown as SickDayRequest[], sickTypeIds, editing.employee_id, editing.date)
+      : null;
+  const sickSelected = isHrAdmin && !absMode && (sickChoice ?? Boolean(editingSick));
+  /** Sparar sjukvalet. Svarar true när dialogen är klar och passet inte ska sparas. */
+  const saveShiftSick = async (): Promise<boolean> => {
+    if (!editing) return true;
+    const action = shiftSickAction(sickSelected, editingSick);
+    if (action === "none") return false;
+    if (action === "already") {
+      toast.info("Dagen är redan sjukanmäld. Välj en annan skifttyp för att ångra sjukdagen.");
+      return true;
+    }
+    if (action === "locked") {
+      toast.error("Sjukfrånvaron gäller flera dagar eller pågår. Ändra den under Registrera frånvaro.");
+      return true;
+    }
+    if (action === "undo") {
+      await undoSickDay.mutateAsync({ id: editingSick!.request.id });
+      const original = shifts.find((s) => s.id === editing.id);
+      if (original && !shiftFieldsChanged(original, editing)) {
+        toast.success(`Sjukdagen ${sickDayDateText(editing.date!)} är borttagen`);
+        setEditing(null);
+        return true;
+      }
+      return false;
+    }
+    if (!editing.employee_id) { toast.error("Välj person"); return true; }
+    if (!editing.date || !absenceTimesValid(editing.start_time, editing.end_time)) { toast.error("Datum, start och slut krävs"); return true; }
+    const dayShift = absenceShiftFor(shifts.filter((s) => s.employee_id === editing.employee_id), editing.date);
+    if (dayShift && absenceHoursFromTimes(editing.start_time, editing.end_time, dayShift) === null) {
+      toast.error(`Tiderna ligger utanför passet ${absenceTimeText(dayShift.start_time, dayShift.end_time)}. Ange tid inom passet.`);
+      return true;
+    }
+    const result = await registerSickDay.mutateAsync({
+      employeeId: editing.employee_id,
+      day: editing.date,
+      note: editing.note?.trim() || undefined,
+      startTime: editing.start_time!.slice(0, 5),
+      endTime: editing.end_time!.slice(0, 5),
+    });
+    toast.success(shiftSickConfirmation(editing.date, absenceTimeText(editing.start_time, editing.end_time), result.hours as number | null), { duration: 10_000 });
+    setEditing(null);
+    return true;
+  };
 
   const absenceFrom = (r: AbsenceRequest) => r.date_from ?? r.start_date;
   /** Sjukfrånvaro utan slutdatum är pågående; annars betyder tomt slut en dag. */
@@ -1707,10 +1764,13 @@ export default function SchedulePlanner() {
               <div>
                 <Label className="ind-label">Skifttyp</Label>
                 <Select
-                  value={absMode ? `__${absMode}` : (editing.shift_type_id ?? "")}
+                  value={sickSelected ? SHIFT_SICK_VALUE : absMode ? `__${absMode}` : (editing.shift_type_id ?? "")}
                   onValueChange={(v) => {
                     const opt = SHIFT_ABSENCE_OPTIONS.find((o) => o.value === v);
-                    if (opt) {
+                    setSickChoice(v === SHIFT_SICK_VALUE);
+                    if (v === SHIFT_SICK_VALUE) {
+                      setAbsMode(null);
+                    } else if (opt) {
                       setAbsMode(opt.mode);
                     } else {
                       setAbsMode(null);
@@ -1727,6 +1787,9 @@ export default function SchedulePlanner() {
                         {t.name}
                       </SelectItem>
                     ))}
+                    {isHrAdmin && !(editing.id && !editing.employee_id) && (
+                      <SelectItem value={SHIFT_SICK_VALUE}>Sjuk</SelectItem>
+                    )}
                     {isHrAdmin && !(editing.id && !editing.employee_id) &&
                       SHIFT_ABSENCE_OPTIONS.map((o) => (
                         <SelectItem key={o.value} value={o.value}>
@@ -1735,6 +1798,15 @@ export default function SchedulePlanner() {
                       ))}
                   </SelectContent>
                 </Select>
+                {sickSelected && (
+                  <p className="ind-muted mt-1 text-xs">
+                    {editingSick
+                      ? "Dagen är sjukanmäld. Välj en annan skifttyp och spara för att ångra sjukdagen."
+                      : editing.id
+                        ? "Sparas som sjukdag med Start och Slut som klockslag. Passet ligger kvar i schemat."
+                        : "Sparas som sjukdag med Start och Slut som klockslag. Inget nytt pass skapas."}
+                  </p>
+                )}
               </div>
               <div>
                 <Label className="ind-label">Person</Label>
@@ -1815,10 +1887,16 @@ export default function SchedulePlanner() {
             <IndustryButton
               variant="primary"
               corners
-              disabled={saveShift.isPending}
+              disabled={saveShift.isPending || registerSickDay.isPending || undoSickDay.isPending}
               onClick={async () => {
                 if (!editing?.date || !editing.start_time || !editing.end_time) {
                   toast.error("Datum och tider krävs");
+                  return;
+                }
+                try {
+                  if (await saveShiftSick()) return;
+                } catch (e) {
+                  toast.error(e instanceof Error ? e.message : "Kunde inte spara sjukdagen");
                   return;
                 }
                 if (!(await guardShift(editing as Shift))) return;

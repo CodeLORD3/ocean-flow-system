@@ -91,3 +91,37 @@ export function sickDayExisting(
   if (!hit) return null;
   return { request: hit, undoable: hit.status === "approved" && hit.end_date === hit.start_date };
 }
+
+/** Värdet för "Sjuk" i passdialogens Skifttyp. Ingen riktig skifttyp: passets egen typ ändras aldrig. */
+export const SHIFT_SICK_VALUE = "__sjuk";
+
+export type ShiftSickAction = "register" | "undo" | "already" | "locked" | "none";
+
+/**
+ * Vad Spara gör med sjukdagen i passdialogen: Sjuk vald på en frisk dag
+ * registrerar, annan skifttyp på en sjukanmäld dag ångrar (bara endagsanmälan).
+ */
+export function shiftSickAction(selected: boolean, existing: { undoable: boolean } | null): ShiftSickAction {
+  if (selected) return existing ? "already" : "register";
+  if (!existing) return "none";
+  return existing.undoable ? "undo" : "locked";
+}
+
+/** Bekräftelsen från passdialogen, till exempel "Sjuk 18 december 2026 08:00–16:30, 8 h". */
+export function shiftSickConfirmation(day: string, timeText: string, hours: number | string | null | undefined): string {
+  const n = hours === null || hours === undefined || hours === "" ? NaN : Number(hours);
+  const h = Number.isFinite(n) && n > 0 ? `${new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 2 }).format(n)} h` : "inget pass schemalagt";
+  return `Sjuk ${sickDayDateText(day)} ${timeText}, ${h}`;
+}
+
+type ShiftFields = { date?: string | null; start_time?: string | null; end_time?: string | null; break_minutes?: number | null; shift_type_id?: string | null; employee_id?: string | null; note?: string | null };
+
+/** Om passet självt ändrats i dialogen, så att ett ångrat sjukval inte sparar om ett orört pass. */
+export function shiftFieldsChanged(a: ShiftFields, b: ShiftFields): boolean {
+  const t = (v?: string | null) => (v ?? "").slice(0, 5);
+  return (
+    (a.date ?? "") !== (b.date ?? "") || t(a.start_time) !== t(b.start_time) || t(a.end_time) !== t(b.end_time) ||
+    Number(a.break_minutes ?? 0) !== Number(b.break_minutes ?? 0) || (a.shift_type_id ?? "") !== (b.shift_type_id ?? "") ||
+    (a.employee_id ?? "") !== (b.employee_id ?? "") || (a.note ?? "") !== (b.note ?? "")
+  );
+}
