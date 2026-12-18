@@ -474,7 +474,7 @@ export default function PayrollReview() {
     },
     { sum: 0, count: 0 },
   );
-  const blockingIssues = issues.filter((i) => i.kind !== "wellness_over_limit" && i.kind !== "pending_deviation" && i.kind !== "sick_day_unattested");
+  const blockingIssues = issues.filter((i) => i.kind !== "wellness_over_limit" && i.kind !== "pending_deviation");
   // Väntande avvikelser visas per person — i felkön bara som en summa.
   const listedIssues = issues.filter((i) => i.kind !== "pending_deviation");
   const canReview = periodRow && rows.length > 0 && blockingIssues.length === 0 && unlockedStores.length === 0;

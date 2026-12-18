@@ -59,6 +59,7 @@ export const ISSUE_LABEL: Record<string, string> = {
   date_outside_employment: "Datum utanför anställningstiden",
   wellness_over_limit: "Friskvård över skattefri gräns",
   pending_deviation: "Avvikelse väntar på attest",
+  sick_day_unattested: "Sjukdag väntar på attest",
 };
 
 export const PERIOD_STATUS_LABEL: Record<PayrollPeriod["status"], string> = {
