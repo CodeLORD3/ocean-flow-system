@@ -1,3 +1,4 @@
+import { fetchShopOrdersWithLines, SHOP_ORDER_PRODUCT_FIELDS } from "@/lib/shopOrderRead";
 import { groupOrderRows } from "@/lib/orderLineGrouping";
 import { activeBlockedIds, type StoreOrderBlock } from "@/lib/storeOrderBlocks";
 import React, { useState, useEffect, useMemo, useRef } from "react";
@@ -739,13 +740,7 @@ export default function ShopOrders() {
     queryKey: ["shop-orders-shop", activeStoreId],
     queryFn: async () => {
       if (!activeStoreId) return [];
-      const { data, error } = await supabase
-        .from("shop_orders")
-        .select("*, stores(name, address, phone, city), shop_order_lines(*, products(name, unit, category, image_url, hs_code, weight_per_piece, wholesale_price, parent:products!parent_product_id(category)))")
-        .eq("store_id", activeStoreId)
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return data;
+      return fetchShopOrdersWithLines(`*, stores(name, address, phone, city), shop_order_lines(*, products(${SHOP_ORDER_PRODUCT_FIELDS}))`, { storeId: activeStoreId, includeOpen: true });
     },
   });
 

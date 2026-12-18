@@ -78,9 +78,11 @@ describe("alla radlistor använder den gemensamma grupperingen", () => {
     expect(src).toContain("groupOrderRows");
     expect(src).not.toMatch(/sortedCats/);
   });
-  it.each(["src/hooks/useShopOrders.ts", "src/pages/ShopOrders.tsx", "src/components/orders/ShopOrderHistory.tsx"])("%s läser förälderns kategori", async (file) => {
+  it.each(["src/hooks/useShopOrders.ts", "src/pages/ShopOrders.tsx", "src/components/orders/ShopOrderHistory.tsx"])("%s läser förälderns kategori separat", async (file) => {
     const { readFileSync } = await import("node:fs");
-    expect(readFileSync(file, "utf8")).toContain("parent:products!parent_product_id(category)");
+    const src = readFileSync(file, "utf8");
+    expect(src).toContain("fetchShopOrdersWithLines");
+    expect(src).not.toContain("parent:products");
   });
 });
 

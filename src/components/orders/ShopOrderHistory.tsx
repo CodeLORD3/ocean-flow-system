@@ -1,3 +1,4 @@
+import { fetchShopOrdersWithLines, SHOP_ORDER_PRODUCT_FIELDS } from "@/lib/shopOrderRead";
 import { useMemo, useState, ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -27,16 +28,7 @@ export function ShopOrderHistory({
   const { data: orders = [], isLoading } = useQuery({
     queryKey: ["shop-orders-history", storeId ?? "alla"],
     queryFn: async () => {
-      let q = supabase
-        .from("shop_orders")
-        .select("*, stores(name, address, phone, city), shop_order_lines(*, products(name, unit, category, image_url, hs_code, weight_per_piece, wholesale_price, parent:products!parent_product_id(category)))")
-        .neq("status", "Öppen")
-        .order("created_at", { ascending: false })
-        .limit(2000);
-      if (storeId) q = q.eq("store_id", storeId);
-      const { data, error } = await q;
-      if (error) throw error;
-      return data ?? [];
+      return fetchShopOrdersWithLines(`*, stores(name, address, phone, city), shop_order_lines(*, products(${SHOP_ORDER_PRODUCT_FIELDS}))`, { storeId });
     },
   });
 

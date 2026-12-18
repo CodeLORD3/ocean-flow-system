@@ -3,32 +3,20 @@ import { supabase } from "@/integrations/supabase/client";
 import { syncBehandlasFromStock } from "@/lib/orderStatusSync";
 import { logActivity } from "@/hooks/useActivityLog";
 import { fetchEffectiveCosts } from "@/lib/effectiveCost";
+import { fetchShopOrdersWithLines, SHOP_ORDER_PRODUCT_FIELDS } from "@/lib/shopOrderRead";
 import { fetchPurchaseLeadDays, purchaseDateFor } from "@/lib/purchaseLead";
 
 export function useShopOrders(storeId?: string) {
   return useQuery({
     queryKey: ["shop_orders", storeId],
     queryFn: async () => {
-      // Läses sida för sida (en i taget) så att stora orderlistor aldrig slår i
-      // databasens tidsgräns eller radtak.
-      const PAGE = 100;
-      const all: any[] = [];
-      for (let from = 0; ; from += PAGE) {
-        let q = supabase
-          .from("shop_orders")
-          .select("*, desired_delivery_date, packer_name, invoice_status, stores(name, address, phone, city), shop_order_lines(*, products(name, unit, category, image_url, hs_code, weight_per_piece, wholesale_price, purchase_lead_days, requires_processing, is_production_item, parent:products!parent_product_id(category)))")
-          // Öppna beställningar är butikens interna arbetsyta och visas aldrig för grossisten.
-          .neq("status", "Öppen")
-          .order("created_at", { ascending: false })
-          .order("id", { ascending: false })
-          .range(from, from + PAGE - 1);
-        if (storeId) q = q.eq("store_id", storeId);
-        const { data, error } = await q;
-        if (error) throw error;
-        all.push(...(data ?? []));
-        if (!data || data.length < PAGE) break;
-      }
-      return all as any;
+      // Läses sida för sida utan växande offset, och förälderns kategori hämtas separat,
+      // så att stora orderlistor aldrig slår i databasens tidsgräns eller radtak.
+      // Öppna beställningar är butikens interna arbetsyta och visas aldrig för grossisten.
+      return (await fetchShopOrdersWithLines(
+        `*, desired_delivery_date, packer_name, invoice_status, stores(name, address, phone, city), shop_order_lines(*, products(${SHOP_ORDER_PRODUCT_FIELDS}, purchase_lead_days, requires_processing, is_production_item))`,
+        { storeId },
+      )) as any;
     },
   });
 }
