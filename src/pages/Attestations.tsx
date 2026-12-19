@@ -257,14 +257,33 @@ export default function Attestations() {
 
       {hasParts(a) && <DeviationParts attestation={a} readOnly={!!activeLock} absence={av} />}
 
-      {a.status === "auto_approved" && av?.flag && !activeLock && (
+      {av?.flag && !activeLock && (a.status === "auto_approved" || a.status === "flagged") && (
         <div className="mt-2 flex flex-wrap items-end gap-2">
-          <IndustryButton variant="primary" disabled={decide.isPending} onClick={() => decideOne(a, "stamplad", a.computed?.clocked_minutes ?? 0, av.flag ?? undefined)}>
-            Godkänn stämplad tid
-          </IndustryButton>
-          <IndustryButton variant="secondary" disabled={decide.isPending} onClick={() => rejectStamped(a, av.flag ?? "Stämplad på frånvarodag")}>
-            Neka stämplad tid
-          </IndustryButton>
+          {a.status === "auto_approved" && (
+            <IndustryButton variant="primary" disabled={decide.isPending} onClick={() => decideOne(a, "stamplad", a.computed?.clocked_minutes ?? 0, av.flag ?? undefined)}>
+              Godkänn stämplad tid
+            </IndustryButton>
+          )}
+          {/* Del av dag: att neka hela dagen skulle ta bort arbete utanför frånvaron. Justera tid i stället. */}
+          {av.coverage === "hel" ? (
+            <IndustryButton variant="secondary" disabled={decide.isPending} onClick={() => rejectStamped(a, av.flag ?? "Stämplad på frånvarodag")}>
+              Neka stämplad tid
+            </IndustryButton>
+          ) : (
+            <p className="ind-muted min-w-0 break-words text-xs">Ska tiden under frånvaron inte betalas: använd Justera tid och ange timmarna utanför frånvaron.</p>
+          )}
+          {a.status === "auto_approved" && (
+            <IndustryButton
+              variant="ghost"
+              onClick={() => {
+                setAdjustFor(adjustFor === a.id ? null : a.id);
+                setAdjustHours(Number(((a.computed?.clocked_minutes ?? 0) / 60).toFixed(2)));
+                setAdjustNote("");
+              }}
+            >
+              Justera tid
+            </IndustryButton>
+          )}
         </div>
       )}
 

@@ -65,8 +65,8 @@ export function DeviationParts({ attestation, readOnly = false, onEdit, absence 
         const d = decisions[p.kind];
         const covered = absenceBlocksSchema(absence, p.kind);
         const isAbsence = wholeAbsence(p.kind);
-        // Frånvaron förklarar avvikelsen: schematid får inte godkännas som arbete.
-        const options = covered ? decisionOptions(p.kind).filter((o) => o.value !== "schema") : decisionOptions(p.kind);
+        // Dag med frånvaro: schematid får aldrig godkännas som arbete (databasen nekar det också).
+        const options = absence ? decisionOptions(p.kind).filter((o) => o.value !== "schema") : decisionOptions(p.kind);
         return (
           <li key={p.kind} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-border px-2 py-1.5 text-sm">
             <span className="min-w-0 flex-1 basis-56">
@@ -101,7 +101,7 @@ export function DeviationParts({ attestation, readOnly = false, onEdit, absence 
                     disabled={decide.isPending}
                     onClick={() => void run(p.kind, o.value)}
                   >
-                    {isAbsence ? "Godkänn" : covered ? "Godkänn stämplad tid" : o.label}
+                    {isAbsence ? "Godkänn" : covered || (absence && o.value === "stamplad") ? "Godkänn stämplad tid" : o.label}
                   </IndustryButton>
                 ))}
               </span>
