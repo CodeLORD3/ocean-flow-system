@@ -28181,6 +28181,10 @@ export type Database = {
         Args: { _customer_id: string; _reason?: string }
         Returns: Json
       }
+      attest_day_has_absence: {
+        Args: { _date: string; _employee_id: string }
+        Returns: boolean
+      }
       attest_weekly_reminder: {
         Args: Record<PropertyKey, never>
         Returns: number

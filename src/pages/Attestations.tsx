@@ -29,6 +29,8 @@ import { RetroAttestList } from "@/components/payroll/RetroAttestList";
 import { SickDayAttestList } from "@/components/hr/SickDayAttestList";
 import { DeviationParts } from "@/components/payroll/DeviationParts";
 import { partsOf } from "@/lib/attestParts";
+import { useAttestAbsence } from "@/hooks/useAttestAbsence";
+import { attestAbsenceOf, attestAbsenceView, type AttestAbsenceView } from "@/lib/attestAbsence";
 import {
   DEVIATION_LABEL,
   useAttestations,
@@ -87,6 +89,16 @@ export default function Attestations() {
     return rawAttestations.filter((a) => !a.store_id || !swiss.has(a.store_id));
   }, [rawAttestations, stores, isAll]);
   const { data: locks = [] } = usePeriodLocks(sid);
+  // Godkänd frånvaro per person och dag: dagen visas som frånvaro, inte som "ingen stämpling".
+  const { index: absenceIndex } = useAttestAbsence(rangeFrom, rangeTo);
+  const absenceViews = useMemo(() => {
+    const map = new Map<string, AttestAbsenceView>();
+    for (const a of attestations) {
+      const absence = attestAbsenceOf(absenceIndex, a);
+      if (absence) map.set(a.id, attestAbsenceView(a, absence));
+    }
+    return map;
+  }, [attestations, absenceIndex]);
 
   const compute = useComputeAttest();
   const decide = useDecideAttestations();
@@ -106,6 +118,8 @@ export default function Attestations() {
     [attestations],
   );
   const auto = attestations.filter((a) => a.status === "auto_approved");
+  // Stämplat under frånvaron men inom schemat: raden är auto-godkänd och måste lyftas fram.
+  const stampedOnAbsence = auto.filter((a) => absenceViews.get(a.id)?.flag);
   const storeName = useMemo(() => new Map(stores.map((s) => [s.id, s.name])), [stores]);
   /** Översikt när ingen enhet är vald: veckans oattesterade pass per butik. */
   const perStore = useMemo(() => {
@@ -163,12 +177,25 @@ export default function Attestations() {
   };
 
 
+  /** Stämplad tid på en frånvarodag betalas inte: dagen avslås och orsaken skrivs i journalen. */
+  const rejectStamped = async (a: Attestation, note: string) => {
+    try {
+      await decide.mutateAsync({ ids: [a.id], approve: false, basis: "stamplad", minutes: 0, note, minutesBefore: a.computed?.clocked_minutes ?? null });
+      toast.success(`${nameOf(a.employee_id)} ${a.date}: stämplad tid nekad`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Beslutet kunde inte sparas");
+    }
+  };
+
   // Dagar uppdelade i avvikelser attesteras per del — inte som hel dag.
   const hasParts = (a: Attestation) => partsOf(a).length > 0;
-  const row = (a: Attestation, tone: "alert" | "neutral" | "accent") => (
+  const row = (a: Attestation, tone: "alert" | "neutral" | "accent") => {
+    const av = absenceViews.get(a.id) ?? null;
+    const absenceOnly = Boolean(av && av.coverage === "hel" && !av.stamped);
+    return (
     <IndustryRow key={a.id} edge={tone}>
       <div className="flex flex-wrap items-start gap-3">
-        {a.status === "flagged" && !hasParts(a) && (
+        {a.status === "flagged" && !hasParts(a) && !av && (
           <Checkbox
             checked={selected.has(a.id)}
             onCheckedChange={() => toggle(a.id)}
@@ -187,12 +214,24 @@ export default function Attestations() {
             {a.computed?.tolerance_minutes !== undefined ? ` · tolerans ${a.computed.tolerance_minutes} min` : ""}
           </p>
           {!a.shift_id && <p className="ind-muted text-xs">Ingen schemalagd pass — oplanerad tid.</p>}
+          {av && (
+            <p className="mt-1 flex flex-wrap items-center gap-2 break-words text-sm">
+              <StatusLabel tone="progress">Frånvaro</StatusLabel>
+              <span className="min-w-0 break-words">{av.text}</span>
+            </p>
+          )}
+          {av?.flag && (
+            <p className="mt-1 flex flex-wrap items-center gap-2 break-words text-sm">
+              <StatusLabel tone="alert">{av.flag}</StatusLabel>
+              <span className="min-w-0 break-words">Välj om den stämplade tiden ska betalas. Frånvaron ändras under Frånvaro.</span>
+            </p>
+          )}
         </div>
         <div className="flex flex-col items-end gap-1">
           <StatusLabel
             tone={
               a.status === "flagged"
-                ? "alert"
+                ? absenceOnly ? "progress" : "alert"
                 : a.status === "rejected"
                   ? "alert"
                   : a.status === "approved"
@@ -201,7 +240,7 @@ export default function Attestations() {
             }
           >
             {a.status === "flagged"
-              ? DEVIATION_LABEL[a.deviation_type]
+              ? absenceOnly ? "Frånvaro" : DEVIATION_LABEL[a.deviation_type]
               : a.status === "auto_approved"
                 ? "Auto-godkänd"
                 : a.status === "approved"
@@ -216,7 +255,18 @@ export default function Attestations() {
         </div>
       </div>
 
-      {hasParts(a) && <DeviationParts attestation={a} readOnly={!!activeLock} />}
+      {hasParts(a) && <DeviationParts attestation={a} readOnly={!!activeLock} absence={av} />}
+
+      {a.status === "auto_approved" && av?.flag && !activeLock && (
+        <div className="mt-2 flex flex-wrap items-end gap-2">
+          <IndustryButton variant="primary" disabled={decide.isPending} onClick={() => decideOne(a, "stamplad", a.computed?.clocked_minutes ?? 0, av.flag ?? undefined)}>
+            Godkänn stämplad tid
+          </IndustryButton>
+          <IndustryButton variant="secondary" disabled={decide.isPending} onClick={() => rejectStamped(a, av.flag ?? "Stämplad på frånvarodag")}>
+            Neka stämplad tid
+          </IndustryButton>
+        </div>
+      )}
 
       {a.status === "flagged" && !activeLock && (
         <div className="mt-2 flex flex-wrap items-end gap-2">
@@ -228,15 +278,16 @@ export default function Attestations() {
             disabled={decide.isPending}
             onClick={() => decideOne(a, "stamplad", a.computed?.clocked_minutes ?? 0)}
           >
-            Attestera stämplad tid
+            {av?.approve === "dag" ? "Godkänn" : "Attestera stämplad tid"}
           </IndustryButton>
-          <IndustryButton
+          {/* Frånvarodag: schematid får aldrig godkännas som arbete. */}
+          {!av && <IndustryButton
             variant="ghost"
             disabled={decide.isPending}
             onClick={() => decideOne(a, "schema", a.computed?.scheduled_minutes ?? 0)}
           >
             Attestera schematid
-          </IndustryButton>
+          </IndustryButton>}
           </>
           )}
           <IndustryButton
@@ -299,11 +350,14 @@ export default function Attestations() {
         </div>
       ) : null}
     </IndustryRow>
-  );
+    );
+  };
 
   const applyDecision = async (approve: boolean) => {
     if (!selected.size) return;
-    const ids = [...selected];
+    // Frånvarodagar tas aldrig med i massattest: de godkänns en och en som frånvaro.
+    const ids = [...selected].filter((id) => !absenceViews.has(id));
+    if (!ids.length) return;
     const minutes =
       basis === "justerad"
         ? Math.round(adjusted * 60)
@@ -532,13 +586,20 @@ export default function Attestations() {
             </IndustryRow>
           )}
 
+          {stampedOnAbsence.length > 0 && (
+            <section className="space-y-2">
+              <SectionLabel>Stämplad på frånvarodag · {stampedOnAbsence.length}</SectionLabel>
+              {stampedOnAbsence.map((a) => row(a, "alert"))}
+            </section>
+          )}
+
           <section className="space-y-2">
             <div className="flex items-center justify-between">
               <SectionLabel>Flaggade avvikelser</SectionLabel>
               {flagged.length > 0 && (
                 <IndustryButton
                   variant="ghost"
-                  onClick={() => setSelected(new Set(flagged.map((a) => a.id)))}
+                  onClick={() => setSelected(new Set(flagged.filter((a) => !absenceViews.has(a.id)).map((a) => a.id)))}
                 >
                   Markera alla
                 </IndustryButton>
@@ -565,7 +626,7 @@ export default function Attestations() {
               {showAuto ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
               Auto-godkända inom tolerans ({auto.length})
             </button>
-            {showAuto && auto.map((a) => row(a, "neutral"))}
+            {showAuto && auto.filter((a) => !absenceViews.get(a.id)?.flag).map((a) => row(a, "neutral"))}
           </section>
 
           {decided.length > 0 && (
