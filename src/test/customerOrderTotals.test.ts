@@ -79,11 +79,28 @@ describe("kundbeställningar summerade", () => {
       line("c", "2", { product_id: "p-sill", quantity_ordered: 6, quantity_packed: 2 }),
       line("d", "2", { product_id: "p-sill", quantity_ordered: 4 }),
     ]);
-    // Samma regel som totallistan: kvar = totalt minus det största av packat och avslutat.
+    // Packade rader har inget kvar. Öppna rader räknas var för sig.
     expect(res[0].total).toBe(25);
     expect(res[0].packed).toBe(15);
-    expect(res[0].remaining).toBe(10);
+    expect(res[0].remaining).toBe(8);
     expect(res[0].orders.find((o) => o.orderId === "1")).toMatchObject({ qty: 15, packed: 13 });
+  });
+
+  it("överpackad rad döljer inte kvar på en annan beställning", () => {
+    const res = totals([order("1"), order("2")], [
+      line("a", "1", { product_id: "p-lax", unit: "kg", quantity_ordered: 1, pack_status: "packad", quantity_packed: 1.2 }),
+      line("b", "2", { product_id: "p-lax", unit: "kg", quantity_ordered: 1 }),
+    ]);
+    expect(res[0]).toMatchObject({ total: 2, packed: 1.2, remaining: 1 });
+  });
+
+  it("delpackad öppen rad minskar kvar även tillsammans med färdigpackade rader", () => {
+    const res = totals([order("1"), order("2")], [
+      line("a", "1", { product_id: "p-sill", quantity_ordered: 10, pack_status: "packad", quantity_packed: 8 }),
+      line("b", "2", { product_id: "p-sill", quantity_ordered: 6, quantity_packed: 2 }),
+      line("c", "2", { product_id: "p-sill", quantity_ordered: 1, quantity_packed: 1.2 }),
+    ]);
+    expect(res[0]).toMatchObject({ total: 17, packed: 11.2, remaining: 4 });
   });
 
   it("skiljer nytt i dag och i går enligt svensk tid", () => {

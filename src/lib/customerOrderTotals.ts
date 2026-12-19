@@ -195,6 +195,7 @@ export function totalsByItem(entries: readonly Entry[]): ItemTotal[] {
       map.set(e.key, it);
     }
     it.total += e.qty; it.packed += e.packed; it.closed += e.closed;
+    it.remaining += e.closed > 0 ? 0 : Math.max(e.qty - e.packed, 0);
     it.byStore[e.order.storeId] = (it.byStore[e.order.storeId] || 0) + e.qty;
     if (e.order.isNewToday) it.newToday += e.qty;
     if (e.order.isNewYesterday) it.newYesterday += e.qty;
@@ -211,7 +212,7 @@ export function totalsByItem(entries: readonly Entry[]): ItemTotal[] {
       ...it,
       category: linkedCategory ?? it.category,
       total: round(it.total), packed: round(it.packed),
-      remaining: round(Math.max(it.total - Math.max(it.packed, closed), 0)),
+      remaining: round(it.remaining),
       newToday: round(it.newToday), newYesterday: round(it.newYesterday),
     };
   });

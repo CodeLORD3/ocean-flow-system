@@ -216,7 +216,7 @@ export function LiveCustomerOrdersTab() {
         <span className="ml-auto self-center"><LiveStatus connected={connected} fetchedAt={fetchedAt} /></span>
       </div>
 
-      {period && <p className="text-xs text-muted-foreground">Butikens order räknas från i dag till och med periodens sista dag. Varor utan produktkoppling kan inte stämmas av.</p>}
+      {period && <p className="text-xs text-muted-foreground">Butikens order räknas från i dag till och med periodens sista dag. Varor utan produktkoppling kan inte stämmas av. Butikens order som inte är skickad räknas inte.</p>}
 
       {error ? (
         <EmptyState title="Kundbeställningarna kunde inte hämtas" description={error.message} actionLabel="Försök igen" onAction={() => refetch()} />

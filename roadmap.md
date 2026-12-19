@@ -209,3 +209,7 @@
 ## Grossistens packsedlar per kategori
 - [x] Gemensam svensk kategori- och namnsortering med Övrigt sist, mellanrubriker i packsedel, följesedel, PDF, samlad packutskrift och grossistens totallista. Skärmens orderdetalj använder samma sortering och visar radantal.
 - [x] Tio riktade tester och automatisk byggkontroll godkända. Amhults verkliga order 066dc01b, 11 rader och fyra kategorier, verifierad på skärm, i utskriftsfönster och i nedladdad PDF via avskilt läsprov. Ingen dataändring. Inloggad ordervy kunde inte kontrolleras eftersom beställarens konto saknas. Oberoende granskning rättade kategorinormalisering i totallistan.
+
+## Kundbeställningar live: Kvar och testjämförelse
+- [x] Kvar summeras per rad, Packat och TotalOrderedView oförändrade. Hjälptext för oskickad butikorder.
+- [x] 21/21 riktade tester, automatisk typkontroll build OK och produktionsbuild godkända. Hela sviten: 822 godkända, 3 fel, 11 överhoppade. Alla tre fel och oläsbara storeMap.test.ts reproducerade på b4ecc523 (bac0a83^), separat källkopia med samma beroenden. Inga gamla tester rättade, inget publicerat.
