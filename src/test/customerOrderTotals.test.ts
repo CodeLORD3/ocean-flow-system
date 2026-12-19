@@ -131,15 +131,20 @@ describe("täckning mot butikens grossistorder", () => {
     products, NOW);
   const cov = (lines: ShopLineRow[], to: string | null = "2026-12-25") => coverageByItem(live.entries, lines, live.today, to).get("Senapssill, 300 g__st");
 
-  it("helt täckt", () => expect(cov([shop({ quantity_ordered: 12 }), shop({ store_id: B, quantity_ordered: 6 })])).toEqual({ inStoreOrder: 16, missing: 0 }));
-  it("delvis täckt, butikens överskott flyttas inte till annan butik", () => expect(cov([shop({ quantity_ordered: 40 }), shop({ store_id: B, quantity_ordered: 2 })])).toEqual({ inStoreOrder: 12, missing: 4 }));
-  it("ingen order", () => expect(cov([])).toEqual({ inStoreOrder: 0, missing: 16 }));
+  it("helt täckt", () => expect(cov([shop({ quantity_ordered: 12 }), shop({ store_id: B, quantity_ordered: 6 })])).toEqual({ inStoreOrder: 16, missing: 0, unmatched: 0 }));
+  it("delvis täckt, butikens överskott flyttas inte till annan butik", () => expect(cov([shop({ quantity_ordered: 40 }), shop({ store_id: B, quantity_ordered: 2 })])).toEqual({ inStoreOrder: 12, missing: 4, unmatched: 0 }));
+  it("ingen order", () => expect(cov([])).toEqual({ inStoreOrder: 0, missing: 16, unmatched: 0 }));
   it("Öppen, Arkiverad och Avbruten order räknas inte, inte heller rader Ej tillgänglig", () => {
-    expect(cov([shop({ quantity_ordered: 10, order_status: "Öppen" }), shop({ quantity_ordered: 10, order_status: "Arkiverad" }), shop({ quantity_ordered: 10, order_status: "Avbruten" }), shop({ quantity_ordered: 10, line_status: "Ej tillgänglig" })])).toEqual({ inStoreOrder: 0, missing: 16 });
+    expect(cov([shop({ quantity_ordered: 10, order_status: "Öppen" }), shop({ quantity_ordered: 10, order_status: "Arkiverad" }), shop({ quantity_ordered: 10, order_status: "Avbruten" }), shop({ quantity_ordered: 10, line_status: "Ej tillgänglig" })])).toEqual({ inStoreOrder: 0, missing: 16, unmatched: 0 });
   });
   it("leveransdag är radens, annars orderns, och måste ligga i perioden", () => {
-    expect(cov([shop({ quantity_ordered: 4, delivery_date: null }), shop({ quantity_ordered: 3, delivery_date: "2026-12-26" }), shop({ quantity_ordered: 2, delivery_date: "2026-12-18" }), shop({ quantity_ordered: 1, delivery_date: "2026-12-19", desired_delivery_date: "2027-01-01" })])).toEqual({ inStoreOrder: 5, missing: 11 });
-    expect(cov([shop({ quantity_ordered: 3, delivery_date: "2026-12-30" })], null)).toEqual({ inStoreOrder: 3, missing: 13 });
+    expect(cov([shop({ quantity_ordered: 4, delivery_date: null }), shop({ quantity_ordered: 3, delivery_date: "2026-12-26" }), shop({ quantity_ordered: 2, delivery_date: "2026-12-18" }), shop({ quantity_ordered: 1, delivery_date: "2026-12-19", desired_delivery_date: "2027-01-01" })])).toEqual({ inStoreOrder: 5, missing: 11, unmatched: 0 });
+    expect(cov([shop({ quantity_ordered: 3, delivery_date: "2026-12-30" })], null)).toEqual({ inStoreOrder: 3, missing: 13, unmatched: 0 });
+  });
+  it("okopplad rad under samma namn som en kopplad vara redovisas som ej avstämd mängd", () => {
+    const mixed = buildEntries([order("1")], [line("a", "1", { product_id: "p-sill", quantity_ordered: 4 }), line("b", "1", { free_text_name: "Senapssill, 300 g", quantity_ordered: 2 })], products, NOW);
+    expect(totalsByItem(mixed.entries)[0].total).toBe(6);
+    expect(coverageByItem(mixed.entries, [shop({ quantity_ordered: 4 })], mixed.today, null).get("Senapssill, 300 g__st")).toEqual({ inStoreOrder: 4, missing: 0, unmatched: 2 });
   });
   it("rad utan produktkoppling kan inte stämmas av", () => {
     expect(coverageByItem(live.entries, [shop({ quantity_ordered: 99 })], live.today, null).has("Webbvara__st")).toBe(false);

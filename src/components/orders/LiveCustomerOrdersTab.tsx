@@ -81,8 +81,8 @@ export function LiveCustomerOrdersTab() {
       ? <span className="text-muted-foreground">– <span>{NO_MATCH}</span></span>
       : <span className="col-span-2 text-right text-[11px] text-muted-foreground">– <span>{NO_MATCH}</span></span>;
     return mobile
-      ? <><span>I butikens order <b className="font-mono tabular-nums">{fmtQty(c.inStoreOrder)}</b></span><span className={c.missing > 0.005 ? "font-semibold text-row-warn-text" : ""}>Saknas i butikens order <b className="font-mono tabular-nums">{fmtQty(c.missing)}</b></span></>
-      : <><span className={num}>{fmtQty(c.inStoreOrder)}</span><span className={`${num} ${c.missing > 0.005 ? "font-bold text-row-warn-text" : ""}`}>{fmtQty(c.missing)}</span></>;
+      ? <><span>I butikens order <b className="font-mono tabular-nums">{fmtQty(c.inStoreOrder)}</b></span><span className={c.missing > 0.005 ? "font-semibold text-row-warn-text" : ""}>Saknas i butikens order <b className="font-mono tabular-nums">{fmtQty(c.missing)}</b></span>{c.unmatched > 0.005 && <span className="font-semibold text-row-warn-text"><b className="font-mono tabular-nums">{fmtQty(c.unmatched)}</b> <span>{NO_MATCH}</span></span>}</>
+      : <><span className={num}>{fmtQty(c.inStoreOrder)}</span><span className={`${num} ${c.missing > 0.005 ? "font-bold text-row-warn-text" : ""}`}>{fmtQty(c.missing)}{c.unmatched > 0.005 && <span className="block break-words font-sans text-[10px] font-semibold text-row-warn-text">{fmtQty(c.unmatched)} <span>{NO_MATCH}</span></span>}</span></>;
   };
 
   const itemRow = (sectionKey: string, it: ItemTotal) => {
@@ -160,7 +160,7 @@ export function LiveCustomerOrdersTab() {
     const head = `<tr><th>Vara</th><th class="n">Totalt</th><th>Per butik</th><th class="n">Packat</th><th class="n">Kvar</th><th class="n">Nytt</th>${period ? `<th class="n">I butikens order</th><th class="n">Saknas i butikens order</th>` : ""}</tr>`;
     const row = (it: ItemTotal) => {
       const c = coverage.get(it.key);
-      const cov = !period ? "" : c ? `<td class="n">${fmtQty(c.inStoreOrder)}</td><td class="n">${fmtQty(c.missing)}</td>` : `<td class="n" colspan="2">– ${NO_MATCH}</td>`;
+      const cov = !period ? "" : c ? `<td class="n">${fmtQty(c.inStoreOrder)}</td><td class="n">${fmtQty(c.missing)}${c.unmatched > 0.005 ? `<br>${fmtQty(c.unmatched)} ${NO_MATCH}` : ""}</td>` : `<td class="n" colspan="2">– ${NO_MATCH}</td>`;
       return `<tr><td>${esc(it.name)} (${esc(it.unit)})${it.unlinked ? " · Ej kopplad" : ""}</td><td class="n">${fmtQty(it.total)}</td><td>${storeIds.filter((id) => it.byStore[id]).map((id) => `${esc(storeName(id))}: ${fmtQty(it.byStore[id])}`).join("<br>")}</td><td class="n">${fmtQty(it.packed)}</td><td class="n">${fmtQty(it.remaining)}</td><td class="n">${newQty(it) > 0.005 ? fmtQty(newQty(it)) : ""}</td>${cov}</tr>`;
     };
     const body = sections.map((s) => `<h2>${esc(s.title)} · ${s.orderCount} beställningar · ${s.items.length} varor</h2>${groupOrderRows(s.items).map((g) => `<h3 style="margin:8px 0 2px;font-size:12px">${esc(g.category)}</h3><table>${head}${g.lines.map(row).join("")}</table>`).join("")}`).join("");

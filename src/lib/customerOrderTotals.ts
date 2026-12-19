@@ -106,6 +106,8 @@ export interface ItemTotal {
 export interface Coverage {
   inStoreOrder: number;
   missing: number;
+  /** Mängd på rader utan produktkoppling under samma vara: kan inte stämmas av. */
+  unmatched: number;
 }
 
 /** Kalenderdag i Stockholm (ÅÅÅÅ-MM-DD) för en tidpunkt. */
@@ -250,11 +252,12 @@ export function coverageByItem(entries: readonly Entry[], shopLines: readonly Sh
     const have = left.get(sp) || 0;
     const inOrder = Math.min(c.qty, have);
     left.set(sp, have - inOrder);
-    const cov = out.get(c.key) ?? { inStoreOrder: 0, missing: 0 };
+    const cov = out.get(c.key) ?? { inStoreOrder: 0, missing: 0, unmatched: 0 };
     cov.inStoreOrder += inOrder; cov.missing += Math.max(c.qty - have, 0);
     out.set(c.key, cov);
   }
-  for (const cov of out.values()) { cov.inStoreOrder = round(cov.inStoreOrder); cov.missing = round(cov.missing); }
+  for (const e of entries) { const cov = e.productId ? undefined : out.get(e.key); if (cov) cov.unmatched += e.qty; }
+  for (const cov of out.values()) { cov.inStoreOrder = round(cov.inStoreOrder); cov.missing = round(cov.missing); cov.unmatched = round(cov.unmatched); }
   return out;
 }
 
