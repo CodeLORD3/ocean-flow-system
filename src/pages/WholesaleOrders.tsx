@@ -64,6 +64,10 @@ import { ProductionListView, BuyRemainingView } from "@/components/orders/Produc
 import { isProductionDone } from "@/lib/productionDone";
 import { useActiveUser } from "@/contexts/ActiveUserContext";
 import { WholesaleTotalOrderedView } from "@/components/orders/WholesaleTotalOrderedView";
+import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
+import { LiveCustomerOrdersStrip, LiveCustomerOrdersTabCount } from "@/components/orders/LiveCustomerOrdersStrip";
+import { LiveCustomerOrdersTab } from "@/components/orders/LiveCustomerOrdersTab";
+import { LiveCustomerOrdersCard } from "@/components/orders/LiveCustomerOrdersCard";
 
 type WholesaleOrderLine = {
   product_id: string;
@@ -945,12 +949,15 @@ export default function WholesaleOrders() {
         <span className="text-muted-foreground">Unika produkter <span className="font-mono font-bold tabular-nums text-foreground">{aggregated.length}</span></span>
       </div>
 
+      <SectionErrorBoundary label="Kundbeställningar i butikerna"><LiveCustomerOrdersStrip onOpen={() => setActiveTab("customer-orders")} /></SectionErrorBoundary>
+
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-2">
         <TabsList className="flex h-auto w-full flex-wrap items-stretch justify-start gap-1 rounded-md border border-grid-line bg-card p-1 shadow-sm">
           <TabsTrigger value="per-order" className="flex min-h-8 items-center gap-1.5 rounded-sm px-3 py-1 text-xs font-semibold transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm">
             <Eye className="h-3.5 w-3.5" /> Per order
             <span className="rounded-sm bg-muted px-1 font-mono text-[10px] tabular-nums text-muted-foreground data-[state=active]:bg-background/20">{activeOrders.length}</span>
           </TabsTrigger>
+          <TabsTrigger value="customer-orders" className="flex min-h-8 items-center gap-1.5 rounded-sm px-3 py-1 text-xs font-semibold transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"><ShoppingCart className="h-3.5 w-3.5" /> Kundbeställningar <SectionErrorBoundary label="Räknaren"><LiveCustomerOrdersTabCount /></SectionErrorBoundary></TabsTrigger>
           <TabsTrigger value="production" className="flex min-h-8 items-center gap-1.5 rounded-sm px-3 py-1 text-xs font-semibold transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"><ListChecks className="h-3.5 w-3.5" /> Produktionslista</TabsTrigger>
           <TabsTrigger value="buy-remaining" className="flex min-h-8 items-center gap-1.5 rounded-sm px-3 py-1 text-xs font-semibold transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"><Truck className="h-3.5 w-3.5" /> Kvar att köpa in</TabsTrigger>
           <TabsTrigger value="total" className="flex min-h-8 items-center gap-1.5 rounded-sm px-3 py-1 text-xs font-semibold transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"><ListChecks className="h-3.5 w-3.5" /> Totalvy</TabsTrigger>
@@ -961,8 +968,9 @@ export default function WholesaleOrders() {
 
 
         {/* TOTAL VIEW — samma produktrolldown som Kundbeställningar */}
-        <TabsContent value="production"><ProductionListView orders={activeOrders} /></TabsContent>
-        <TabsContent value="buy-remaining"><BuyRemainingView orders={activeOrders} /></TabsContent>
+        <TabsContent value="customer-orders"><SectionErrorBoundary label="Kundbeställningar"><LiveCustomerOrdersTab /></SectionErrorBoundary></TabsContent>
+        <TabsContent value="production"><SectionErrorBoundary label="Kundbeställningar i butikerna"><LiveCustomerOrdersCard kind="production" onOpen={() => setActiveTab("customer-orders")} /></SectionErrorBoundary><ProductionListView orders={activeOrders} /></TabsContent>
+        <TabsContent value="buy-remaining"><SectionErrorBoundary label="Kundbeställningar i butikerna"><LiveCustomerOrdersCard kind="purchase" onOpen={() => setActiveTab("customer-orders")} /></SectionErrorBoundary><BuyRemainingView orders={activeOrders} /></TabsContent>
         <TabsContent value="total">
           <WholesaleTotalOrderedView
             orders={orders}

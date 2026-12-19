@@ -1065,6 +1065,13 @@
       "when": 1797663012455,
       "tag": "0151_attest_absence_schema_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1797695031061,
+      "tag": "0152_customer_orders_realtime",
+      "breakpoints": true
     }
   ]
 }
