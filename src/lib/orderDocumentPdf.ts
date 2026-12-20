@@ -1,13 +1,14 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { groupOrderRows } from "@/lib/orderLineGrouping";
+import { customerAppendixTitle, slipGroups, slipDay, type SlipOrder } from "@/lib/customerOrderPackingSlip";
 import { displayOrderWeek } from "@/lib/orderWeek";
 
 export type OrderDocumentKind = "packing" | "delivery";
 const nf = (value: unknown, decimals = 1) => Number(value ?? 0).toLocaleString("sv-SE", { maximumFractionDigits: decimals });
 
 /** Data-based layout keeps long product names and notes intact across pages. */
-export function buildOrderDocumentPdf(order: any, kind: OrderDocumentKind) {
+export function buildOrderDocumentPdf(order: any, kind: OrderDocumentKind, customerOrders: readonly SlipOrder[] = []) {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const delivery = kind === "delivery";
   const lines: any[] = order.shop_order_lines ?? [];
@@ -54,6 +55,29 @@ export function buildOrderDocumentPdf(order: any, kind: OrderDocumentKind) {
     didDrawPage: ({ cursor }) => { if (cursor) y = cursor.y; },
   });
   y += 8;
+  if (!delivery && customerOrders.length) {
+    text(customerAppendixTitle(store.name || "Okänd butik", order.desired_delivery_date, customerOrders.length), true, 12);
+    for (const customer of customerOrders) {
+      y += 4;
+      text(`KUND: ${customer.customerName}`, true, 12);
+      if (customer.customerPhone) text(`Telefon: ${customer.customerPhone}`);
+      text(`Ordernummer: ${customer.orderNumber}`);
+      text(`Hämtdatum: ${slipDay(customer.wantedDate)} ${customer.wantedTime}`);
+      if (customer.note) { text("Kundens anteckning", true); text(customer.note); }
+      if (customer.allergyNote) { text("Allergi", true, 12); text(customer.allergyNote, true); }
+      autoTable(doc, {
+        startY: y + 2, margin: { left: 16, right: 16, top: 18, bottom: 18 },
+        head: [["", "Produkt", "Mängd/enhet", "Packat"]],
+        body: slipGroups(customer).flatMap(group => [
+          [{ content: `${group.category} (${group.lines.length} rader)`, colSpan: 4, styles: { fontStyle: "bold" as const } }],
+          ...group.lines.map(line => ["[ ]", `${line.name}${line.unlinked ? " (Ej kopplad)" : ""}${line.note ? `\nAnteckning: ${line.note}` : ""}`, `${nf(line.ordered)} ${line.unit}`, line.packed == null ? "" : `${nf(line.packed)} ${line.unit}`]),
+        ]),
+        styles: { font: "helvetica", fontSize: 9, overflow: "linebreak" }, rowPageBreak: "avoid",
+        didDrawPage: ({ cursor }) => { if (cursor) y = cursor.y; },
+      });
+      y += 5;
+    }
+  }
   text(`Antal rader: ${lines.length}`);
   if (delivery) {
     const value = lines.reduce((sum, line) => sum + Number(line.quantity_delivered ?? 0) * Number(line.products?.wholesale_price ?? 0), 0);
@@ -65,8 +89,8 @@ export function buildOrderDocumentPdf(order: any, kind: OrderDocumentKind) {
   return doc;
 }
 
-export async function downloadOrderDocument(order: any, kind: OrderDocumentKind) {
-  const blob = buildOrderDocumentPdf(order, kind).output("blob");
+export async function downloadOrderDocument(order: any, kind: OrderDocumentKind, customerOrders: readonly SlipOrder[] = []) {
+  const blob = buildOrderDocumentPdf(order, kind, customerOrders).output("blob");
   const name = String(order.stores?.name || "order").replace(/[^\p{L}\p{N}._-]+/gu, "-");
   const filename = `${kind === "delivery" ? "foljesedel" : "packsedel"}-${name}-${order.id?.slice(0, 8) || displayOrderWeek(order)}.pdf`;
   const file = new File([blob], filename, { type: "application/pdf" });

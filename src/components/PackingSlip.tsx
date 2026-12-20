@@ -7,6 +7,8 @@ import { Download, Printer, Tag } from "lucide-react";
 import { downloadOrderDocument } from "@/lib/orderDocumentPdf";
 import { toast } from "sonner";
 import { groupOrderRows } from "@/lib/orderLineGrouping";
+import { usePackingCustomerOrders } from "@/hooks/useWholesaleCustomerOrders";
+import { customerAppendixHtml } from "@/lib/customerOrderPackingSlip";
 import { displayOrderWeek } from "@/lib/orderWeek";
 
 interface PackingSlipProps {
@@ -19,6 +21,9 @@ interface PackingSlipProps {
 
 export default function PackingSlip({ order, open, onOpenChange, onLabels }: PackingSlipProps) {
   const printRef = useRef<HTMLDivElement>(null);
+  const customerOrders = usePackingCustomerOrders(order, open);
+  const customers = customerOrders.data ?? [];
+  const customerReadPending = customerOrders.isFetching || customerOrders.isError;
 
   if (!order) return null;
 
@@ -208,6 +213,10 @@ export default function PackingSlip({ order, open, onOpenChange, onLabels }: Pac
                 </table>
               </div>
 
+              {customerOrders.isFetching && <p role="status">Hämtar kundbeställningar…</p>}
+              {customerOrders.isError && <div role="alert">Kundbeställningarna kunde inte läsas. Utskrift och PDF väntar tills läsningen lyckas. <Button variant="outline" onClick={() => customerOrders.refetch()}>Försök igen</Button></div>}
+              {!customerReadPending && <div dangerouslySetInnerHTML={{ __html: customerAppendixHtml(customers, storeName, deliveryDate) }} />}
+
               {/* Totals */}
               <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 12 }}>
                 <table style={{ borderCollapse: "collapse", minWidth: 260 }}>
@@ -257,11 +266,11 @@ export default function PackingSlip({ order, open, onOpenChange, onLabels }: Pac
               <Tag className="h-3.5 w-3.5" /> Etiketter för hela ordern
             </Button>
           )}
-          <Button size="sm" onClick={handlePrint} className="text-xs gap-1.5">
+          <Button size="sm" onClick={handlePrint} disabled={customerReadPending} className="text-xs gap-1.5">
             <Printer className="h-3.5 w-3.5" /> Skriv ut
           </Button>
-          <Button size="sm" className="text-xs gap-1.5" onClick={() => {
-            void downloadOrderDocument(order, "packing").catch(() => toast.error("PDF-filen kunde inte skapas. Försök igen."));
+          <Button size="sm" disabled={customerReadPending} className="text-xs gap-1.5" onClick={() => {
+            void downloadOrderDocument(order, "packing", customers).catch(() => toast.error("PDF-filen kunde inte skapas. Försök igen."));
           }}>
             <Download className="h-3.5 w-3.5" /> Ladda ner PDF
           </Button>

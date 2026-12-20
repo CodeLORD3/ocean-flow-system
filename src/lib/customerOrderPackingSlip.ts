@@ -204,7 +204,7 @@ const SLIP_CSS = `<style>
 @media print{@page{size:A4;margin:14mm 12mm}body{margin:0}}
 </style>`;
 
-function slipSection(o: SlipOrder, printedAt: string) {
+function slipSection(o: SlipOrder, printedAt: string, embedded = false) {
   const groups = slipGroups(o);
   const rows = groups.map((g) => `<tr class="cat"><th colspan="4">${esc(g.category)} (${g.lines.length} ${g.lines.length === 1 ? "rad" : "rader"})</th></tr>${g.lines.map((l) => `<tr>
 <td class="chk"><i></i></td>
@@ -221,7 +221,7 @@ function slipSection(o: SlipOrder, printedAt: string) {
     ["Antal rader", String(o.lines.length)],
   ].filter(Boolean) as [string, string][];
   return `<section class="slip">
-<div class="head"><div class="title">Packsedel kundbeställning</div><div class="sub">Customer Order Packing Slip</div></div>
+${embedded ? "" : '<div class="head"><div class="title">Packsedel kundbeställning</div><div class="sub">Customer Order Packing Slip</div></div>'}
 <div class="top">
 <div class="box"><div class="lbl">Butik som beställt</div><div class="big">${esc(o.storeName)}</div></div>
 <div class="box"><div class="lbl">${o.orderType === "upphamtning" || !o.orderType ? "Hämtdatum" : "Leveransdatum"}</div><div class="big">${esc(slipDay(o.wantedDate))}</div>${o.wantedTime ? `<div class="mid">kl. ${esc(o.wantedTime)}</div>` : ""}</div>
@@ -232,8 +232,8 @@ ${o.note ? `<div class="note"><div class="lbl">Kundens anteckning</div>${esc(o.n
 ${o.allergyNote ? `<div class="note"><div class="lbl">Allergi</div>${esc(o.allergyNote)}</div>` : ""}
 <table><thead><tr><th class="chk">✓</th><th>Produkt</th><th style="text-align:center">Beställt</th><th style="text-align:center">Packat</th></tr></thead>
 <tbody>${rows || '<tr><td colspan="4">Inga rader på beställningen.</td></tr>'}</tbody></table>
-<div class="sign"><div>Packad av</div><div>Kontrollerad av</div><div>Utlämnad av</div></div>
-<div class="foot"><span>Utskriven: ${esc(printedAt)}</span><span>${esc(o.storeName)}, ${esc(o.orderNumber)}</span></div>
+${embedded ? "" : `<div class="sign"><div>Packad av</div><div>Kontrollerad av</div><div>Utlämnad av</div></div>
+<div class="foot"><span>Utskriven: ${esc(printedAt)}</span><span>${esc(o.storeName)}, ${esc(o.orderNumber)}</span></div>`}
 </section>`;
 }
 
@@ -241,4 +241,13 @@ ${o.allergyNote ? `<div class="note"><div class="lbl">Allergi</div>${esc(o.aller
 export function slipHtml(orders: readonly SlipOrder[], now = new Date()) {
   const printedAt = createdFmt.format(now);
   return SLIP_CSS + orders.map((o) => slipSection(o, printedAt)).join("");
+}
+
+/** Samma kundorderblock, utan egen sidbrytning eller signatur, inuti grossistpacksedeln. */
+export function customerAppendixTitle(storeName: string, day: string, count: number) {
+  return `Kundbeställningar för ${storeName} ${slipDay(day)} (${count} st)`;
+}
+export function customerAppendixHtml(orders: readonly SlipOrder[], storeName: string, day: string) {
+  if (!orders.length) return "";
+  return SLIP_CSS.replace(/@media print\{.*?body\{margin:0\}\}/, "") + `<style>.customer-appendix .slip{break-after:auto;page-break-after:auto;margin-top:16px}.customer-appendix h2{font-size:18px;margin:16px 0 10px}.customer-appendix .top{flex-wrap:wrap}.customer-appendix td{overflow-wrap:anywhere}</style><div class="customer-appendix"><h2>${esc(customerAppendixTitle(storeName, day, orders.length))}</h2>${orders.map(o => slipSection(o, "", true)).join("")}</div>`;
 }

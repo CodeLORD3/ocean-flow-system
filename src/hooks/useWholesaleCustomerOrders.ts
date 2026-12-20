@@ -10,7 +10,7 @@ const ORDER_FIELDS = "id,order_number,store_id,customer_name_snapshot,customer_p
 const LINE_FIELDS = "id,customer_order_id,product_id,free_text_name,shopify_title,quantity_ordered,quantity_packed,unit,pack_status,note,sort_order";
 const PRODUCT_FIELDS = "id,name,unit,category,parent_product_id";
 
-export interface SlipQuery { storeId: string | null; from: string; to: string; status: SlipStatusFilter }
+export interface SlipQuery { storeId: string | null; from: string; to: string; status: SlipStatusFilter; excludeHandedOver?: boolean }
 
 const chunk = <T,>(list: T[], size: number) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
 
@@ -23,7 +23,7 @@ async function readAll<T extends { id: string }>(page: (afterId: string | null) 
     if (error) throw new Error(error.message);
     const rows = (data ?? []) as T[];
     out.push(...rows);
-    if (rows.length < PAGE) return out;
+    if (!rows.length) return out;
     after = rows[rows.length - 1].id;
   }
 }
@@ -35,6 +35,7 @@ export async function fetchSlipOrders(f: SlipQuery, storeNames: Map<string, stri
     let q = supabase.from("customer_orders").select(ORDER_FIELDS)
       .gte("wanted_date", f.from).lte("wanted_date", f.to).order("id").limit(PAGE);
     if (f.storeId) q = q.eq("store_id", f.storeId);
+    if (f.excludeHandedOver) q = q.is("handed_over_at", null);
     if (statuses) q = q.in("status", [...statuses]);
     if (f.status === "active" || f.status === "to_pack") q = q.is("archived_at", null).is("cancelled_at", null);
     if (after) q = q.gt("id", after);
@@ -67,11 +68,21 @@ export async function fetchSlipOrders(f: SlipQuery, storeNames: Map<string, stri
 
 export function useWholesaleCustomerOrders(f: SlipQuery, storeNames: Map<string, string>, enabled = true) {
   return useQuery({
-    queryKey: ["wholesale-customer-order-slips", f.storeId, f.from, f.to, f.status, storeNames.size],
+    queryKey: ["wholesale-customer-order-slips", f.storeId, f.from, f.to, f.status, !!f.excludeHandedOver, [...storeNames.entries()]],
     queryFn: () => fetchSlipOrders(f, storeNames),
     enabled: enabled && !!f.from && !!f.to && f.from <= f.to,
     staleTime: 20_000,
     refetchInterval: 60_000,
     refetchOnWindowFocus: "always",
   });
+}
+
+/** Leveransdag och butik kommer alltid från grossistordern, inte en fristående datumväljare. */
+export async function fetchPackingCustomerOrders(order: any) {
+  if (!order?.store_id || !/^\d{4}-\d{2}-\d{2}$/.test(order.desired_delivery_date || "")) return [];
+  const orders = await fetchSlipOrders({ storeId: order.store_id, from: order.desired_delivery_date, to: order.desired_delivery_date, status: "active", excludeHandedOver: true }, new Map([[order.store_id, order.stores?.name || "Okänd butik"]]));
+  return orders.filter(o => o.lines.length > 0);
+}
+export function usePackingCustomerOrders(order: any, enabled: boolean) {
+  return useQuery({ queryKey: ["packing-customer-orders", order?.store_id, order?.desired_delivery_date], queryFn: () => fetchPackingCustomerOrders(order), enabled: enabled && !!order?.store_id && !!order?.desired_delivery_date, staleTime: 0 });
 }

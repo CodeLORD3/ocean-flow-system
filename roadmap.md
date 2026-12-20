@@ -1,5 +1,11 @@
 # Roadmap
 
+## Kundbeställningar på grossistpacksedel
+- [x] Återanvänd aktiv kundorderläsning och kundblock för samma butik och desired_delivery_date i förhandsvisning, utskrift, PDF och samlad utskrift. Läsfel stoppar utskrift. Ingen data eller åtkomst ändrad.
+- [x] Verklig Eriksbergsorder 1aee53a3, 22 december: 3 kundorder, 4 kundrader, 1 oförändrad grossistrad. Anonymiserat underlag och PDF kontrollerade.
+- [x] 42 riktade tester och produktionsbuild godkända, senaste automatiska typkontroll build OK. Granskningens allergifält rättat och testat.
+- [ ] Inloggad kontroll: beställarens konto är inte tillgängligt.
+
 ## Produktkoppling för fem bekräftade inköp
 - [x] Åtta nödvändiga produktvarianter skapade enligt befintliga mallar. 34 nya kopplingar, två förpackningsrättningar, 11 Savolax-artiklar och sex artalias. Befintlig laxfilé med skinn och torskrom återanvända. 21/21, 32/32, 9/9, 5/5 och 8/8 varurader kopplade. Dokumenterat i docs/inkop-produktkoppling-2026-12-13.md.
 - [x] Returbackens hela originalrad (9 st) bevarad bland avvisade rader med orsak Emballage, ingen vara. 0 returbacksrader kvar bland varor. Delad attest avvisar emballage automatiskt vid framtida attest.

@@ -1,3 +1,6 @@
+import { toast } from "sonner";
+import { fetchPackingCustomerOrders } from "@/hooks/useWholesaleCustomerOrders";
+import { customerAppendixHtml } from "@/lib/customerOrderPackingSlip";
 import DispatchTempButton from "@/components/foodsafety/DispatchTempButton";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 import React, { useState, useMemo } from "react";
@@ -123,17 +126,26 @@ const formatOrderValue = (order: any) => (order.shop_order_lines || []).reduce(
   0,
 );
 
-const printWholesalePackLists = (selectedOrders: any[]) => {
+const printWholesalePackLists = async (selectedOrders: any[]) => {
   if (selectedOrders.length === 0) return;
+  const printWindow = window.open("", "_blank", "width=900,height=700");
+  if (!printWindow) { toast.error("Utskriftsfönstret blockerades."); return; }
+  printWindow.document.body.textContent = "Hämtar kundbeställningar…";
+  try {
+  const appendices = new Map<string, string>();
+  for (const order of selectedOrders) {
+    const customers = await fetchPackingCustomerOrders(order);
+    appendices.set(order.id, customerAppendixHtml(customers, order.stores?.name || "Okänd butik", order.desired_delivery_date));
+  }
   const pages = selectedOrders.map((order) => {
     const rows = groupOrderRows<any>(order.shop_order_lines || []).map((group) => `<tr><th colspan="6" style="text-align:left;break-after:avoid">${escapeHtml(group.category)} (${group.lines.length} rader)</th></tr>` + group.lines.map((line: any) => `<tr><td class="box"></td><td>${escapeHtml(line.products?.name || "–")}${line.priority_note ? `<div class="lnote">Anteckning: ${escapeHtml(line.priority_note)}</div>` : ""}</td><td>${escapeHtml(group.category)}</td><td class="qty">${line.quantity_ordered || 0}</td><td>${line.unit || line.products?.unit || "–"}</td><td class="qty"></td></tr>`).join("")).join("");
     const note = (order.notes || "").trim() ? `<div class="onote"><b>Anteckning från butiken</b><div>${escapeHtml(order.notes)}</div></div>` : "";
-    return `<section class="page"><header><h1>Grossist — packlista</h1><strong>${escapeHtml(order.stores?.name || "Okänd butik")}</strong><span>Order ${displayOrderWeek(order)} · Leverans ${orderDate(order) || "–"}</span></header>${note}<table><thead><tr><th></th><th>Produkt</th><th>Kategori</th><th>Beställt</th><th>Enhet</th><th>Packat</th></tr></thead><tbody>${rows}</tbody></table></section>`;
+    return `<section class="page"><header><h1>Grossist — packlista</h1><strong>${escapeHtml(order.stores?.name || "Okänd butik")}</strong><span>Order ${displayOrderWeek(order)} · Leverans ${orderDate(order) || "–"}</span></header>${note}<table><thead><tr><th></th><th>Produkt</th><th>Kategori</th><th>Beställt</th><th>Enhet</th><th>Packat</th></tr></thead><tbody>${rows}</tbody></table>${appendices.get(order.id) || ""}</section>`;
   }).join("");
-  const printWindow = window.open("", "_blank", "width=900,height=700");
-  if (!printWindow) return;
-  printWindow.document.write(`<html><head><title>Grossistens packlistor</title><style>body{font-family:Arial,sans-serif;color:#111}.page{page-break-after:always;padding:12mm}.page:last-child{page-break-after:auto}header{display:grid;gap:4px;border-bottom:2px solid #111;padding-bottom:12px;margin-bottom:16px}h1{font-size:24px;margin:0}header strong{font-size:18px}header span{color:#555}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #bbb;padding:8px 6px;text-align:left}th{background:#222;color:#fff;text-transform:uppercase;font-size:11px}.box{width:28px;height:20px}.box:after{content:"";display:block;width:14px;height:14px;border:1px solid #333}.qty{text-align:right;width:70px}.onote{border:3px solid #111;padding:8px 10px;margin-bottom:14px;font-size:17px;white-space:pre-wrap}.onote b{display:block;font-size:13px;text-transform:uppercase;margin-bottom:4px}.lnote{font-style:italic;font-weight:600;font-size:14px;white-space:pre-wrap;border-left:3px solid #111;padding-left:6px;margin-top:2px}</style></head><body>${pages}<script>window.onload=function(){window.print();window.close()}<\\/script></body></html>`);
+  printWindow.document.open();
+  printWindow.document.write(`<html><head><title>Grossistens packlistor</title><style>body{font-family:Arial,sans-serif;color:#111}.page{page-break-after:always;padding:12mm}.page:last-child{page-break-after:auto}header{display:grid;gap:4px;border-bottom:2px solid #111;padding-bottom:12px;margin-bottom:16px}h1{font-size:24px;margin:0}header strong{font-size:18px}header span{color:#555}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #bbb;padding:8px 6px;text-align:left}th{background:#222;color:#fff;text-transform:uppercase;font-size:11px}.page>table .box{width:28px;height:20px}.page>table .box:after{content:"";display:block;width:14px;height:14px;border:1px solid #333}.qty{text-align:right;width:70px}.onote{border:3px solid #111;padding:8px 10px;margin-bottom:14px;font-size:17px;white-space:pre-wrap}.onote b{display:block;font-size:13px;text-transform:uppercase;margin-bottom:4px}.lnote{font-style:italic;font-weight:600;font-size:14px;white-space:pre-wrap;border-left:3px solid #111;padding-left:6px;margin-top:2px}</style></head><body>${pages}<script>window.onload=function(){window.print();window.close()}<\\/script></body></html>`);
   printWindow.document.close();
+  } catch { printWindow.close(); toast.error("Kundbeställningarna kunde inte läsas. Ingen packsedel skrevs ut. Försök igen."); }
 };
 
 const statusColor: Record<string, string> = {
