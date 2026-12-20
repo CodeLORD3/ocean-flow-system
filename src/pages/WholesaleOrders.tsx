@@ -68,6 +68,7 @@ import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
 import { LiveCustomerOrdersStrip, LiveCustomerOrdersTabCount } from "@/components/orders/LiveCustomerOrdersStrip";
 import { LiveCustomerOrdersTab } from "@/components/orders/LiveCustomerOrdersTab";
 import { LiveCustomerOrdersCard } from "@/components/orders/LiveCustomerOrdersCard";
+import { CustomerOrderPackingTab } from "@/components/orders/CustomerOrderPackingTab";
 
 type WholesaleOrderLine = {
   product_id: string;
@@ -958,6 +959,7 @@ export default function WholesaleOrders() {
             <span className="rounded-sm bg-muted px-1 font-mono text-[10px] tabular-nums text-muted-foreground data-[state=active]:bg-background/20">{activeOrders.length}</span>
           </TabsTrigger>
           <TabsTrigger value="customer-orders" className="flex min-h-8 items-center gap-1.5 rounded-sm px-3 py-1 text-xs font-semibold transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"><ShoppingCart className="h-3.5 w-3.5" /> Kundbeställningar <SectionErrorBoundary label="Räknaren"><LiveCustomerOrdersTabCount /></SectionErrorBoundary></TabsTrigger>
+          <TabsTrigger value="customer-slips" className="flex min-h-8 items-center gap-1.5 rounded-sm px-3 py-1 text-xs font-semibold transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"><Printer className="h-3.5 w-3.5" /> Kundorder, packsedlar</TabsTrigger>
           <TabsTrigger value="production" className="flex min-h-8 items-center gap-1.5 rounded-sm px-3 py-1 text-xs font-semibold transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"><ListChecks className="h-3.5 w-3.5" /> Produktionslista</TabsTrigger>
           <TabsTrigger value="buy-remaining" className="flex min-h-8 items-center gap-1.5 rounded-sm px-3 py-1 text-xs font-semibold transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"><Truck className="h-3.5 w-3.5" /> Kvar att köpa in</TabsTrigger>
           <TabsTrigger value="total" className="flex min-h-8 items-center gap-1.5 rounded-sm px-3 py-1 text-xs font-semibold transition-all data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"><ListChecks className="h-3.5 w-3.5" /> Totalvy</TabsTrigger>
@@ -969,6 +971,7 @@ export default function WholesaleOrders() {
 
         {/* TOTAL VIEW — samma produktrolldown som Kundbeställningar */}
         <TabsContent value="customer-orders"><SectionErrorBoundary label="Kundbeställningar"><LiveCustomerOrdersTab /></SectionErrorBoundary></TabsContent>
+        <TabsContent value="customer-slips"><SectionErrorBoundary label="Kundorder, packsedlar"><CustomerOrderPackingTab /></SectionErrorBoundary></TabsContent>
         <TabsContent value="production"><SectionErrorBoundary label="Kundbeställningar i butikerna"><LiveCustomerOrdersCard kind="production" onOpen={() => setActiveTab("customer-orders")} /></SectionErrorBoundary><ProductionListView orders={activeOrders} /></TabsContent>
         <TabsContent value="buy-remaining"><SectionErrorBoundary label="Kundbeställningar i butikerna"><LiveCustomerOrdersCard kind="purchase" onOpen={() => setActiveTab("customer-orders")} /></SectionErrorBoundary><BuyRemainingView orders={activeOrders} /></TabsContent>
         <TabsContent value="total">
