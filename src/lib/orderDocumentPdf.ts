@@ -57,25 +57,63 @@ export function buildOrderDocumentPdf(order: any, kind: OrderDocumentKind, custo
   y += 8;
   if (!delivery && customerOrders.length) {
     text(customerAppendixTitle(store.name || "Okänd butik", order.desired_delivery_date, customerOrders.length), true, 12);
-    for (const customer of customerOrders) {
-      y += 4;
-      text(`KUND: ${customer.customerName}`, true, 12);
-      if (customer.customerPhone) text(`Telefon: ${customer.customerPhone}`);
-      text(`Ordernummer: ${customer.orderNumber}`);
-      text(`Hämtdatum: ${slipDay(customer.wantedDate)} ${customer.wantedTime}`);
-      if (customer.note) { text("Kundens anteckning", true); text(customer.note); }
-      if (customer.allergyNote) { text("Allergi", true, 12); text(customer.allergyNote, true); }
-      autoTable(doc, {
-        startY: y + 2, margin: { left: 16, right: 16, top: 18, bottom: 18 },
-        head: [["", "Produkt", "Mängd/enhet", "Packat"]],
-        body: slipGroups(customer).flatMap(group => [
-          [{ content: `${group.category} (${group.lines.length} rader)`, colSpan: 4, styles: { fontStyle: "bold" as const } }],
-          ...group.lines.map(line => ["[ ]", `${line.name}${line.unlinked ? " (Ej kopplad)" : ""}${line.note ? `\nAnteckning: ${line.note}` : ""}`, `${nf(line.ordered)} ${line.unit}`, line.packed == null ? "" : `${nf(line.packed)} ${line.unit}`]),
-        ]),
-        styles: { font: "helvetica", fontSize: 9, overflow: "linebreak" }, rowPageBreak: "avoid",
-        didDrawPage: ({ cursor }) => { if (cursor) y = cursor.y; },
-      });
-      y += 5;
+    for (const [index, customer] of customerOrders.entries()) {
+      // Measure the complete card before drawing, including wrapped notes and table rows.
+      const renderCard = (target: jsPDF, top: number, scale: number, frame: boolean) => {
+        let cursor = top + 6 * scale;
+        const cardText = (value: string, bold = false, size = 10) => {
+          target.setFont("helvetica", bold ? "bold" : "normal");
+          target.setFontSize(size * scale);
+          const rows = target.splitTextToSize(value, 168) as string[];
+          for (const row of rows) {
+            target.text(row, 21, cursor);
+            cursor += (size * 0.45 + 1) * scale;
+          }
+        };
+        cardText(`Kund ${index + 1} av ${customerOrders.length}`, true, 9);
+        cardText(`KUND: ${customer.customerName}`, true, 16);
+        cardText(customer.customerPhone ? `Telefon: ${customer.customerPhone}` : "Telefon saknas");
+        cardText(`Ordernummer: ${customer.orderNumber}`, true);
+        cardText(`Hämtdatum: ${slipDay(customer.wantedDate)}${customer.wantedTime ? ` kl. ${customer.wantedTime}` : ""}`);
+        if (customer.note) { cardText("Kundens anteckning", true); cardText(customer.note); }
+        if (customer.allergyNote) {
+          const allergyTop = cursor - 4 * scale;
+          cardText("ALLERGI", true, 12); cardText(customer.allergyNote, true);
+          target.setLineWidth(0.5); target.rect(20, allergyTop, 170, cursor - allergyTop);
+          cursor += 3 * scale;
+        }
+        autoTable(target, {
+          startY: cursor + 2 * scale, margin: { left: 21, right: 21, top: 18, bottom: 18 },
+          head: [["", "Produkt", "Mängd/enhet", "Packat"]],
+          body: slipGroups(customer).flatMap(group => [
+            [{ content: `${group.category} (${group.lines.length} rader)`, colSpan: 4, styles: { fontStyle: "bold" as const } }],
+            ...group.lines.map(line => ["[ ]", `${line.name}${line.unlinked ? " (Ej kopplad)" : ""}${line.note ? `\nAnteckning: ${line.note}` : ""}`, `${nf(line.ordered)} ${line.unit}`, line.packed == null ? "" : `${nf(line.packed)} ${line.unit}`]),
+          ]),
+          styles: { font: "helvetica", fontSize: 9 * scale, cellPadding: 2 * scale, overflow: "linebreak" },
+          columnStyles: { 0: { cellWidth: 9 }, 1: { cellWidth: 91 }, 2: { cellWidth: 35 }, 3: { cellWidth: 33 } },
+          rowPageBreak: "avoid",
+          didDrawCell: ({ section, column, cell }) => {
+            if (section === "body" && column.index === 0 && cell.text[0] === "[ ]") {
+              target.setFillColor(255, 255, 255); target.rect(cell.x, cell.y, cell.width, cell.height, "F");
+              target.setDrawColor(70); target.setLineWidth(0.3);
+              target.rect(cell.x + 2 * scale, cell.y + 2 * scale, 3 * scale, 3 * scale);
+            }
+          },
+          didDrawPage: ({ cursor: tableCursor }) => { if (tableCursor) cursor = tableCursor.y; },
+        });
+        const bottom = cursor + 5 * scale;
+        if (frame) {
+          target.setDrawColor(20); target.setLineWidth(0.55);
+          target.roundedRect(16, top, 178, bottom - top, 2, 2);
+        }
+        return bottom;
+      };
+      const measure = (scale: number) => renderCard(new jsPDF({ unit: "mm", format: [210, 4000] }), 18, scale, false) - 18;
+      let scale = 1;
+      let height = measure(scale);
+      while (height > 255) { scale *= Math.min(0.95, 250 / height); height = measure(scale); }
+      if (y + 4 + height > 279) { doc.addPage(); y = 18; }
+      y = renderCard(doc, y + 4, scale, true) + 5;
     }
   }
   text(`Antal rader: ${lines.length}`);

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { SlipOrder } from "@/lib/customerOrderPackingSlip";
 import { buildOrderDocumentPdf, downloadOrderDocument } from "@/lib/orderDocumentPdf";
 
 const order = {
@@ -19,6 +20,33 @@ describe("order PDF delivery", () => {
       expect(bytes.byteLength).toBeGreaterThan(1000);
     }
     expect(order).toEqual(original);
+  });
+
+  it("keeps each customer card on one page and moves it when space runs out", () => {
+    const card: SlipOrder = {
+      id: "customer", orderNumber: "ERIK-TEST", webNumber: "", storeId: "store", storeName: "Eriksberg",
+      customerName: "Testkund", customerPhone: "", wantedDate: "2026-12-22", wantedTime: "11:00",
+      createdAt: "", status: "ny", orderType: "upphamtning", source: "", note: "Anteckning ".repeat(20),
+      allergyNote: "Mjölk", address: "", lines: Array.from({ length: 6 }, (_, i) => ({
+        id: String(i), name: `Vara ${i}`, category: "Skaldjur", unit: "st", ordered: 2,
+        packed: null, note: "", unlinked: false,
+      })),
+    };
+    const original = structuredClone(card);
+    const doc = buildOrderDocumentPdf(order, "packing", [card, { ...card, id: "two" }, { ...card, id: "three" }]);
+    const pages = (doc.internal.pages as unknown as string[][]).slice(1).map(commands => commands.join("\n"));
+    for (let i = 1; i <= 3; i++) {
+      const matchingPages = pages.filter(page => page.includes(`Kund ${i} av 3`));
+      expect(matchingPages).toHaveLength(1);
+      expect(matchingPages[0]).toContain("Vara 5");
+      expect(matchingPages[0]).toContain("ALLERGI");
+    }
+    expect(doc.getNumberOfPages()).toBeGreaterThan(1);
+    expect(card).toEqual(original);
+    const raw = doc.output();
+    expect(raw).toContain("Kund 1 av 3");
+    expect(raw).toContain("Kund 3 av 3");
+    expect(raw).toContain("ALLERGI");
   });
 
   it("downloads directly without a popup and retains the URL until after the click", async () => {
