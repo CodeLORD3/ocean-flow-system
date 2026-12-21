@@ -1,9 +1,10 @@
 /**
- * Etikettformat för Zebra ZD421. Valet sparas av etikettverktyget som fältet
+ * Etikettformat för Zebra ZD421: 104 × 159, 102 × 105 och 102 × 182 mm.
+ * Valet sparas av etikettverktyget som fältet
  * "format" i inställningen "foretag" (label_settings, eller webbläsarens
  * lagring i fristående läge). Saknas valet gäller DYMO 104 × 159 mm.
  */
-export type LabelFormatId = "dymo-104x159" | "brother-102x105";
+export type LabelFormatId = "dymo-104x159" | "brother-102x105" | "zebra-102x182";
 
 export interface LabelFormat {
   id: LabelFormatId;
@@ -15,6 +16,7 @@ export interface LabelFormat {
 export const LABEL_FORMATS: Record<LabelFormatId, LabelFormat> = {
   "dymo-104x159": { id: "dymo-104x159", name: "DYMO S0904980, 104 × 159 mm", widthMm: 104, heightMm: 159 },
   "brother-102x105": { id: "brother-102x105", name: "Brother 102 × 105 mm (Tingstad)", widthMm: 102, heightMm: 105 },
+  "zebra-102x182": { id: "zebra-102x182", name: "102 × 182 mm", widthMm: 102, heightMm: 182 },
 };
 
 export const DEFAULT_LABEL_FORMAT_ID: LabelFormatId = "dymo-104x159";

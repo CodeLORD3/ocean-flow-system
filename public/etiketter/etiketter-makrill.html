@@ -659,7 +659,7 @@ const UTAN_REDSKAP = ["FS-010-KOT"];
           <div class="falt">
             <label>Livsmedelsföretag</label><div id="ftg"></div>
             <label for="nr">Godkännandenummer</label><input type="text" id="nr" inputmode="numeric">
-            <label for="format">Etikett i skrivaren</label><select id="format"><option value="dymo-104x159">DYMO S0904980, 104 × 159 mm</option><option value="brother-102x105">Brother 102 × 105 mm (Tingstad)</option></select>
+            <label for="format">Etikett i skrivaren</label><select id="format"><option value="dymo-104x159">DYMO S0904980, 104 × 159 mm</option><option value="brother-102x105">Brother 102 × 105 mm (Tingstad)</option><option value="zebra-102x182">102 × 182 mm</option></select>
             <label for="enhetformat">Skrivare på den här datorn</label><select id="enhetformat"><option value="">Samma som ovan (Zebra ZD421)</option><option value="brother-ql800-62x100">Brother QL-800, 62 mm rulle (DK-22205)</option></select>
             <label for="fork">Förkortning i ovalen</label><select id="fork"><option value="EU">EU (gäller sedan 2024)</option><option value="EG">EG (får användas till och med 2028-12-31)</option></select>
             <label for="ejm">Märke på sammansatt</label><label style="color:inherit"><input type="checkbox" id="ejm"> Skriv ut såser, röror och färdigmat utan identifieringsmärke</label>
@@ -998,8 +998,9 @@ function etikett(p, o) {
 /* Valbart format. S.format är den gemensamma inställningen ("foretag") och är alltid ett Zebra-format. Datorns eget val (ENHET) gäller före och sparas aldrig i label_settings.
    Etiketten ritas i bredden ETI_B/k mm och skalas med k, så att text, logotyp, oval, QR, linjer och marginaler växer lika mycket. */
 const FORMAT = { "dymo-104x159": { b: 104, h: 159, namn: "DYMO S0904980, 104 × 159 mm", skrivare: "Zebra ZD421" }, "brother-102x105": { b: 102, h: 105, namn: "Brother 102 × 105 mm (Tingstad)", skrivare: "Zebra ZD421" },
+  "zebra-102x182": { b: 102, h: 182, namn: "102 × 182 mm", skrivare: "Zebra ZD421" },
   "brother-ql800-62x100": { b: 62, h: 100, namn: "Brother QL-800, 62 mm löpande rulle (DK-22205), 62 × 100 mm", skrivare: "Brother QL-800" } };
-const GLOBALA_FORMAT = ["dymo-104x159", "brother-102x105"], ENHETSFORMAT = ["brother-ql800-62x100"];
+const GLOBALA_FORMAT = ["dymo-104x159", "brother-102x105", "zebra-102x182"], ENHETSFORMAT = ["brother-ql800-62x100"];
 let ENHET = "";
 const enhetFormat = () => { const v = INBYGGD ? ENHET : S.enhetFormat; return ENHETSFORMAT.includes(v) ? v : ""; };
 const gallandeFormat = () => enhetFormat() || S.format;

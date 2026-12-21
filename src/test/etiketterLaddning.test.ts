@@ -28,7 +28,7 @@ const svar = { user: null, declarations: [], family_edits: [], article_edits: []
 const REGLAGE = ["#nr", "#format", "#enhetformat", "#fork", "#ejm", "#unv"];
 
 describe("Etiketter inbyggt: inget sparas före laddning", () => {
-  it("fyller rutan ur databasen efter laddning och sparar de laddade värdena vid byte av format", async () => {
+  it.each(["brother-102x105", "zebra-102x182"])("fyller rutan ur databasen och bevarar laddade värden vid byte till %s", async (format) => {
     const t = inbyggd();
     expect(t.hamta()).toBeTruthy();
     t.svara(t.hamta(), svar);
@@ -38,11 +38,11 @@ describe("Etiketter inbyggt: inget sparas före laddning", () => {
     expect(t.el<HTMLInputElement>("#nr").value).toBe("6742");
     expect(t.el<HTMLSelectElement>("#fork").value).toBe("EU");
     for (const q of REGLAGE) expect(t.el<HTMLInputElement>(q).disabled, q).toBe(false);
-    t.bytFormat("brother-102x105");
+    t.bytFormat(format);
     await vanta(700); t.svaraOvrigt(); await vanta(20);
     const rader = t.foretag();
     expect(rader).toHaveLength(1);
-    expect(rader[0].value).toMatchObject({ nr: "6742", fork: "EU", format: "brother-102x105", ejMarke: true, undantagNV: true });
+    expect(rader[0].value).toMatchObject({ nr: "6742", fork: "EU", format, ejMarke: true, undantagNV: true });
     t.dom.window.close();
   });
 

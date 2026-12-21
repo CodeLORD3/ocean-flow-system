@@ -33,7 +33,7 @@ describe("Skrivare på den här datorn", () => {
   it("tillåter bara tomt val och Brother QL-800", () => {
     expect(labelDeviceFormat("")).toBe("");
     expect(labelDeviceFormat("brother-ql800-62x100")).toBe("brother-ql800-62x100");
-    for (const bad of ["dymo-104x159", "brother-102x105", null, undefined, 1, "Brother-QL800-62x100"]) expect(() => labelDeviceFormat(bad)).toThrow("Otillåtet format");
+    for (const bad of ["dymo-104x159", "brother-102x105", "zebra-102x182", null, undefined, 1, "Brother-QL800-62x100"]) expect(() => labelDeviceFormat(bad)).toThrow("Otillåtet format");
   });
   it("har formatet exakt 62 × 100 mm och erbjuder det aldrig som gemensam inställning", () => {
     expect(html).toContain('"brother-ql800-62x100": { b: 62, h: 100, namn: "Brother QL-800, 62 mm löpande rulle (DK-22205), 62 × 100 mm", skrivare: "Brother QL-800" }');
@@ -43,6 +43,15 @@ describe("Skrivare på den här datorn", () => {
     // Det som sparas i label_settings "foretag" bygger på S.format, aldrig på datorns val.
     expect(html).toContain('value: { nr: S.nr, format: S.format, fork: S.fork');
     expect(html).toContain('if (!GLOBALA_FORMAT.includes(S.format)) S.format = "dymo-104x159";');
+  });
+  it("erbjuder Zebra 102 × 182 mm som gemensamt format med exakta mått", () => {
+    const select = between('<select id="format">', '<label for="enhetformat">');
+    expect(select).toContain('<option value="zebra-102x182">102 × 182 mm</option>');
+    const context: Record<string, unknown> = {};
+    runInNewContext(`${between("const FORMAT =", 'let ENHET = "";')}
+      Object.assign(this, { FORMAT, GLOBALA_FORMAT });`, context);
+    expect((context.FORMAT as Record<string, unknown>)["zebra-102x182"]).toEqual({ b: 102, h: 182, namn: "102 × 182 mm", skrivare: "Zebra ZD421" });
+    expect(context.GLOBALA_FORMAT).toEqual(["dymo-104x159", "brother-102x105", "zebra-102x182"]);
   });
   it("använder inget som Chrome 103 saknar i verktyget", () => {
     for (const nytt of [":has(", "@container", "findLast", "structuredClone", ".at(-"]) expect(html).not.toContain(nytt);

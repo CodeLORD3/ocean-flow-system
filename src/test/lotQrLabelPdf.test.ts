@@ -25,6 +25,11 @@ const long: LotLabel = {
 };
 
 describe("QR lot label paper and traceability", () => {
+  it("provides Zebra 102 × 182 mm as the third format", () => {
+    expect(FORMATS).toHaveLength(3);
+    expect(labelFormat("zebra-102x182")).toMatchObject({ widthMm: 102, heightMm: 182 });
+  });
+
   it("lays content out for 102 × 105 mm and uses the chosen format's exact portrait page, one label per copy", async () => {
     expect(LABEL_W).toBe(102);
     expect(LABEL_H).toBe(105);
@@ -39,7 +44,7 @@ describe("QR lot label paper and traceability", () => {
     }
   });
 
-  it("fits the long example on both formats", async () => {
+  it("fits the long example on all three formats", async () => {
     for (const f of FORMATS) await expect(buildLotLabelPdf([long], 1, f)).resolves.toBeTruthy();
   });
 
