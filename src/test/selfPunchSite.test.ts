@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eligibleSelfPunchSites, isSelfPunchOnlySite, pickSelfPunchSite, todayShiftStoreOrder } from "../../supabase/functions/_shared/selfPunchSite";
+import { eligibleSelfPunchSites, isSelfPunchOnlySite, pickSelfPunchSite, selfPunchLocationPolicy, todayShiftStoreOrder } from "../../supabase/functions/_shared/selfPunchSite";
 
 const eriksberg = { id: "e", name: "Fiskskaldjur Eriksberg", store_id: "s-eri", sort_order: 0 };
 const produktionen = { id: "p", name: "Produktionen", store_id: "s-prod", sort_order: 0 };
@@ -88,5 +88,45 @@ describe("mobilstämpling bara för listad personal (listed_only)", () => {
     expect(got.store_id).toBe("s-amh");
     expect(isSelfPunchOnlySite(amhultMobil)).toBe(true);
     expect(isSelfPunchOnlySite(prod)).toBe(false);
+  });
+});
+
+
+describe("utan publicerat pass: position och platsfri reserv", () => {
+  const amhult = { id: "amh", store_id: "amhult", geofence_lat: 57.7087438, geofence_lng: 11.7754653, geofence_radius_m: 150 };
+  const prod = { id: "prod", store_id: "produktion", geofence_lat: null, geofence_lng: null };
+  const opts = { ...none, homeStoreId: "amhult" };
+  const sites = [amhult, prod];
+  it("Meja utan pass inom Amhults 150 m väljer Amhult", () => {
+    expect(pickSelfPunchSite(sites, { ...opts, position: { lat: 57.7087438, lng: 11.7754653 } })?.id).toBe("amh");
+  });
+  it("Meja utan pass långt från Amhult väljer Produktionen", () => {
+    expect(pickSelfPunchSite(sites, { ...opts, position: { lat: 57.72, lng: 11.96 } })?.id).toBe("prod");
+  });
+  it("utan position väljs arbetsplats utan platskontroll", () => {
+    expect(pickSelfPunchSite(sites, opts)?.id).toBe("prod");
+  });
+  it("närmast väljs när position är inom flera radier, även före egen butik", () => {
+    const farther = { ...amhult, id: "far", geofence_lat: 57.709 };
+    expect(pickSelfPunchSite([farther, { ...amhult, id: "near", store_id: "annan" }], { ...opts, position: { lat: 57.7087438, lng: 11.7754653 } })?.id).toBe("near");
+  });
+  it("ingen plats passar: punch nekas men lookup finns för att begära position", () => {
+    expect(pickSelfPunchSite([amhult], opts)).toBeNull();
+    expect(pickSelfPunchSite([amhult], { ...opts, position: { lat: 57.72, lng: 11.96 } })).toBeNull();
+    expect(pickSelfPunchSite([amhult], { ...opts, lookup: true })?.id).toBe("amh");
+  });
+  it("dag med pass är oförändrad även med position vid den andra arbetsplatsen", () => {
+    expect(pickSelfPunchSite(sites, { ...opts, shiftStoreOrder: ["produktion"], position: { lat: 57.7087438, lng: 11.7754653 } })?.id).toBe("prod");
+    expect(pickSelfPunchSite(sites, { ...opts, shiftStoreOrder: ["amhult"], position: { lat: 57.72, lng: 11.96 } })?.id).toBe("amh");
+  });
+  it("lookup begär position om någon giltig arbetsplats har platskontroll", () => {
+    const selected = pickSelfPunchSite(sites, { ...opts, lookup: true })!;
+    expect(selfPunchLocationPolicy(sites, [], selected)).toEqual({ requiresLocation: true, locationOptional: true });
+    expect(selfPunchLocationPolicy([amhult], [], amhult)).toEqual({ requiresLocation: true, locationOptional: false });
+    expect(selfPunchLocationPolicy([prod], [], prod)).toEqual({ requiresLocation: false, locationOptional: true });
+  });
+  it("passdagens platskrav avgörs bara av passets arbetsplats", () => {
+    expect(selfPunchLocationPolicy(sites, ["produktion"], prod)).toEqual({ requiresLocation: false, locationOptional: false });
+    expect(selfPunchLocationPolicy(sites, ["amhult"], amhult)).toEqual({ requiresLocation: true, locationOptional: false });
   });
 });

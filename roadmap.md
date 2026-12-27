@@ -219,3 +219,9 @@
 ## Kundbeställningar live: Kvar och testjämförelse
 - [x] Kvar summeras per rad, Packat och TotalOrderedView oförändrade. Hjälptext för oskickad butikorder.
 - [x] 21/21 riktade tester, automatisk typkontroll build OK och produktionsbuild godkända. Hela sviten: 822 godkända, 3 fel, 11 överhoppade. Alla tre fel och oläsbara storeMap.test.ts reproducerade på b4ecc523 (bac0a83^), separat källkopia med samma beroenden. Inga gamla tester rättade, inget publicerat.
+
+
+## Mobilstämpling utan publicerat pass
+- [x] Position väljer närmaste giltiga plats inom radien, annars platsfri reserv. Passdagar och listed_only oförändrade.
+- [ ] Tester, typkontroll, build och mobilkortets platsfel.
+- [ ] Driftsätt clock-punch och publicera ändrat mobilkort.

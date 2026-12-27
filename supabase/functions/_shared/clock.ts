@@ -9,7 +9,7 @@
  * uppslag. Inget svar och ingen logg innehåller fullständigt personnummer.
  */
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { eligibleSelfPunchSites, isSelfPunchOnlySite, pickSelfPunchSite, todayShiftStoreOrder, type SelfPunchSiteRow, type TodayShift } from "./selfPunchSite.ts";
+import { eligibleSelfPunchSites, isSelfPunchOnlySite, pickSelfPunchSite, selfPunchLocationPolicy, todayShiftStoreOrder, type SelfPunchPosition, type SelfPunchSiteRow, type TodayShift } from "./selfPunchSite.ts";
 
 // Förhandsvisningen (*.lovableproject.com) måste också få tala med klockan,
 // annars går det inte att aktivera eller stämpla när man provar i Lovable.
@@ -275,6 +275,8 @@ export interface SelfPunchContext {
   workSiteId: string;
   /** Arbetsplatsen finns bara för mobilstämpling; stämplingen bokförs som butikens klocka gör. */
   selfPunchOnlySite?: boolean;
+  requiresLocation: boolean;
+  locationOptional: boolean;
 }
 
 function addDaysIso(day: string, n: number): string {
@@ -292,6 +294,7 @@ function addDaysIso(day: string, n: number): string {
 export async function resolveSelfPunch(
   db: SupabaseClient,
   req: Request,
+  options: { position?: SelfPunchPosition | null; lookup?: boolean } = {},
 ): Promise<{ ctx: SelfPunchContext } | { error: string; status: number }> {
   const auth = req.headers.get("Authorization") ?? "";
   if (!auth.startsWith("Bearer ")) return { error: "Logga in för att stämpla.", status: 401 };
@@ -357,7 +360,7 @@ export async function resolveSelfPunch(
   // stänger ute alla andra, även administratörer och butikens egen personal.
   const { data: siteRows } = await db
     .from("work_sites")
-    .select("id, name, store_id, self_punch_store_id, legal_entity_id, sort_order, mobile_self_punch_mode, mobile_self_punch_staff_ids")
+    .select("id, name, store_id, self_punch_store_id, legal_entity_id, sort_order, mobile_self_punch_mode, mobile_self_punch_staff_ids, geofence_lat, geofence_lng, geofence_radius_m")
     .eq("is_active", true)
     .eq("mobile_self_punch", true)
     .order("sort_order");
@@ -369,14 +372,17 @@ export async function resolveSelfPunch(
   if (sites.length === 0) return { error: "Mobilstämpling är inte öppen för dig.", status: 403 };
   // Dagens publicerade pass avgör arbetsplatsen: den som har pass i Produktionen
   // ska stämpla där, även om en annan arbetsplats har samma sort_order.
-  const { data: todayShifts } = await db
+  const { data: todayShifts, error: todayShiftErr } = await db
     .from("shifts")
     .select("store_id, start_time, end_time")
     .eq("employee_id", emp.id)
     .eq("date", today)
     .eq("status", "published");
+  if (todayShiftErr) return { error: "Kunde inte läsa dagens pass. Försök igen.", status: 503 };
+  const shiftStoreOrder = todayShiftStoreOrder((todayShifts ?? []) as TodayShift[], stockholmMinutesNow());
   const site = pickSelfPunchSite(sites, {
-    shiftStoreOrder: todayShiftStoreOrder((todayShifts ?? []) as TodayShift[], stockholmMinutesNow()),
+    ...options,
+    shiftStoreOrder,
     homeStoreId: (staff.store_id as string | null) ?? null,
     adminOnly,
   });
@@ -389,6 +395,7 @@ export async function resolveSelfPunch(
   }
   return {
     ctx: {
+      ...selfPunchLocationPolicy(sites, shiftStoreOrder, site),
       userId,
       employee: emp as SelfPunchContext["employee"],
       workSiteId: site.id as string,
@@ -398,5 +405,5 @@ export async function resolveSelfPunch(
   };
 }
 
-/** Mobilstämpling kräver alltid position inom geofence. */
+/** Mobilstämpling kontrollerar position när vald arbetsplats har geofence. */
 export const SELF_PUNCH_NOTE = "Mobilstämpling (egen inloggning)";

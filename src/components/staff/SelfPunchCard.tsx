@@ -12,6 +12,7 @@ type Status = {
   suggested_action: "in" | "ut" | "rast_start" | "rast_slut";
   employee: { first_name: string };
   requires_location?: boolean;
+  location_optional?: boolean;
 };
 
 const ERROR_KEYS: Record<string, string> = {
@@ -107,7 +108,10 @@ export function SelfPunchCard() {
     setMessage(null);
     setLocationDenied(false);
     try {
-      const pos = status.requires_location === false ? null : await getPosition();
+      const pos = status.requires_location === false ? null : await getPosition().catch((error) => {
+        if (status.location_optional === true) return null;
+        throw error;
+      });
       const r = await call({
         mode: "punch",
         action,

@@ -74,6 +74,9 @@ Deno.serve(async (req) => {
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json(req, { error: "Ogiltig förfrågan" }, 400); }
 
+  const latitude = numberOrNull(body.punch_lat);
+  const longitude = numberOrNull(body.punch_lng);
+  if (latitude !== null && (latitude < -90 || latitude > 90) || longitude !== null && (longitude < -180 || longitude > 180)) return json(req, { error: "Ogiltig platsinformation." }, 400);
   const db = service();
   // Personlig mobilstämpling (self_punch): inloggad personal, ingen station.
   const selfPunch = body.self_punch === true;
@@ -83,18 +86,20 @@ Deno.serve(async (req) => {
   let selfHit: EmployeeHit | null = null;
   let station: import("../_shared/clock.ts").Station;
   let expiresAt: string | null = null;
-  const selfSiteNeedsLocation = async () => {
-    if (!selfWorkSiteId) return true;
-    const { data } = await db.from("work_sites").select("geofence_lat, geofence_lng").eq("id", selfWorkSiteId).maybeSingle();
-    return !!data && data.geofence_lat !== null && data.geofence_lng !== null;
-  };
+  let selfRequiresLocation = false;
+  let selfLocationOptional = false;
   if (selfPunch) {
-    const r = await resolveSelfPunch(db, req);
+    const r = await resolveSelfPunch(db, req, {
+      lookup: String(body.mode ?? "lookup") === "lookup",
+      position: latitude !== null && longitude !== null ? { lat: latitude, lng: longitude } : null,
+    });
     if ("error" in r) return json(req, { error: r.error }, r.status);
     station = r.ctx.station;
     selfWorkSiteId = r.ctx.workSiteId;
     selfPunchOnlySite = r.ctx.selfPunchOnlySite === true;
     selfHit = r.ctx.employee;
+    selfRequiresLocation = r.ctx.requiresLocation;
+    selfLocationOptional = r.ctx.locationOptional;
   } else {
     const ctx = await requireStation(db, req, body);
     if (!ctx) return json(req, { error: "Stationen är inte aktiverad. Ange aktiveringskod." }, 401);
@@ -275,7 +280,7 @@ Deno.serve(async (req) => {
   if (mode === "lookup" && selfPunch) {
     const lastRow = effectiveLast(recent ?? []);
     const { data: openIn } = await db.from("time_entries").select("occurred_at").eq("employee_id", hit.id).eq("type", "in").order("occurred_at", { ascending: false }).limit(1).maybeSingle();
-    return json(req, { status: "found", employee: { id: hit.id, first_name: hit.first_name }, last_type: last ?? null, last_at: lastRow?.occurred_at ?? null, punched_in_since: isOpenShift(last) ? openIn?.occurred_at ?? null : null, suggested_action: suggested, store_id: station.store_id, requires_location: await selfSiteNeedsLocation() });
+    return json(req, { status: "found", employee: { id: hit.id, first_name: hit.first_name }, last_type: last ?? null, last_at: lastRow?.occurred_at ?? null, punched_in_since: isOpenShift(last) ? openIn?.occurred_at ?? null : null, suggested_action: suggested, store_id: station.store_id, requires_location: selfRequiresLocation, location_optional: selfLocationOptional });
   }
   if (mode === "lookup") return json(req, { status: "found", employee: { id: hit.id, first_name: hit.first_name, pnr_masked: hit.pnr_masked ?? (pnr ? maskPnr(pnr) : null) }, last_type: last ?? null, suggested_action: suggested, expires_at: expiresAt });
   if (!PUNCH_TYPES.includes(action)) return json(req, { error: "Ogiltig åtgärd." }, 400);
@@ -344,10 +349,7 @@ Deno.serve(async (req) => {
     }
   }
 
-  const latitude = numberOrNull(body.punch_lat);
-  const longitude = numberOrNull(body.punch_lng);
   const accuracy = numberOrNull(body.punch_accuracy_m);
-  if (latitude !== null && (latitude < -90 || latitude > 90) || longitude !== null && (longitude < -180 || longitude > 180)) return json(req, { error: "Ogiltig platsinformation." }, 400);
   let distance: number | null = null;
   let geofenceOk: boolean | null = null;
   if (workSite && workSite.geofence_lat !== null && workSite.geofence_lng !== null) {
