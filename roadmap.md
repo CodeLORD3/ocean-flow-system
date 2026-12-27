@@ -223,5 +223,5 @@
 
 ## Mobilstämpling utan publicerat pass
 - [x] Position väljer närmaste giltiga plats inom radien, annars platsfri reserv. Passdagar och listed_only oförändrade.
-- [ ] Tester, typkontroll, build och mobilkortets platsfel.
-- [ ] Driftsätt clock-punch och publicera ändrat mobilkort.
+- [x] 22/22 tester, full typkontroll 0 fel och produktionsbuild godkänd. Mobilkortets position och nekad platsåtkomst testade med simulerade svar. Oberoende granskning: 0 kritiska, 0 allvarliga fel.
+- [x] clock-punch driftsatt, skrivfritt anrop utan inloggning: HTTP 401 och korrekt CORS. Frontendpublicering begärd. Ingen riktig Meja-stämpling provad, beställarens inloggning kunde inte erhållas. Inga provrader skapade.
