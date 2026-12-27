@@ -1072,6 +1072,13 @@
       "when": 1797695031061,
       "tag": "0152_customer_orders_realtime",
       "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1798379605323,
+      "tag": "0153_work_sites_self_punch_listed_only",
+      "breakpoints": true
     }
   ]
 }

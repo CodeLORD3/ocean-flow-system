@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickSelfPunchSite, todayShiftStoreOrder } from "../../supabase/functions/_shared/selfPunchSite";
+import { eligibleSelfPunchSites, isSelfPunchOnlySite, pickSelfPunchSite, todayShiftStoreOrder } from "../../supabase/functions/_shared/selfPunchSite";
 
 const eriksberg = { id: "e", name: "Fiskskaldjur Eriksberg", store_id: "s-eri", sort_order: 0 };
 const produktionen = { id: "p", name: "Produktionen", store_id: "s-prod", sort_order: 0 };
@@ -41,5 +41,52 @@ describe("val av arbetsplats vid mobilstämpling", () => {
     expect(todayShiftStoreOrder(shifts, 6 * 60 + 50)).toEqual(["s-eri", "s-prod"]);
     expect(todayShiftStoreOrder(shifts, 11 * 60 + 50)).toEqual(["s-prod", "s-eri"]);
     expect(todayShiftStoreOrder(shifts, 16 * 60 + 5)).toEqual(["s-prod", "s-eri"]);
+  });
+});
+
+describe("mobilstämpling bara för listad personal (listed_only)", () => {
+  const MEJA = "staff-meja";
+  const KOLLEGA = "staff-kollega";
+  const amhultMobil = {
+    id: "am", name: "Fiskskaldjur Amhult (mobil)", store_id: null, self_punch_store_id: "s-amh", sort_order: 0,
+    mobile_self_punch_mode: "listed_only", mobile_self_punch_staff_ids: [MEJA],
+  };
+  const prod = { id: "p", name: "Produktionen", store_id: "s-prod", sort_order: 0, mobile_self_punch_mode: "open", mobile_self_punch_staff_ids: [] as string[] };
+  const eri = { id: "e", name: "Fiskskaldjur Eriksberg", store_id: "s-eri", sort_order: 0, mobile_self_punch_mode: "open", mobile_self_punch_staff_ids: ["staff-annan"] };
+  const all = [eri, prod, amhultMobil];
+  const pick = (staffId: string, storeIds: string[], shiftStores: string[], home: string | null) =>
+    pickSelfPunchSite(eligibleSelfPunchSites(all, { staffId, storeIds: new Set(storeIds) }), {
+      shiftStoreOrder: shiftStores, homeStoreId: home, adminOnly: new Set<string>(),
+    });
+
+  it("Meja får Amhult när passet är i Amhult och Produktionen när passet är där", () => {
+    expect(pick(MEJA, ["s-amh", "s-prod"], ["s-amh"], "s-amh")?.id).toBe("am");
+    expect(pick(MEJA, ["s-amh", "s-prod"], ["s-prod"], "s-amh")?.id).toBe("p");
+  });
+
+  it("Meja får aldrig Eriksberg när hon inte står på Eriksbergs lista", () => {
+    const got = eligibleSelfPunchSites(all, { staffId: MEJA, storeIds: new Set(["s-amh", "s-prod"]) }).map((s) => s.id);
+    expect(got.sort()).toEqual(["am", "p"]);
+  });
+
+  it("annan Amhult-personal får inte mobilstämpling i Amhult, inte ens med pass, egen butik eller administratörsrätt", () => {
+    expect(pick(KOLLEGA, ["s-amh"], ["s-amh"], "s-amh")).toBeNull();
+    // Administratör: alla öppna butiker ligger i storeIds, men listed_only släpper inte in.
+    const admin = eligibleSelfPunchSites(all, { staffId: KOLLEGA, storeIds: new Set(["s-amh", "s-prod", "s-eri"]) }).map((s) => s.id);
+    expect(admin).not.toContain("am");
+  });
+
+  it("öppna arbetsplatser fungerar som förut: butikskoppling eller listad personal räcker", () => {
+    expect(eligibleSelfPunchSites([eri, prod], { staffId: KOLLEGA, storeIds: new Set(["s-prod"]) }).map((s) => s.id)).toEqual(["p"]);
+    expect(eligibleSelfPunchSites([eri, prod], { staffId: "staff-annan", storeIds: new Set<string>() }).map((s) => s.id)).toEqual(["e"]);
+    // Saknat läge (äldre rad) räknas som öppet.
+    expect(eligibleSelfPunchSites([{ id: "x", store_id: "s-x" }], { staffId: KOLLEGA, storeIds: new Set(["s-x"]) })).toHaveLength(1);
+  });
+
+  it("arbetsplats för enbart mobilstämpling räknas till butiken men är inte butikens driftställe", () => {
+    const [got] = eligibleSelfPunchSites([amhultMobil], { staffId: MEJA, storeIds: new Set<string>() });
+    expect(got.store_id).toBe("s-amh");
+    expect(isSelfPunchOnlySite(amhultMobil)).toBe(true);
+    expect(isSelfPunchOnlySite(prod)).toBe(false);
   });
 });

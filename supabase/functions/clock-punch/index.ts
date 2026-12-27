@@ -33,10 +33,10 @@ import {
 } from "../_shared/clock.ts";
 
 interface EmployeeHit { id: string; first_name: string; last_name: string; pnr_masked: string | null; is_active: boolean; }
-interface WorkSite { id: string; name: string; posting_cost_center: string; store_id: string | null; legal_entity_id: string | null; geofence_lat: number | null; geofence_lng: number | null; geofence_radius_m: number; allow_mobile_punch: boolean; }
+interface WorkSite { id: string; name: string; posting_cost_center: string; store_id: string | null; legal_entity_id: string | null; geofence_lat: number | null; geofence_lng: number | null; geofence_radius_m: number; allow_mobile_punch: boolean; self_punch_store_id: string | null; }
 
 const WORK_SITE_COLUMNS =
-  "id, name, posting_cost_center, store_id, legal_entity_id, geofence_lat, geofence_lng, geofence_radius_m, allow_mobile_punch";
+  "id, name, posting_cost_center, store_id, legal_entity_id, geofence_lat, geofence_lng, geofence_radius_m, allow_mobile_punch, self_punch_store_id";
 
 /** Dubbeltrycksfönster: samma person, samma typ, inom denna tid = samma stämpling. */
 const DUPLICATE_WINDOW_MS = 90_000;
@@ -78,6 +78,8 @@ Deno.serve(async (req) => {
   // Personlig mobilstämpling (self_punch): inloggad personal, ingen station.
   const selfPunch = body.self_punch === true;
   let selfWorkSiteId: string | null = null;
+  // Arbetsplats som bara finns för mobilstämpling (work_sites.self_punch_store_id).
+  let selfPunchOnlySite = false;
   let selfHit: EmployeeHit | null = null;
   let station: import("../_shared/clock.ts").Station;
   let expiresAt: string | null = null;
@@ -91,6 +93,7 @@ Deno.serve(async (req) => {
     if ("error" in r) return json(req, { error: r.error }, r.status);
     station = r.ctx.station;
     selfWorkSiteId = r.ctx.workSiteId;
+    selfPunchOnlySite = r.ctx.selfPunchOnlySite === true;
     selfHit = r.ctx.employee;
   } else {
     const ctx = await requireStation(db, req, body);
@@ -314,12 +317,14 @@ Deno.serve(async (req) => {
     const { data } = await db.from("work_sites").select(WORK_SITE_COLUMNS).eq("id", workSiteId).eq("is_active", true).maybeSingle();
     workSite = (data as WorkSite | null) ?? null;
     if (!workSite) return json(req, { error: "Driftstället är inte aktivt." }, 400);
+    // Arbetsplatser för enbart mobilstämpling får aldrig väljas från en stämpelklocka.
+    if (!selfPunch && workSite.self_punch_store_id) return json(req, { error: "Driftstället är inte aktivt." }, 400);
   }
   // Fallback: butiken kanske inte har egna driftställen. Då gäller bolagets
   // enda driftställe. Saknas även det stämplar vi på stationens enhet — en
   // stämpling får aldrig blockeras av att kostnadsställen inte är uppsatta.
   if (!workSite && station.legal_entity_id) {
-    const { data } = await db.from("work_sites").select(WORK_SITE_COLUMNS).is("store_id", null).eq("legal_entity_id", station.legal_entity_id).eq("is_active", true).order("sort_order").limit(2);
+    const { data } = await db.from("work_sites").select(WORK_SITE_COLUMNS).is("store_id", null).is("self_punch_store_id", null).eq("legal_entity_id", station.legal_entity_id).eq("is_active", true).order("sort_order").limit(2);
     if ((data ?? []).length === 1) workSite = (data?.[0] as WorkSite) ?? null;
   }
   if (workSite && station.store_id && workSite.store_id && workSite.store_id !== station.store_id) {
@@ -425,8 +430,10 @@ Deno.serve(async (req) => {
     station_id: selfPunch ? null : station.id,
     store_id: station.store_id,
     legal_entity_id: station.legal_entity_id,
-    work_site_id: workSite?.id ?? null,
-    cost_center: workSite?.posting_cost_center ?? (body.cost_center ? String(body.cost_center).slice(0, 30) : null),
+    // Mobilstämpling på en arbetsplats som bara finns för mobilen bokförs som
+    // butikens stämpelklocka gör: utan driftställe och kostnadsställe.
+    work_site_id: selfPunchOnlySite ? null : workSite?.id ?? null,
+    cost_center: selfPunchOnlySite ? null : workSite?.posting_cost_center ?? (body.cost_center ? String(body.cost_center).slice(0, 30) : null),
     punch_lat: latitude,
     punch_lng: longitude,
     punch_accuracy_m: accuracy,

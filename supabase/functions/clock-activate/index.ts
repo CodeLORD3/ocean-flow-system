@@ -105,6 +105,7 @@ Deno.serve(async (req) => {
       .select(SITE_COLS)
       .eq("is_active", true)
       .is("store_id", null)
+      .is("self_punch_store_id", null)
       .eq("legal_entity_id", station.legal_entity_id)
       .order("sort_order");
     push(entitySites);

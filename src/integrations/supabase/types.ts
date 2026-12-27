@@ -26791,9 +26791,11 @@ export type Database = {
           ledger_required: Database["public"]["Enums"]["ledger_obligation"]
           legal_entity_id: string | null
           mobile_self_punch: boolean
+          mobile_self_punch_mode: string
           mobile_self_punch_staff_ids: string[]
           name: string
           posting_cost_center: string
+          self_punch_store_id: string | null
           sort_order: number
           store_id: string | null
           updated_at: string
@@ -26814,9 +26816,11 @@ export type Database = {
           ledger_required?: Database["public"]["Enums"]["ledger_obligation"]
           legal_entity_id?: string | null
           mobile_self_punch?: boolean
+          mobile_self_punch_mode?: string
           mobile_self_punch_staff_ids?: string[]
           name: string
           posting_cost_center: string
+          self_punch_store_id?: string | null
           sort_order?: number
           store_id?: string | null
           updated_at?: string
@@ -26836,14 +26840,37 @@ export type Database = {
           ledger_required?: Database["public"]["Enums"]["ledger_obligation"]
           legal_entity_id?: string | null
           mobile_self_punch?: boolean
+          mobile_self_punch_mode?: string
           mobile_self_punch_staff_ids?: string[]
           name?: string
           posting_cost_center?: string
+          self_punch_store_id?: string | null
           sort_order?: number
           store_id?: string | null
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "work_sites_self_punch_store_id_fkey"
+            columns: ["self_punch_store_id"]
+            isOneToOne: false
+            referencedRelation: "monthly_store_reports"
+            referencedColumns: ["store_id"]
+          },
+          {
+            foreignKeyName: "work_sites_self_punch_store_id_fkey"
+            columns: ["self_punch_store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "work_sites_self_punch_store_id_fkey"
+            columns: ["self_punch_store_id"]
+            isOneToOne: false
+            referencedRelation: "v_negative_flags_review"
+            referencedColumns: ["store_id"]
+          },
           {
             foreignKeyName: "work_sites_store_id_fkey"
             columns: ["store_id"]

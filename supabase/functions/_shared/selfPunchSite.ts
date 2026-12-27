@@ -7,6 +7,11 @@
  * 2. Personens egen butik (staff.store_id).
  * 3. sort_order, därefter namn, så att lika sort_order aldrig ger slumpvis val.
  * Arbetsplatser som bara öppnats via administratörsrätt kommer alltid sist.
+ *
+ * Före valet sållas arbetsplatserna i eligibleSelfPunchSites: läget
+ * listed_only släpper bara in personal i mobile_self_punch_staff_ids, och en
+ * arbetsplats för enbart mobilstämpling (self_punch_store_id) räknas till den
+ * butiken utan att butikens stämpelklocka ser den.
  */
 export interface SelfPunchSite {
   id: string;
@@ -67,4 +72,37 @@ export function pickSelfPunchSite<T extends SelfPunchSite>(
     String(a.name ?? "").localeCompare(String(b.name ?? ""), "sv") ||
     a.id.localeCompare(b.id)
   )[0];
+}
+
+export interface SelfPunchSiteRow extends SelfPunchSite {
+  self_punch_store_id?: string | null;
+  mobile_self_punch_mode?: string | null;
+  mobile_self_punch_staff_ids?: string[] | null;
+}
+
+/** Butiken arbetsplatsen gäller för vid mobilstämpling. */
+export const selfPunchStoreId = (s: SelfPunchSiteRow): string | null => s.store_id ?? s.self_punch_store_id ?? null;
+
+/** Arbetsplatsen finns bara för mobilstämpling: stämplingen bokförs som butikens klocka gör. */
+export const isSelfPunchOnlySite = (s: { store_id: string | null; self_punch_store_id?: string | null }): boolean =>
+  !s.store_id && !!s.self_punch_store_id;
+
+/**
+ * Arbetsplatser personen får mobilstämpla på. store_id i svaret är butiken som
+ * gäller för mobilstämplingen. I läget listed_only räcker varken egen butik,
+ * pass eller administratörsrätt: bara listad personal släpps in.
+ */
+export function eligibleSelfPunchSites<T extends SelfPunchSiteRow>(
+  sites: T[],
+  opts: { staffId: string; storeIds: Set<string> },
+): T[] {
+  const out: T[] = [];
+  for (const site of sites) {
+    const store = selfPunchStoreId(site);
+    if (!store) continue;
+    const listed = (site.mobile_self_punch_staff_ids ?? []).includes(opts.staffId);
+    if (site.mobile_self_punch_mode === "listed_only" ? !listed : !(listed || opts.storeIds.has(store))) continue;
+    out.push({ ...site, store_id: store });
+  }
+  return out;
 }

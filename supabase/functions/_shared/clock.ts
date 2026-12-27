@@ -9,7 +9,7 @@
  * uppslag. Inget svar och ingen logg innehåller fullständigt personnummer.
  */
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
-import { pickSelfPunchSite, todayShiftStoreOrder, type SelfPunchSite, type TodayShift } from "./selfPunchSite.ts";
+import { eligibleSelfPunchSites, isSelfPunchOnlySite, pickSelfPunchSite, todayShiftStoreOrder, type SelfPunchSiteRow, type TodayShift } from "./selfPunchSite.ts";
 
 // Förhandsvisningen (*.lovableproject.com) måste också få tala med klockan,
 // annars går det inte att aktivera eller stämpla när man provar i Lovable.
@@ -273,6 +273,8 @@ export interface SelfPunchContext {
   employee: { id: string; first_name: string; last_name: string; pnr_masked: string | null; is_active: boolean };
   station: Station;
   workSiteId: string;
+  /** Arbetsplatsen finns bara för mobilstämpling; stämplingen bokförs som butikens klocka gör. */
+  selfPunchOnlySite?: boolean;
 }
 
 function addDaysIso(day: string, n: number): string {
@@ -350,18 +352,21 @@ export async function resolveSelfPunch(
     const { data: openSites } = await db.from("work_sites").select("store_id").eq("is_active", true).eq("mobile_self_punch", true);
     for (const s of openSites ?? []) if (s.store_id && !storeIds.has(s.store_id as string)) { storeIds.add(s.store_id as string); adminOnly.add(s.store_id as string); }
   }
-  // Uttryckligen tillagd personal per arbetsplats (work_sites.mobile_self_punch_staff_ids).
-  const { data: listed } = await db.from("work_sites").select("store_id").eq("is_active", true).eq("mobile_self_punch", true).contains("mobile_self_punch_staff_ids", [staff.id]);
-  for (const s of listed ?? []) if (s.store_id) { storeIds.add(s.store_id as string); adminOnly.delete(s.store_id as string); }
-  if (storeIds.size === 0) return { error: "Mobilstämpling är inte öppen för dig.", status: 403 };
-
-  const { data: sites } = await db
+  // Alla arbetsplatser med mobilstämpling läses (få rader) och sållas i delad
+  // logik: uttryckligen listad personal släpps in, och läget listed_only
+  // stänger ute alla andra, även administratörer och butikens egen personal.
+  const { data: siteRows } = await db
     .from("work_sites")
-    .select("id, name, store_id, legal_entity_id, sort_order")
+    .select("id, name, store_id, self_punch_store_id, legal_entity_id, sort_order, mobile_self_punch_mode, mobile_self_punch_staff_ids")
     .eq("is_active", true)
     .eq("mobile_self_punch", true)
-    .in("store_id", [...storeIds])
     .order("sort_order");
+  const allSites = (siteRows ?? []) as SelfPunchSiteRow[];
+  for (const s of allSites) {
+    if (s.store_id && (s.mobile_self_punch_staff_ids ?? []).includes(staff.id as string)) adminOnly.delete(s.store_id);
+  }
+  const sites = eligibleSelfPunchSites(allSites, { staffId: staff.id as string, storeIds });
+  if (sites.length === 0) return { error: "Mobilstämpling är inte öppen för dig.", status: 403 };
   // Dagens publicerade pass avgör arbetsplatsen: den som har pass i Produktionen
   // ska stämpla där, även om en annan arbetsplats har samma sort_order.
   const { data: todayShifts } = await db
@@ -370,7 +375,7 @@ export async function resolveSelfPunch(
     .eq("employee_id", emp.id)
     .eq("date", today)
     .eq("status", "published");
-  const site = pickSelfPunchSite((sites ?? []) as SelfPunchSite[], {
+  const site = pickSelfPunchSite(sites, {
     shiftStoreOrder: todayShiftStoreOrder((todayShifts ?? []) as TodayShift[], stockholmMinutesNow()),
     homeStoreId: (staff.store_id as string | null) ?? null,
     adminOnly,
@@ -387,6 +392,7 @@ export async function resolveSelfPunch(
       userId,
       employee: emp as SelfPunchContext["employee"],
       workSiteId: site.id as string,
+      selfPunchOnlySite: isSelfPunchOnlySite(allSites.find((s) => s.id === site.id) ?? site),
       station: { id: "", name: "Mobilstämpling", store_id: site.store_id as string, legal_entity_id: legalEntityId, status: "active", profile: {} },
     },
   };
