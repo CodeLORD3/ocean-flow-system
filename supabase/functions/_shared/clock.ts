@@ -9,6 +9,7 @@
  * uppslag. Inget svar och ingen logg innehåller fullständigt personnummer.
  */
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { pickSelfPunchSite, todayShiftStoreOrder, type SelfPunchSite, type TodayShift } from "./selfPunchSite.ts";
 
 // Förhandsvisningen (*.lovableproject.com) måste också få tala med klockan,
 // annars går det inte att aktivera eller stämpla när man provar i Lovable.
@@ -261,6 +262,12 @@ export function stockholmToday(now = new Date()): string {
   return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
 
+/** Klockslag i Stockholm som minuter efter midnatt. */
+export function stockholmMinutesNow(now = new Date()): number {
+  const [h, m] = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now).split(":").map(Number);
+  return h * 60 + m;
+}
+
 export interface SelfPunchContext {
   userId: string;
   employee: { id: string; first_name: string; last_name: string; pnr_masked: string | null; is_active: boolean };
@@ -350,13 +357,24 @@ export async function resolveSelfPunch(
 
   const { data: sites } = await db
     .from("work_sites")
-    .select("id, store_id, legal_entity_id")
+    .select("id, name, store_id, legal_entity_id, sort_order")
     .eq("is_active", true)
     .eq("mobile_self_punch", true)
     .in("store_id", [...storeIds])
     .order("sort_order");
-  // Egen butik går före arbetsplatser som bara öppnats via administratörsrätt.
-  const site = (sites ?? []).find((x) => !adminOnly.has(x.store_id as string)) ?? sites?.[0];
+  // Dagens publicerade pass avgör arbetsplatsen: den som har pass i Produktionen
+  // ska stämpla där, även om en annan arbetsplats har samma sort_order.
+  const { data: todayShifts } = await db
+    .from("shifts")
+    .select("store_id, start_time, end_time")
+    .eq("employee_id", emp.id)
+    .eq("date", today)
+    .eq("status", "published");
+  const site = pickSelfPunchSite((sites ?? []) as SelfPunchSite[], {
+    shiftStoreOrder: todayShiftStoreOrder((todayShifts ?? []) as TodayShift[], stockholmMinutesNow()),
+    homeStoreId: (staff.store_id as string | null) ?? null,
+    adminOnly,
+  });
   if (!site) return { error: "Mobilstämpling är inte öppen för din butik.", status: 403 };
 
   let legalEntityId = (site.legal_entity_id as string | null) ?? null;
