@@ -11,6 +11,8 @@ type Status = {
   punched_in_since: string | null;
   suggested_action: "in" | "ut" | "rast_start" | "rast_slut";
   employee: { first_name: string };
+  /** Satt när personen stämplats ut automatiskt de senaste 4 timmarna. */
+  auto_closed_at?: string | null;
   requires_location?: boolean;
   location_optional?: boolean;
 };
@@ -144,7 +146,9 @@ export function SelfPunchCard() {
           <div className="min-w-0">
             <p className="text-lg font-semibold leading-tight text-foreground">{t("meny.punch")}</p>
             <p className="text-base font-medium text-foreground">
-              {status.last_type === "rast_start"
+              {status.auto_closed_at
+                ? t("meny.auto_out").replace("{n}", time(status.auto_closed_at))
+                : status.last_type === "rast_start"
                 ? t("meny.on_break")
                 : inShift && status.punched_in_since
                   ? t("meny.since").replace("{n}", time(status.punched_in_since))
@@ -157,6 +161,9 @@ export function SelfPunchCard() {
             {busy ? <Loader2 className="h-6 w-6 animate-spin mr-2" /> : <MapPin className="h-6 w-6 mr-2" />}
             {t(`meny.${primary}`)}
           </Button>
+          {status.auto_closed_at && (
+            <Button variant="outline" className="h-14 w-full text-lg" disabled={busy} onClick={() => punch("in")}>{t("meny.in")}</Button>
+          )}
           {(status.last_type === "in" || status.last_type === "rast_slut") && (
             <Button variant="outline" className="h-14 w-full text-lg" disabled={busy} onClick={() => punch("rast_start")}>{t("meny.rast_start")}</Button>
           )}

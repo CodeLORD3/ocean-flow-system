@@ -12,6 +12,7 @@
  *  - Spärren för upprepade felförsök gäller okända identiteter, aldrig känd personal.
  *  - Samma person + samma typ inom 90 sekunder ger en enda journalrad (dubbeltryck).
  */
+import { autoCloseToCorrect } from "../_shared/autoClose.ts";
 import {
   applyRounding,
   checkRateLimit,
@@ -56,6 +57,8 @@ function distanceMetres(lat1: number, lng1: number, lat2: number, lng2: number):
   const a = Math.sin((lat2 - lat1) * rad / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin((lng2 - lng1) * rad / 2) ** 2;
   return Math.round(6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 100) / 100;
 }
+
+const stockholmClock = (iso: string) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Stockholm", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
 
 /** Ogiltiga identifierare ska aldrig bli personalposter. */
 function plausibleIdentifier(raw: string): boolean {
@@ -271,18 +274,22 @@ Deno.serve(async (req) => {
   // rader med framtida tid får inte styra vilka knappar klockan visar.
   const { data: recent } = await db
     .from("time_entries")
-    .select("id, type, occurred_at, corrects_entry_id, correction_kind")
+    .select("id, type, occurred_at, corrects_entry_id, correction_kind, note, station_id, store_id, legal_entity_id, work_site_id, cost_center")
     .eq("employee_id", hit.id)
     .order("occurred_at", { ascending: false })
     .limit(60);
-  const last = (effectiveLast(recent ?? [])?.type ?? undefined) as PunchType | undefined;
-  const suggested: PunchType = last === "in" || last === "rast_slut" ? "ut" : last === "rast_start" ? "rast_slut" : "in";
+  const lastRow = effectiveLast(recent ?? []);
+  const last = (lastRow?.type ?? undefined) as PunchType | undefined;
+  // Automatiskt utstämplad de senaste 4 timmarna: personen arbetar troligen
+  // kvar. Klockan föreslår då "Ut", och trycket ersätter den automatiska raden
+  // med verklig tid i stället för att bli en ny in och ut samma minut.
+  const autoOut = autoCloseToCorrect(lastRow);
+  const suggested: PunchType = autoOut ? "ut" : last === "in" || last === "rast_slut" ? "ut" : last === "rast_start" ? "rast_slut" : "in";
   if (mode === "lookup" && selfPunch) {
-    const lastRow = effectiveLast(recent ?? []);
     const { data: openIn } = await db.from("time_entries").select("occurred_at").eq("employee_id", hit.id).eq("type", "in").order("occurred_at", { ascending: false }).limit(1).maybeSingle();
-    return json(req, { status: "found", employee: { id: hit.id, first_name: hit.first_name }, last_type: last ?? null, last_at: lastRow?.occurred_at ?? null, punched_in_since: isOpenShift(last) ? openIn?.occurred_at ?? null : null, suggested_action: suggested, store_id: station.store_id, requires_location: selfRequiresLocation, location_optional: selfLocationOptional });
+    return json(req, { status: "found", employee: { id: hit.id, first_name: hit.first_name }, last_type: last ?? null, last_at: lastRow?.occurred_at ?? null, punched_in_since: isOpenShift(last) ? openIn?.occurred_at ?? null : null, suggested_action: suggested, auto_closed_at: autoOut?.occurred_at ?? null, store_id: station.store_id, requires_location: selfRequiresLocation, location_optional: selfLocationOptional });
   }
-  if (mode === "lookup") return json(req, { status: "found", employee: { id: hit.id, first_name: hit.first_name, pnr_masked: hit.pnr_masked ?? (pnr ? maskPnr(pnr) : null) }, last_type: last ?? null, suggested_action: suggested, expires_at: expiresAt });
+  if (mode === "lookup") return json(req, { status: "found", employee: { id: hit.id, first_name: hit.first_name, pnr_masked: hit.pnr_masked ?? (pnr ? maskPnr(pnr) : null) }, last_type: last ?? null, suggested_action: suggested, auto_closed_at: autoOut?.occurred_at ?? null, expires_at: expiresAt });
   if (!PUNCH_TYPES.includes(action)) return json(req, { error: "Ogiltig åtgärd." }, 400);
   // Ett öppet pass får avslutas, men en provisorisk eller inaktiverad person
   // ska inte kunna starta ett nytt pass innan chefen godkänt registreringen.
@@ -412,7 +419,9 @@ Deno.serve(async (req) => {
   // ett och samma tryck och ska inte bli två rader i journalen. Fönstret måste
   // vara stängt även framåt — en rad med framtida tid får aldrig läsas som ett
   // dubbeltryck och blockera en verklig stämpling.
-  if (!offlineQueued) {
+  // "Ut" efter en automatisk utstämpling blir en rättelse av den raden.
+  const replaces = action === "ut" ? autoOut : null;
+  if (!offlineQueued && !replaces) {
     const { data: near } = await db
       .from("time_entries")
       .select("id, type, occurred_at, registered_at, work_site_id, cost_center, geofence_ok")
@@ -430,12 +439,15 @@ Deno.serve(async (req) => {
     client_punch_id: clientPunchId,
     employee_id: hit.id,
     station_id: selfPunch ? null : station.id,
-    store_id: station.store_id,
-    legal_entity_id: station.legal_entity_id,
+    // En rättelse måste gälla samma butik och bolag som raden den ersätter.
+    store_id: replaces ? (replaces.store_id as string | null) : station.store_id,
+    legal_entity_id: replaces ? (replaces.legal_entity_id as string | null) : station.legal_entity_id,
     // Mobilstämpling på en arbetsplats som bara finns för mobilen bokförs som
     // butikens stämpelklocka gör: utan driftställe och kostnadsställe.
-    work_site_id: selfPunchOnlySite ? null : workSite?.id ?? null,
-    cost_center: selfPunchOnlySite ? null : workSite?.posting_cost_center ?? (body.cost_center ? String(body.cost_center).slice(0, 30) : null),
+    work_site_id: replaces ? (replaces.work_site_id as string | null) : selfPunchOnlySite ? null : workSite?.id ?? null,
+    cost_center: replaces ? (replaces.cost_center as string | null) : selfPunchOnlySite ? null : workSite?.posting_cost_center ?? (body.cost_center ? String(body.cost_center).slice(0, 30) : null),
+    corrects_entry_id: replaces?.id ?? null,
+    correction_kind: replaces ? "replace" : null,
     punch_lat: latitude,
     punch_lng: longitude,
     punch_accuracy_m: accuracy,
@@ -448,7 +460,7 @@ Deno.serve(async (req) => {
     rounded_at: roundedAt,
     registered_at: new Date().toISOString(),
     source: "clock",
-    note: [selfPunch ? SELF_PUNCH_NOTE : null, body.note ? String(body.note).slice(0, 400) : null, timeNote].filter(Boolean).join(" ") || null,
+    note: [selfPunch ? SELF_PUNCH_NOTE : null, body.note ? String(body.note).slice(0, 400) : null, timeNote, replaces ? `Verklig utstämpling, ersätter automatisk utstämpling kl. ${stockholmClock(replaces.occurred_at)}. Kontrollera i attestkön.` : null].filter(Boolean).join(" ") || null,
   };
   const { data: inserted, error } = await db
     .from("time_entries")
@@ -480,5 +492,5 @@ Deno.serve(async (req) => {
       };
     }
   }
-  return json(req, { status: "punched", entry: inserted, employee: { first_name: hit.first_name, pnr_masked: hit.pnr_masked }, dagsavslut, expires_at: expiresAt });
+  return json(req, { status: "punched", entry: inserted, corrected_auto_out: !!replaces, employee: { first_name: hit.first_name, pnr_masked: hit.pnr_masked }, dagsavslut, expires_at: expiresAt });
 });

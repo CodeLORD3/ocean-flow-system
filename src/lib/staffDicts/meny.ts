@@ -34,6 +34,7 @@ const DICT: Record<string, Row> = {
   "meny.punch": {"sv": "Stämpla", "ti": "ሰዓት መዝግብ", "en": "Clock in/out", "ar": "تسجيل الدوام"},
   "meny.on_break": {"sv": "På rast", "ti": "ኣብ ዕረፍቲ", "en": "On break", "ar": "في استراحة"},
   "meny.since": {"sv": "Instämplad sedan kl. {n}", "ti": "ካብ ሰዓት {n} ስራሕ ጀሚርካ", "en": "Clocked in since {n}", "ar": "مسجل الحضور منذ الساعة {n}"},
+  "meny.auto_out": {"sv": "Du stämplades ut automatiskt kl. {n}. Arbetar du kvar? Tryck Stämpla ut när du slutar, så sparas din riktiga tid.", "en": "You were clocked out automatically at {n}. Still working? Press Clock out when you finish and your real time is saved.", "ar": "تم تسجيل انصرافك تلقائيًا الساعة {n}. ما زلت تعمل؟ اضغط تسجيل الانصراف عند الانتهاء ليُحفظ وقتك الفعلي."},
   "meny.not_in": {"sv": "Inte instämplad", "ti": "ስራሕ ኣይጀመርካን", "en": "Not clocked in", "ar": "لم تسجل الحضور"},
   "meny.punch_success": {"sv": "{n} kl. {time}", "ti": "{n} ሰዓት {time}", "en": "{n} at {time}", "ar": "{n} الساعة {time}"},
   "meny.outside": {"sv": "Du är utanför butiken. {n}", "ti": "ካብ ድኳን ወጻኢ ኣለኻ። {n}", "en": "You are outside the store. {n}", "ar": "أنت خارج المتجر. {n}"},

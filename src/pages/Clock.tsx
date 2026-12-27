@@ -83,7 +83,9 @@ const DIGIT_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 const CODE_KEYS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".split("");
 
 /** Offline vet klockan inte senaste stämplingen — visa alla val (IN, UT och rast). */
-function foundActions(found: { id: string; suggested: Action }): readonly string[] {
+function foundActions(found: { id: string; suggested: Action; autoClosedAt?: string | null }): readonly string[] {
+  // Automatiskt utstämplad nyss: UT sparar den verkliga tiden, IN startar ett nytt pass.
+  if (found.autoClosedAt) return ["ut", "in"];
   return found.id === "offline" ? ["in", "ut", "rast_start", "rast_slut"] : (VALID_ACTIONS[found.suggested] as readonly string[]);
 }
 
@@ -95,7 +97,7 @@ export default function Clock() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [identifier, setIdentifier] = useState("");
-  const [found, setFound] = useState<{ id: string; first_name: string; pnr_masked: string | null; suggested: Action } | null>(null);
+  const [found, setFound] = useState<{ id: string; first_name: string; pnr_masked: string | null; suggested: Action; autoClosedAt?: string | null } | null>(null);
   const [receipt, setReceipt] = useState<{ name: string; action: Action; at: string; offline?: boolean; reminder?: string | null } | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const [online, setOnline] = useState(navigator.onLine);
@@ -267,6 +269,7 @@ export default function Clock() {
         first_name: res.employee.first_name,
         pnr_masked: res.employee.pnr_masked,
         suggested: (res.suggested_action ?? "in") as Action,
+        autoClosedAt: res.auto_closed_at ?? null,
       });
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Uppslaget misslyckades";
@@ -510,9 +513,9 @@ export default function Clock() {
               {/* Nuläget i klartext innan man trycker: in, på rast eller ute. */}
               <div className={`ind-row ${found.suggested === "in" ? "ind-row--edge-neutral" : "ind-row--edge-accent"}`}>
                 <StatusLabel tone={found.suggested === "in" ? "neutral" : "ok"}>
-                  {found.id === "offline" ? "Offline — välj IN, UT eller rast" : found.suggested === "in" ? "Inte instämplad" : found.suggested === "rast_slut" ? "På rast" : "Instämplad"}
+                  {found.id === "offline" ? "Offline — välj IN, UT eller rast" : found.autoClosedAt ? `Automatiskt utstämplad kl. ${timeOf(found.autoClosedAt)}` : found.suggested === "in" ? "Inte instämplad" : found.suggested === "rast_slut" ? "På rast" : "Instämplad"}
                 </StatusLabel>
-                <span className="text-sm">{found.id === "offline" ? "Stämplingen sparas och skickas när nätet är tillbaka." : FOUND_STATE[found.suggested]}</span>
+                <span className="text-sm">{found.id === "offline" ? "Stämplingen sparas och skickas när nätet är tillbaka." : found.autoClosedAt ? "Arbetar du kvar? Tryck UT när du slutar, så sparas din riktiga tid. Tryck IN bara om du börjar ett nytt pass." : FOUND_STATE[found.suggested]}</span>
               </div>
             </div>
 

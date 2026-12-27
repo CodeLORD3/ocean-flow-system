@@ -17,8 +17,7 @@
 - Städsignatur och dagsläge: `sign_store_cleaning`/`undo_store_cleaning` tar namn från inloggat konto (aldrig aktiv användare), ångrade rader sparas; notisen till kontoret byggs av `_dagslage` (samma funktion som adminrutan) och skickas av `dagslage_notify` via pg_cron med mottagare i `system_settings.dagslage_notis_mottagare` och dedupe_key per kontroll och dag — så siffrorna aldrig skiljer sig och ingen notis dubbleras.
 - Partietiketter byggs bara i `src/lib/lotQrLabelPdf.ts` (en sida per etikett i det valda etikettformatets exakta mått, QR till publicerade adressen `/lot/:id`) och omvandlingens bäst före räknas i `perform_lot_transformation` från tillverkningsdatum, så att etiketten och partiet aldrig visar olika uppgifter.
 - E-postrapporter: pg_cron väcker `report-email` varje hel timme och funktionen avgör själv svensk tid/veckodag och om schemat är på (`report_email_settings.enabled`); alla siffror räknas i funktionen, AI skriver bara analys, och ett unikt index på lyckade körningar i `report_email_runs` hindrar dubbelutskick.
-- Personalkollen-pass utan utstämpling får sluttid butikens stängning + 30 min i `pk_import_run` (från `store_opening_hours`); stängd dag eller okänd tid lämnas som `saknar_utstampling`, och klockans 12-timmarsavslut på passet ogiltigförklaras — så att samma pass aldrig får två sluttider.
-- Edge functions read period data page by page with range() — the DB caps at 1000 rows and truncation corrupts payroll.
+- Personalkollen-pass utan utstämpling får sluttid butikens stängning + 30 min i `pk_import_run` (från `store_opening_hours`); stängd dag eller okänd tid lämnas som `saknar_utstampling`, och klockans automatiska avslut på passet ogiltigförklaras — så att samma pass aldrig får två sluttider.
 
 <!-- LOVABLE:BEGIN -->
 - Order document downloads use `src/lib/orderDocumentPdf.ts` to generate paginated PDFs from data without popups; printing preserves the existing preview.
@@ -35,15 +34,12 @@
 - Retroactive schedule changes: `shifts_attest_recompute` sends only the date to `attest-compute` (finished days ≤ 62 d); `schedule_baseline` keeps the first window, later extra time is part `schemaandring` withheld until approved; undecided rows for removed shifts are deleted — schedule edits never raise pay without attest.
 - Staff module navigation is defined only in `src/lib/staffModuleNav.ts`: few menu items per section, and related pages are views of one item (`STAFF_MERGED_VIEWS`) shown as a view switch under it — pages keep their own routes, so links and permissions stay unchanged.
 - Mid-period pay changes live in `employment_wages` (first_day, pay_type, amount — mirrors Fortnox DatedWages); `supabase/functions/_shared/employmentWages.ts` gives the wage per day and prorates monthly salary as two halves of the 16–15 period (before and after the month change, per calendar day within each half), used by both `payroll-compute` and Granska lön so the numbers never differ.
-- Writes to Fortnox Lön employees go only through `fortnox-employee-sync` (admin + company access, explicit per-employment ops: create from a template colleague's agreement fields, dated salary change, set inactive); personal identity numbers are decrypted server-side by service-only `service_get_employee_pnr` and never returned or logged.
 - Absence payroll lines are in hours (Fortnox AbsenceTransaction.Hours): `absence_days.hours`, else the published shift, else contracted day hours for monthly weekdays, else 0 h on weekdays; one line per person, day and code so a sick day logged twice counts once. Unpaid `tjanstledig` on monthly salary also carries a negative `unit_amount` (shared hourly base) that `payroll-compute` and Granska lön subtract via `unpaidAbsenceDeduction`; Fortnox Lön computes final amounts.
 - Statutory break: `berakna_arbetstid_rad` deducts the missing part of a daily 30-minute break (after clocked breaks) from the middle of the longest continuous work run when that run exceeds 4 hours — it is the single engine for attest, payroll and Min tid, so the break is never deducted twice or skipped elsewhere; admin-decided exceptions per person live in `break_exemptions` and per legal entity in `break_exemption_entities` (the day's entity comes from that day's clock-in, else the employment valid that day); clocked breaks still count.
 - Whole-day approval with basis `stamplad` is converted by trigger `attestations_whole_day_stamped` into per-part decisions and `attestation_apply_parts` — so the payroll window (and thus OB/mertid) always matches the approved hours instead of staying clipped to the schedule.
 - Granska lön explains each day's attest via `src/lib/attestExplanation.ts`, built only from the attestation row and deciders — never recomputes minutes.
 - Schedule time paid by a "schema" decision (late in, early out, missed shift, whole-day Schematid) or by the 7-minute tolerance is added by `berakna_arbetstid_rad` as minutes at the scheduled clock times (scheduled break removed mid-part), and `attestation_apply_parts` no longer adds it separately — so OB and mertid follow paid hours without double counting.
-- PAXml 2.2 is built only by `supabase/functions/_shared/paxml.ts` (per official paxml.xsd) with hourly wage from `hourlyRatesInPeriod`, shared with the Excel export, so both files show the same wage.
 - Order weight: only `src/lib/orderWeight.ts`.
-- Partnerfeed: `partner-feed` (GET, Bearer key stored only as sha256 in `feed_partners`, admin RPCs rotate) builds replies field by field, caches 10 min, logs to `feed_hamtningar` (60/h) — so no internal fields leak.
 - Cooking food labels: `/etiketter?partier=…` prefilled from `foodLabelLot.ts`; never auto-ticks the delivery-note check.
 
 - Temporary store-order bans: `store_order_blocks` (until a Stockholm date), hidden via `storeOrderBlocks.ts` and rejected by a shop_order_lines trigger, so they expire without touching active/purchasable.
@@ -55,9 +51,7 @@
 - `EFTERJUSTERING` never exports without a mapped Fortnox code (409 + code input in Granska lön) — no guessed codes.
 
 - SumUp SALE: service-only atomic RPC; PAYMENT separate.
-- SumUp catalog robot (`x-robot-token`, sha256 only) and panel share `_shared/sumupCatalog.ts`; runs logged.
 - Butikspris: cost basis < 10 kr is a placeholder (`MIN_KOSTNADSBAS`), never priced.
 - SumUp POS assortment: `sumup_catalog_categories` (missing = off), read by export, hide-rows and butikspris; SumUp can't delete, so hide.
 - Kolli/parti från följesedel: mappas bara via `src/lib/purchaseLineKolli.ts`; kolli till `lots.colli_count` bara när raden blir ett parti, aldrig gissat.
 - Shelf-life caps: `HB_TAK` inside `hbAv` (etiketter-makrill.html), so label edits can't exceed them.
-- Inköpens morgonrutin `inkop-morgonrutin` delar kod med webbläsaren via `supabase/functions/_shared/purchasing/`, så attest och bokföring aldrig skiljer sig.

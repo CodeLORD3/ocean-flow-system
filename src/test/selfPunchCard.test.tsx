@@ -38,3 +38,20 @@ describe("mobilkortets platsval", () => {
     expect(calls.filter((b) => b.mode === "punch")).toHaveLength(0);
   });
 });
+
+describe("mobilkortet efter automatisk utstämpling", () => {
+  it("föreslår Ut med förklaring och skickar ut, inte in", async () => {
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition: vi.fn((ok) => ok({ coords: { latitude: 57.7, longitude: 11.7, accuracy: 10 } })) } });
+    const calls: Record<string, unknown>[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url, init) => {
+      const body = JSON.parse(init.body); calls.push(body);
+      return new Response(JSON.stringify(body.mode === "lookup" ? { status: "found", employee: { first_name: "Mensur" }, last_type: "ut", suggested_action: "ut", auto_closed_at: "2026-12-22T17:54:00Z", requires_location: false } : { entry: { occurred_at: "2026-12-22T19:22:00Z" } }), { status: 200 });
+    }));
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><SelfPunchCard /></QueryClientProvider>);
+    expect(await screen.findByText(/meny\.auto_out/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^meny\.ut$/ }));
+    await waitFor(() => expect(calls.some((b) => b.mode === "punch")).toBe(true));
+    expect(calls.find((b) => b.mode === "punch")).toMatchObject({ action: "ut" });
+  });
+});
+

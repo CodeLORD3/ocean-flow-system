@@ -64,6 +64,8 @@ export interface LookupResult {
   employee?: { id: string; first_name: string; pnr_masked: string | null };
   last_type?: string | null;
   suggested_action?: "in" | "ut" | "rast_start" | "rast_slut";
+  /** Satt när personen stämplats ut automatiskt de senaste 4 timmarna. */
+  auto_closed_at?: string | null;
 }
 export async function lookup(identifier: string): Promise<LookupResult> {
   const token = storedSession();

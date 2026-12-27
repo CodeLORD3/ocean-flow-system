@@ -44,7 +44,7 @@ export function OverviewQuickBar({
   const { data: punch } = useSelfPunchStatus();
   const punchLabel = punch ? (punch.suggested_action === "in" ? "Stämpla in" : "Stämpla ut") : null;
   const punchSub = punch
-    ? punch.last_type === "rast_start" ? "På rast" : punch.suggested_action === "in" ? "Inte instämplad" : "Instämplad"
+    ? punch.auto_closed_at ? "Automatiskt utstämplad" : punch.last_type === "rast_start" ? "På rast" : punch.suggested_action === "in" ? "Inte instämplad" : "Instämplad"
     : "";
   const date = day || svenskDatum();
   const isToday = date === svenskDatum();

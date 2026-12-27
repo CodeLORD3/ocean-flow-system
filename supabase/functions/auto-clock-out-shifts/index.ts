@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { corsHeaders } from "../_shared/clock.ts";
+import { corsHeaders, effectiveLast, isOpenShift } from "../_shared/clock.ts";
+import { staffShiftCloseAllowed } from "../_shared/autoClose.ts";
 import { svenskDagSista, svenskDagStart, svenskDatum } from "../_shared/setime.ts";
 
 /**
@@ -8,6 +9,10 @@ import { svenskDagSista, svenskDagStart, svenskDatum } from "../_shared/setime.t
  * Självläkande: den tittar inte bara på gårdagen, utan på allt som ligger kvar
  * öppet från en tidigare dag. Varje pass stängs vid slutet av sitt eget dygn,
  * så en missad natt ger inte felaktigt långa arbetspass.
+ *
+ * Ingen som fortfarande arbetar stängs: raden måste ha stått öppen i minst
+ * 16 timmar, och om stämpeljournalen fortfarande är öppen lämnas den till
+ * journalens egen regel (auto_close_open_time_entries), som bygger om raden.
  */
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -23,7 +28,7 @@ Deno.serve(async (req) => {
 
     const { data: openRows, error: readErr } = await supabase
       .from("staff_shifts")
-      .select("id, clocked_in_at")
+      .select("id, clocked_in_at, time_entry_in_id")
       .is("clocked_out_at", null)
       .lt("clocked_in_at", startOfToday.toISOString());
 
@@ -38,6 +43,20 @@ Deno.serve(async (req) => {
     const closed: { id: string; closed_at: string }[] = [];
 
     for (const row of openRows ?? []) {
+      let journalOpen = false;
+      if (row.time_entry_in_id) {
+        const { data: inEntry } = await supabase.from("time_entries").select("employee_id").eq("id", row.time_entry_in_id).maybeSingle();
+        if (inEntry?.employee_id) {
+          const { data: recent } = await supabase
+            .from("time_entries")
+            .select("id, type, occurred_at, corrects_entry_id, correction_kind")
+            .eq("employee_id", inEntry.employee_id)
+            .order("occurred_at", { ascending: false })
+            .limit(60);
+          journalOpen = isOpenShift(effectiveLast(recent ?? [])?.type);
+        }
+      }
+      if (!staffShiftCloseAllowed({ clockedInAt: row.clocked_in_at, startOfToday, journalOpen })) continue;
       const shiftDay = svenskDatum(new Date(row.clocked_in_at));
       const closeAt = svenskDagSista(shiftDay);
 
