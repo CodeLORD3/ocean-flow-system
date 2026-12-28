@@ -99,7 +99,7 @@ export default function TelegramInbox() {
     queryKey: ["telegram_lookups"],
     queryFn: async () => {
       const [e, s, l, a, st] = await Promise.all([
-        db.from("employees").select("id, first_name, last_name"),
+        supabase.rpc("employee_names"),
         db.from("stores").select("id, name, legal_entity_id").order("name"),
         db.from("legal_entities").select("legal_entity_id, legal_name").order("legal_name"),
         db.rpc("telegram_assignees"),

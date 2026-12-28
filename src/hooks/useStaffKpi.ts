@@ -20,7 +20,7 @@ export function useStaffRates() {
   return useQuery({
     queryKey: ["staff-hourly-rates"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("staff").select("id, hourly_rate");
+      const { data, error } = await supabase.rpc("staff_private_fields");
       if (error) throw error;
       const map = new Map<string, number | null>();
       (data ?? []).forEach((r: any) => {

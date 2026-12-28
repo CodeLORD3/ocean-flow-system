@@ -18,7 +18,7 @@ export default function Rostrapporter() {
       const [r, s, e, st] = await Promise.all([
         db.from("voice_reports").select("*").order("created_at", { ascending: false }).limit(200),
         db.from("stores").select("id, name"),
-        db.from("employees").select("id, first_name, last_name"),
+        supabase.rpc("employee_names"),
         db.from("staff").select("user_id, first_name, last_name").not("user_id", "is", null),
       ]);
       if (r.error) throw r.error;

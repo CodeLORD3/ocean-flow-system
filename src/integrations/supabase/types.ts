@@ -28546,6 +28546,17 @@ export type Database = {
         Returns: Json
       }
       employee_is_self: { Args: { _employee_id: string }; Returns: boolean }
+      employee_names: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          first_name: string
+          id: string
+          is_active: boolean
+          last_name: string
+          staff_id: string
+          store_ids: string[]
+        }[]
+      }
       employee_pnr_key: { Args: Record<PropertyKey, never>; Returns: string }
       employee_pnr_key_for_year: { Args: { _year: number }; Returns: string }
       end_sick_period: {
@@ -28908,6 +28919,11 @@ export type Database = {
       is_hr_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_internal_user: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_investor: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_personnel_admin: { Args: { _user_id?: string }; Returns: boolean }
+      is_personnel_reader: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       is_platform_admin: { Args: { _user_id: string }; Returns: boolean }
       is_retro_approver: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_staff: { Args: Record<PropertyKey, never>; Returns: boolean }
@@ -29680,6 +29696,17 @@ export type Database = {
       skapa_telefonnyckel: { Args: Record<PropertyKey, never>; Returns: string }
       species_key: { Args: { v: string }; Returns: string }
       staff_has_store: { Args: { _store: string }; Returns: boolean }
+      staff_private_fields: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          age: number
+          employment_type: string
+          hourly_rate: number
+          id: string
+          monthly_salary: number
+          phone: string
+        }[]
+      }
       staff_shifts_rebuild_from_clock: {
         Args: { _day: string; _employee_id: string }
         Returns: number

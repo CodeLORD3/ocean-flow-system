@@ -13,6 +13,14 @@ Deno.serve(async (req) => {
   const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" };
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
 
+  // Skapar konton och byter lösenord: bara inloggad plattformsadmin.
+  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
+  const { data: caller } = await sb.auth.getUser(token);
+  const { data: allowed } = caller?.user
+    ? await sb.from("user_roles").select("role").eq("user_id", caller.user.id).eq("role", "platform_admin").maybeSingle()
+    : { data: null };
+  if (!allowed) return new Response(JSON.stringify({ error: "Behörighet saknas" }), { status: 403, headers: { ...cors, "Content-Type": "application/json" } });
+
   const { email, password, staff_id, portals = ["shop"], store_ids = [] } = await req.json();
   const out: Record<string, unknown> = { email };
 

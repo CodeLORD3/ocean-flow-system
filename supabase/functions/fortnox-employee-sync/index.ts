@@ -49,12 +49,11 @@ Deno.serve(async (req) => {
   if (!ops.length || ops.length > 20) return json({ error: "1–20 åtgärder krävs" }, 400);
 
   const sb = adminClient();
-  const [{ data: isAdmin }, { data: isPa }, { data: access }] = await Promise.all([
-    sb.rpc("has_role", { _user_id: user.id, _role: "admin" }),
-    sb.rpc("is_platform_admin", { _user_id: user.id }),
+  const [{ data: isAdmin }, { data: access }] = await Promise.all([
+    sb.rpc("is_personnel_admin", { _user_id: user.id }),
     sb.rpc("has_company_access", { _user_id: user.id, _legal_entity_id: entity }),
   ]);
-  if (!(isAdmin || isPa) || !access) return json({ error: "Endast admin med åtkomst till bolaget" }, 403);
+  if (!isAdmin || !access) return json({ error: "Endast admin med åtkomst till bolaget" }, 403);
 
   const results: any[] = [];
   let fnIds: string[] | null = null;

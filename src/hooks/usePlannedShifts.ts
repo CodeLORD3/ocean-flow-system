@@ -103,19 +103,22 @@ export function useImportedShiftsRange(from: string, to: string, storeId?: strin
     queryFn: async () => {
       let q = supabase
         .from("shifts")
-        .select("id, store_id, date, start_time, end_time, note, employee_id, break_minutes, employees(staff_id)")
+        .select("id, store_id, date, start_time, end_time, note, employee_id, break_minutes")
         .eq("status", "published")
         .not("employee_id", "is", null)
         .gte("date", from)
         .lte("date", to);
       if (storeId) q = q.eq("store_id", storeId);
-      const { data, error } = await q;
+      // Kopplingen pass till personal läses som namnlista, aldrig från personalkorten.
+      const [{ data, error }, people] = await Promise.all([q, supabase.rpc("employee_names")]);
       if (error) throw error;
+      if (people.error) throw people.error;
+      const staffOf = new Map((people.data ?? []).map((p) => [p.id, p.staff_id]));
       return ((data ?? []) as any[])
-        .filter((r) => r.employees?.staff_id)
+        .filter((r) => staffOf.get(r.employee_id))
         .map((r) => ({
           id: `imp:${r.id}`,
-          staff_id: r.employees.staff_id as string,
+          staff_id: staffOf.get(r.employee_id) as string,
           store_id: r.store_id,
           shift_date: r.date,
           start_time: String(r.start_time).slice(0, 5),

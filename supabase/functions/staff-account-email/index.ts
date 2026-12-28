@@ -63,18 +63,12 @@ Deno.serve(async (req) => {
     }
     const callerId = claimsData.claims.sub as string;
 
-    // 2. Behörighet: admin-roll eller portalscope admin/wholesale.
-    const { data: roleRows, error: roleErr } = await admin
-      .from("user_roles").select("role").eq("user_id", callerId).eq("role", "admin");
-    const { data: scopeRows, error: scopeErr } = await admin
-      .from("user_scopes").select("scope_value")
-      .eq("user_id", callerId).eq("scope_type", "portal")
-      .in("scope_value", ["admin", "wholesale"]);
-    if (roleErr || scopeErr) {
-      console.error("permission lookup failed", roleErr?.message, scopeErr?.message);
+    // 2. Behörighet: riktig adminroll. Portalen räcker inte.
+    const { data: isAdmin, error: roleErr } = await admin.rpc("is_personnel_admin", { _user_id: callerId });
+    if (roleErr) {
+      console.error("permission lookup failed", roleErr.message);
       return json({ error: "Kunde inte läsa behörighet" }, 500);
     }
-    const isAdmin = (roleRows?.length ?? 0) > 0 || (scopeRows?.length ?? 0) > 0;
     if (!isAdmin) return json({ error: "Endast admin kan skapa/ändra inloggning" }, 403);
 
     // 3. Indata

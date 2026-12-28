@@ -55,6 +55,14 @@ Deno.serve(async (req) => {
   };
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
+  // Skapar konton och byter lösenord: bara inloggad plattformsadmin.
+  const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
+  const { data: caller } = await sb.auth.getUser(token);
+  const { data: allowed } = caller?.user
+    ? await sb.from("user_roles").select("role").eq("user_id", caller.user.id).eq("role", "platform_admin").maybeSingle()
+    : { data: null };
+  if (!allowed) return new Response(JSON.stringify({ error: "Behörighet saknas" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
   const results: any[] = [];
 
   // Städa bort utgångna dubblettkonton innan seeding

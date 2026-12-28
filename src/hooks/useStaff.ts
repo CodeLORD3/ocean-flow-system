@@ -56,7 +56,7 @@ export function useCreateStaff() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (params: Omit<StaffMember, "id" | "created_at">) => {
-      const { data, error } = await supabase.from("staff").insert(params as any).select().single();
+      const { data, error } = await supabase.from("staff").insert(params as any).select("id").single();
       if (error) throw error;
       await logActivity({
         action_type: "create",

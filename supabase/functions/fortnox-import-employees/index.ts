@@ -47,6 +47,8 @@ Deno.serve(async (req) => {
     _legal_entity_id: entity,
   });
   if (!canSeeCompany) return json({ error: "Du saknar åtkomst till bolaget" }, 403);
+  const { data: isAdmin } = await sb.rpc("is_personnel_admin", { _user_id: user.id });
+  if (!isAdmin) return json({ error: "Endast admin kan hantera anställda" }, 403);
 
   try {
     let synced = 0;

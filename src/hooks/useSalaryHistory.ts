@@ -117,7 +117,7 @@ export function useEffectiveRates(day: string) {
         { data: employees, error: empErr },
         { data: employments, error: emplErr },
       ] = await Promise.all([
-        supabase.from("staff").select("id, hourly_rate, employment_type, monthly_salary"),
+        supabase.rpc("staff_private_fields"),
         supabase
           .from("staff_salary_history")
           .select(SELECT)

@@ -136,6 +136,19 @@ export function useEmployees(includeInactive = true, includeTest = false) {
   });
 }
 
+/** Bara namn och enhet, för vyer som inte får läsa personalkorten. */
+export function useEmployeeNames() {
+  return useQuery({
+    queryKey: ["employee-names"],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("employee_names");
+      if (error) throw error;
+      return data ?? [];
+    },
+    staleTime: 5 * 60_000,
+  });
+}
+
 export function useEmployments(employeeId?: string) {
   return useQuery({
     queryKey: ["employments", employeeId ?? "all"],

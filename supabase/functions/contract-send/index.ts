@@ -31,7 +31,7 @@ Deno.serve(async (req) => {
     if (!visible) return json({ error: "Avtalet finns inte eller så saknar du behörighet." }, 403);
     if (action !== "refresh" && action !== "preview") {
       const [{ data: mgr }, { data: sm }] = await Promise.all([
-        userDb.rpc("is_staff_manager"),
+        userDb.rpc("is_personnel_admin"),
         userDb.rpc("has_role", { _user_id: u.user.id, _role: "store_manager" }),
       ]);
       if (!mgr && !sm) return json({ error: "Bara chefer kan skicka eller avbryta avtal." }, 403);

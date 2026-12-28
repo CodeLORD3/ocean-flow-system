@@ -26,7 +26,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
-import { useEmployees, useAllEmployments } from "@/hooks/useEmployees";
+import { useEmployeeNames, useAllEmployments } from "@/hooks/useEmployees";
 import {
   useShiftTypes,
   useShifts,
@@ -132,7 +132,7 @@ export default function MyShifts() {
   const { data: myIds = [] } = useMyEmployeeIds();
   const myId = myIds[0] ?? null;
 
-  const { data: employees = [] } = useEmployees(false);
+  const { data: people = [] } = useEmployeeNames();
   const { data: employments = [] } = useAllEmployments();
   const { data: shiftTypes = [] } = useShiftTypes();
   const myEmployment = employments.find((e) => e.employee_id === myId && e.is_active);
@@ -185,14 +185,12 @@ export default function MyShifts() {
   const typeById = useMemo(() => new Map(shiftTypes.map((t) => [t.id, t])), [shiftTypes]);
   const colleagues = useMemo(
     () =>
-      employments
-        .filter((e) => e.store_id === storeId && e.is_active && e.employee_id !== myId)
-        .map((e) => {
-          const emp = employees.find((x) => x.id === e.employee_id);
-          return emp ? { id: emp.id, name: `${emp.first_name} ${emp.last_name}` } : null;
-        })
-        .filter(Boolean) as { id: string; name: string }[],
-    [employments, employees, storeId, myId],
+      storeId
+        ? people
+            .filter((p) => p.is_active && p.id !== myId && p.store_ids.includes(storeId))
+            .map((p) => ({ id: p.id, name: `${p.first_name} ${p.last_name}` }))
+        : [],
+    [people, storeId, myId],
   );
 
   const totalMinutes = published.reduce((sum, s) => sum + shiftMinutes(s), 0);
