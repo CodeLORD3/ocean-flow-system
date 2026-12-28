@@ -28913,6 +28913,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      is_access_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_auction_user: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_flow_member: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_flow_owner: { Args: Record<PropertyKey, never>; Returns: boolean }

@@ -34,4 +34,12 @@ describe("rätt till personalkort och anställningar", () => {
       expect(guard).toBeLessThan(src.search(/auth\.admin\./));
     }
   });
+  it("bolagsadmin kan inte dela ut roller eller ändra en administratörs konto", () => {
+    const body = fn("is_access_admin");
+    expect(body).toContain("('admin','platform_admin')");
+    expect(body).not.toMatch(/company_admin|user_scopes/);
+    expect(sql).toMatch(/ALTER POLICY "Admins can manage roles" ON public\.user_roles USING \(public\.is_access_admin\(\)\)/);
+    const src = readFileSync("supabase/functions/staff-account-email/index.ts", "utf8");
+    expect(src.indexOf("await mayChangeAccount(authUserId)")).toBeLessThan(src.indexOf('"PUT"'));
+  });
 });

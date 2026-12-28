@@ -1093,6 +1093,13 @@
       "when": 1798468285950,
       "tag": "0155_personnel_access_real_roles_only",
       "breakpoints": true
+    },
+    {
+      "idx": 156,
+      "version": "7",
+      "when": 1798468640921,
+      "tag": "0156_access_grants_require_admin",
+      "breakpoints": true
     }
   ]
 }

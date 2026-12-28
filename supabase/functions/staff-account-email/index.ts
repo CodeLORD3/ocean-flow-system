@@ -82,11 +82,29 @@ Deno.serve(async (req) => {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Ogiltig e-postadress" }, 400);
 
     const { data: staffRow, error: staffErr } = await admin
-      .from("staff").select("id, user_id, first_name, last_name, email").eq("id", staffId).maybeSingle();
+      .from("staff").select("id, user_id, first_name, last_name, email, legal_entity_id").eq("id", staffId).maybeSingle();
     if (staffErr) return json({ error: staffErr.message }, 400);
     if (!staffRow) return json({ error: "Personalkortet hittades inte" }, 404);
 
+    // Bolagsadmin: bara eget bolag, och aldrig ett konto med högre roll.
+    const { data: callerRoles, error: callerErr } = await admin
+      .from("user_roles").select("role").eq("user_id", callerId).in("role", ["admin", "platform_admin"]);
+    const { data: sameCompany, error: companyErr } = await admin
+      .rpc("has_company_access", { _user_id: callerId, _legal_entity_id: staffRow.legal_entity_id });
+    if (callerErr || companyErr) return json({ error: "Kunde inte läsa behörighet" }, 500);
+    const fullAdmin = (callerRoles?.length ?? 0) > 0;
+    if (!fullAdmin && !sameCompany) return json({ error: "Personen tillhör ett annat bolag" }, 403);
+    const mayChangeAccount = async (userId: string) => {
+      if (fullAdmin) return true;
+      const { data, error } = await admin
+        .from("user_roles").select("role").eq("user_id", userId).in("role", ["admin", "platform_admin"]);
+      return !error && (data?.length ?? 0) === 0;
+    };
+
     let authUserId = staffRow.user_id as string | null;
+    if (authUserId && !(await mayChangeAccount(authUserId))) {
+      return json({ error: "Kontot kan bara ändras av en administratör" }, 403);
+    }
 
     if (authUserId) {
       const res = await authAdmin(`/users/${authUserId}`, "PUT", {
@@ -116,6 +134,9 @@ Deno.serve(async (req) => {
         if (!match) {
           console.error("createUser failed", res.status, JSON.stringify(res.data));
           return json({ error: res.data?.msg || res.data?.message || "Kunde inte skapa kontot" }, 400);
+        }
+        if (!(await mayChangeAccount(match.id as string))) {
+          return json({ error: "Kontot kan bara ändras av en administratör" }, 403);
         }
         authUserId = match.id as string;
         if (password) {

@@ -1,3 +1,4 @@
 
 - Writes to Fortnox Lön employees go only through `fortnox-employee-sync` (admin + company access, explicit per-employment ops: create from a template colleague's agreement fields, dated salary change, set inactive); personal identity numbers are decrypted server-side by service-only `service_get_employee_pnr` and never returned or logged.
 - Rights to employee cards, employments, wages, contracts and identity numbers come only from `is_personnel_admin()` (real rows in `user_roles`), never `has_role(..., 'admin')` or `is_staff_manager()`, because those also count portal scopes. Views that only need names use `employee_names()`; wage, phone and age come from `staff_private_fields()`. `staff` has column-level SELECT grants, so a new readable column needs its own GRANT.
+- Granting roles or scopes requires `is_access_admin()` (admin/platform_admin only), so a company admin can never raise anyone's access, including their own.
