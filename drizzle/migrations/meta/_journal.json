@@ -1100,6 +1100,13 @@
       "when": 1798468640921,
       "tag": "0156_access_grants_require_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 157,
+      "version": "7",
+      "when": 1798469213563,
+      "tag": "0157_company_admin_grants_within_company",
+      "breakpoints": true
     }
   ]
 }

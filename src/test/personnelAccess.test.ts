@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { canManageAccessOf, grantableRoles } from "@/lib/roles";
 
 const dir = "drizzle/migrations";
 const later = readdirSync(dir).filter((f) => /^\d+_.*\.sql$/.test(f) && f >= "0155").sort();
@@ -34,12 +35,37 @@ describe("rätt till personalkort och anställningar", () => {
       expect(guard).toBeLessThan(src.search(/auth\.admin\./));
     }
   });
-  it("bolagsadmin kan inte dela ut roller eller ändra en administratörs konto", () => {
+  it("bolagsadmin skriver aldrig roller direkt och ändrar inte en administratörs konto", () => {
     const body = fn("is_access_admin");
     expect(body).toContain("('admin','platform_admin')");
     expect(body).not.toMatch(/company_admin|user_scopes/);
     expect(sql).toMatch(/ALTER POLICY "Admins can manage roles" ON public\.user_roles USING \(public\.is_access_admin\(\)\)/);
     const src = readFileSync("supabase/functions/staff-account-email/index.ts", "utf8");
     expect(src.indexOf("await mayChangeAccount(authUserId)")).toBeLessThan(src.indexOf('"PUT"'));
+  });
+  it("bolagsadmin delar ut roller via kontrollen i databasen, aldrig admin och aldrig till sig själv", () => {
+    const guard = sql.split("FUNCTION public._company_access_guard(")[1].split("$$;")[0];
+    const roles = guard.match(/c_roles constant text\[\] := ARRAY\[([^\]]*)\]/)?.[1] ?? "";
+    expect(roles).toContain("'store_manager'");
+    expect(roles).toContain("'company_admin'");
+    expect(roles).not.toMatch(/'(admin|platform_admin|group_admin|region_admin|owner)'/);
+    expect(guard).toContain("v_user = auth.uid()");
+    for (const f of ["set_user_access", "set_store_membership"]) {
+      const body = sql.split(`FUNCTION public.${f}(`).pop()!.split("$$;")[0];
+      const at = body.indexOf("_company_access_guard(");
+      expect(at).toBeGreaterThan(0);
+      expect(at).toBeLessThan(body.search(/DELETE FROM|INSERT INTO/));
+    }
+  });
+  it("bolagsadmin ser bara tillåtna roller och kan inte öppna sig själv eller en administratör", () => {
+    const me = { user_id: "l", primary_role: "company_admin", portal_access: ["wholesale", "shop"] };
+    expect(grantableRoles(me).map((r) => r.key)).toEqual(["company_admin", "wholesale_staff", "multi_store_manager", "store_manager", "store_staff"]);
+    expect(canManageAccessOf(me, { user_id: "a", primary_role: null })).toBe(true);
+    expect(canManageAccessOf(me, me)).toBe(false);
+    expect(canManageAccessOf(me, { user_id: "b", primary_role: "platform_admin" })).toBe(false);
+    expect(canManageAccessOf({ user_id: "o", primary_role: "store_staff", portal_access: ["shop"] }, { user_id: "a" })).toBe(false);
+    const caisa = { user_id: "c", primary_role: "platform_admin", portal_access: ["admin"] };
+    expect(grantableRoles(caisa)).toHaveLength(8);
+    expect(canManageAccessOf(caisa, me)).toBe(true);
   });
 });

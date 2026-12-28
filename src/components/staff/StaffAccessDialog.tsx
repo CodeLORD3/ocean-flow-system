@@ -13,8 +13,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useStores } from "@/hooks/useStores";
 import { useLegalEntities } from "@/hooks/useLegalEntities";
-import { ROLE_DEFS, roleDef, type RoleKey } from "@/lib/roles";
-import type { PortalKey } from "@/contexts/StaffAuthContext";
+import { grantableRoles, isLimitedGranter, roleDef, type RoleKey } from "@/lib/roles";
+import { useStaffAuth, type PortalKey } from "@/contexts/StaffAuthContext";
 
 export const PORTAL_OPTIONS: { key: PortalKey; label: string; description: string; icon: typeof Shield }[] = [
   { key: "wholesale", label: "Admin", description: "Administrationsportalen (organisation, personal, rapporter)", icon: Shield },
@@ -46,9 +46,14 @@ export function StaffAccessDialog({ open, onOpenChange, staff }: Props) {
   const { toast } = useToast();
   const qc = useQueryClient();
   const { data: stores = [] } = useStores(true);
-  const { data: entities = [] } = useLegalEntities();
+  const { staff: me } = useStaffAuth();
+  // Bolagsadmin: bara egna bolag, inga adminroller
+  const limited = isLimitedGranter(me);
+  const mine = me?.allowed_company_ids ?? [];
+  const { data: allEntities = [] } = useLegalEntities();
+  const entities = (allEntities as any[]).filter((e) => !limited || mine.includes(e.legal_entity_id));
   const { data: tenants = [] } = useTenants();
-  const retailStores = stores.filter((s: any) => !s.is_wholesale);
+  const retailStores = stores.filter((s: any) => !s.is_wholesale && (!limited || mine.includes(s.legal_entity_id)));
 
   const regions = useMemo(() => {
     const tags = new Set<string>();
@@ -95,6 +100,7 @@ export function StaffAccessDialog({ open, onOpenChange, staff }: Props) {
   const toggleRegion = toggleIn(setRegionTags);
 
   const def = roleDef(role || null);
+  const mayUsePortal = (key: PortalKey) => !limited || key !== "wholesale" || role === "company_admin";
 
   // Roll väljs → föreslå portaler och rensa scopes som rollen inte använder.
   const pickRole = (key: RoleKey) => {
@@ -115,7 +121,7 @@ export function StaffAccessDialog({ open, onOpenChange, staff }: Props) {
     if (!staff) return;
     const access: PortalKey[] = isSuperAdmin
       ? (["admin", "wholesale", "production", "shop"] as PortalKey[])
-      : portals;
+      : portals.filter(mayUsePortal);
     const finalStoreIds = isSuperAdmin || allStores || !access.includes("shop") ? [] : storeIds;
     const scope = def?.scope;
 
@@ -163,7 +169,7 @@ export function StaffAccessDialog({ open, onOpenChange, staff }: Props) {
           <div className="space-y-2">
             <Label className="text-xs">Roll</Label>
             <div className="grid grid-cols-1 gap-1.5">
-              {ROLE_DEFS.map((r) => {
+              {grantableRoles(me).map((r) => {
                 const active = role === r.key;
                 return (
                   <button
@@ -258,14 +264,14 @@ export function StaffAccessDialog({ open, onOpenChange, staff }: Props) {
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <Label className="text-xs">Portaler</Label>
-              {scope !== "platform" && (
+              {scope !== "platform" && !limited && (
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] text-muted-foreground">Full admin</span>
                   <Switch checked={isSuperAdmin} onCheckedChange={setIsSuperAdmin} />
                 </div>
               )}
             </div>
-            {PORTAL_OPTIONS.map((opt) => {
+            {PORTAL_OPTIONS.filter((opt) => mayUsePortal(opt.key)).map((opt) => {
               const Icon = opt.icon;
               const checked = isSuperAdmin || portals.includes(opt.key);
               return (
@@ -322,7 +328,7 @@ export function StaffAccessDialog({ open, onOpenChange, staff }: Props) {
               )}
               {(isSuperAdmin || allStores) && (
                 <p className="text-[10px] text-muted-foreground">
-                  Kontot får tillgång till samtliga {retailStores.length} butiker.
+                  Kontot får tillgång till samtliga {retailStores.length} butiker{limited ? " i bolaget" : ""}.
                 </p>
               )}
             </div>

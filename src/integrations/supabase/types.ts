@@ -28029,6 +28029,18 @@ export type Database = {
         Returns: number
       }
       _actor_name: { Args: Record<PropertyKey, never>; Returns: string }
+      _company_access_guard: {
+        Args: {
+          _company_ids: string[]
+          _portals: string[]
+          _region_tags: string[]
+          _role: string
+          _staff_id: string
+          _store_ids: string[]
+          _tenant_ids: string[]
+        }
+        Returns: string
+      }
       _dagslage: { Args: { _day: string }; Returns: Json }
       _feed_admin_check: {
         Args: Record<PropertyKey, never>
@@ -28915,6 +28927,10 @@ export type Database = {
       }
       is_access_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_auction_user: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_company_access_admin: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       is_flow_member: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_flow_owner: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_hr_admin: { Args: Record<PropertyKey, never>; Returns: boolean }

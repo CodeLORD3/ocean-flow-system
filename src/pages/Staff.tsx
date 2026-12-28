@@ -28,7 +28,7 @@ import { useStaffAuth } from "@/contexts/StaffAuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { StaffDetailDialog } from "@/components/staff/StaffDetailDialog";
 import { StaffAccessDialog, PORTAL_OPTIONS } from "@/components/staff/StaffAccessDialog";
-import { roleLabel } from "@/lib/roles";
+import { canManageAccessOf, isLimitedGranter, roleLabel } from "@/lib/roles";
 import { StoreStaffDialog } from "@/components/staff/StoreStaffDialog";
 import { Badge } from "@/components/ui/badge";
 import { Activity, ShieldCheck, KeyRound, Loader2, Thermometer } from "lucide-react";
@@ -51,9 +51,9 @@ export default function Staff() {
   const { toast } = useToast();
   const { site, activeStoreId } = useSite();
   const { staff: currentStaff } = useStaffAuth();
-  // Endast konton med full admin får se och ändra andras behörigheter
+  // Full admin ändrar allas behörigheter, bolagsadmin bara inom sina bolag
   const isAdmin = ((currentStaff?.portal_access ?? []) as string[]).includes("admin");
-  const canManageAccess = isAdmin;
+  const canManageAccess = isAdmin || isLimitedGranter(currentStaff);
   // Sjukanmälan: samma krets som redan får registrera sjukfrånvaro, bekräftad i databasen.
   const { data: serverHrAdmin } = useIsHrAdmin();
   const canSickDay = staffLevelOf(currentStaff) === "admin" && serverHrAdmin === true;
@@ -426,7 +426,7 @@ export default function Staff() {
                         <Activity className="h-3.5 w-3.5 text-primary" />
                       </Button>
                     )}
-                    {canManageAccess && (
+                    {canManageAccessOf(currentStaff, s) && (
                       <Button
                         variant="ghost"
                         size="icon"
@@ -650,7 +650,7 @@ export default function Staff() {
               </div>
             </div>
 
-            {editId && canManageAccess && (
+            {editId && allStaff.some((s: any) => s.id === editId && canManageAccessOf(currentStaff, s)) && (
               <div className="flex items-start justify-between gap-3 rounded-md border border-border p-3">
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-foreground">Portaler och butiksåtkomst</p>
