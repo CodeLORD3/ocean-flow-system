@@ -39,12 +39,14 @@ export async function readOwnPublishedShifts(employeeIds: string[], from: string
 export function useOwnPublishedShifts(from: string, to: string, enabled = true) {
   const { user } = useStaffAuth();
   const ids = useMyEmployeeIds(enabled);
-  return useQuery({
+  const query = useQuery({
     queryKey: ["shifts", "own-published", user?.id, [...(ids.data ?? [])].sort().join(","), from, to],
     enabled: enabled && Boolean(ids.data?.length),
     queryFn: () => readOwnPublishedShifts(ids.data ?? [], from, to),
     refetchInterval: 60_000,
   });
+  // Kopplingen till anställningen läses först. Väntan eller fel där får aldrig visas som "inga pass".
+  return { ...query, isLoading: ids.isLoading || query.isLoading, error: ids.error ?? query.error };
 }
 
 export function ownShiftsOutsideStore(shifts: OwnPublishedShift[], storeId: string | null) {

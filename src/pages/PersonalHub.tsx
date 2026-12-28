@@ -24,6 +24,14 @@ function dayFor(which: "today" | "yesterday"): string {
   return dateKey(date);
 }
 
+/** Anställdas kommande pass på startsidan: från i morgon och två veckor framåt. */
+const UPCOMING_DAYS = 14;
+function dayAhead(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return dateKey(date);
+}
+
 type Region = "all" | "goteborg" | "stockholm" | "schweiz";
 
 /** Vilken region en enhet tillhör — bolaget avgör, orten är reserv. */
@@ -238,7 +246,10 @@ export default function PersonalHub() {
 
         <div className="min-h-0 flex-1 overflow-auto px-3 py-3 max-md:overflow-visible">
           <ShiftColleaguesPanel framed={false} />
-          {level === "employee" ? <OwnPublishedShifts from={day} to={day} title={which === "today" ? "Dina pass idag" : "Dina pass igår"} showAbsence /> : isLoading ? (
+          {level === "employee" ? <div className="space-y-5">
+            <OwnPublishedShifts from={day} to={day} title={which === "today" ? "Dina pass idag" : "Dina pass igår"} showAbsence />
+            <OwnPublishedShifts from={dayAhead(1)} to={dayAhead(UPCOMING_DAYS)} title="Dina kommande pass, två veckor framåt" showAbsence />
+          </div> : isLoading ? (
             <SlEmpty>Hämtar dagens pass …</SlEmpty>
           ) : shiftGroups.length === 0 ? (
             <SlEmpty>Inga planerade eller stämplade pass den här dagen.</SlEmpty>

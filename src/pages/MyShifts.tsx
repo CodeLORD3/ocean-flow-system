@@ -138,7 +138,7 @@ export default function MyShifts() {
   const myEmployment = employments.find((e) => e.employee_id === myId && e.is_active);
   const storeId = myEmployment?.store_id ?? null;
 
-  const { data: myShifts = [] } = useOwnPublishedShifts(week[0], week[6]);
+  const { data: myShifts = [], isLoading: shiftsLoading, error: shiftsError } = useOwnPublishedShifts(week[0], week[6]);
   const { data: storeShifts = [] } = useShifts(storeId, week[0], week[6]);
   const { data: absenceShifts = [] } = useEmployeeShifts(myIds, absenceDraft.startDate, absenceDraft.endDate || absenceDraft.startDate);
   const { data: myRequests = [] } = useMyShiftRequests(myId);
@@ -465,7 +465,9 @@ export default function MyShifts() {
 
       <section className="space-y-2">
         <SectionLabel>Mina publicerade pass</SectionLabel>
-        {isMobile ? (
+        {shiftsLoading ? <p role="status" className="ind-muted text-sm">Hämtar dina pass …</p>
+          : shiftsError ? <p role="alert" className="text-sm text-destructive">Dina pass kunde inte hämtas. Försök igen om en stund.</p>
+          : isMobile ? (
           <ol className="space-y-3" aria-label="Veckans dagar">
             {week.map((d) => {
               const dayShifts = published.filter((s) => s.date === d);
